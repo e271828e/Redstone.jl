@@ -10,20 +10,16 @@
 A continuous [primitive](@ref g-primitive) that publishes a fixed value, with no
 inputs and no state.
 
-Its one output, `y`, publishes `value` from [stage 1](@ref g-stage-function).
-The [library component](@ref g-library-component) is stateless, so discrete
-consumers read it as well.
+Its one output, `y`, publishes `value`, for continuous and discrete consumers alike.
+It is [pinned](@ref g-walked) at the type of `value` and carries no partials, so it
+also feeds a [`Pinned`](@ref) input.
 
-The output is [pinned](@ref g-walked) at the parameter `V`, the type of `value`.
-It carries zero partials under every `Dual` [activation](@ref g-activation). A
-consumer input declared plain `Float64`, which admits a value with or without
-partials, accepts it as a value that never carries partials.
-
-The value is a field, not an overridable default. A source set from outside is a
+The value is fixed at construction. A source set from outside is a
 [root input](@ref g-root-input).
 
-The value is isbits and admitted where a port value is. The build refuses any
-other, such as an array, a `Symbol` or a `Char`, as `IllegalPortType`.
+`value` is isbits and admitted where a port value is, so an array is an `SArray`. The
+build refuses any other, such as a `Vector`, a `Symbol` or a `Char`, as
+`IllegalPortType`.
 
 See also [`Source`](@ref), [`Step`](@ref).
 """
@@ -44,18 +40,20 @@ y_state(c::Constant, _) = c.value
 A continuous [primitive](@ref g-primitive) that publishes a function of time,
 with no inputs and no state.
 
-Its one output, `y`, publishes `f(t)` from [stage 1](@ref g-stage-function).
-`Source(f)` is `Source{Float64}(f)`. `f` returns a `V` for a `Float64` time. Nothing
-converts, so a value of another type is refused as `ConformanceFailure`, at build for the
-value the build reads and as a `StepError` carrying it on a later [step](@ref g-step).
+Its one output, `y`, publishes `f(t)`, as in `Source(t -> 2 * sin(t))`. `f` returns a
+`V` for a `Float64` time. Nothing converts, so a value of another type is refused as
+`ConformanceFailure`, at build for the value the build reads and as a `StepError`
+carrying it for a later one.
 
-The output [walks](@ref g-walked), so it carries the partials of the time. Under a `Dual`
-[activation](@ref g-activation), `f` receives a `Dual` time and returns a `V` at that
-scalar. [`linearize`](@ref Redstone.linearize), [`trim!`](@ref Redstone.trim!) and the
-method [`Rodas5P`](@ref Redstone.Rodas5P) run the model at one. An `f` that accepts a
+An `f` that jumps does so inside a [step](@ref g-step), which can cost accuracy with
+no warning. Use [`Step`](@ref) or [`Sequence`](@ref) for a jump.
+
+[`linearize`](@ref Redstone.linearize), [`trim!`](@ref Redstone.trim!) and the method
+[`Rodas5P`](@ref Redstone.Rodas5P) call `f` with a `Dual` time. An `f` that accepts a
 `Float64` alone, such as a table of another package, drops the partials first, as
-`t -> table(drop_partials(t))` with [`drop_partials`](@ref). A walking output does not
-feed a [`Pinned`](@ref) input, which takes it through a [`Freeze`](@ref).
+`t -> table(drop_partials(t))` with [`drop_partials`](@ref). The output
+[walks](@ref g-walked), so it feeds a [`Pinned`](@ref) input only through a
+[`Freeze`](@ref).
 
 A source set from outside is a [root input](@ref g-root-input).
 
@@ -79,25 +77,21 @@ y_state(c::Source, (; t)) = c.f(t)
 A continuous [primitive](@ref g-primitive) that publishes one value before a
 given time and another from then on.
 
-Its one output, `y`, publishes `before` until `t_step` and `after` from then on.
-The [library component](@ref g-library-component) has no inputs and no
-continuous state. Its one mode, the field `m`, picks the value. One
-[state event](@ref g-state-event), `fire`, sets it once `t` reaches `t_step`.
+Its one output, `y`, publishes `before` until `t_step` and `after` from then on. A
+`t_step` at or before `t₀` gives `after` from [boundary zero](@ref g-boundary-zero)
+on. A `NaN` one is refused as an `ArgumentError`.
 
-`before` and `after` broadcast to one shape and type, the parameter `V`,
-`Float64` or an `SArray` of `Float64`, so a scalar pairs with a vector and
-integer values qualify. The output is [pinned](@ref g-walked) at `V`. It carries
-zero partials under every [activation](@ref g-activation), as a
-[`Constant`](@ref)'s does.
+By default the jump is [localized](@ref g-localized). It lands at `t_step` and
+divides the [step](@ref g-step) there. With `localized = false` it is
+[non-localized](@ref g-non-localized) and lands on the first
+[boundary](@ref g-boundary) at or after `t_step`.
 
-`localized` picks the detection policy.
-[Localized](@ref g-localized), the crossing divides the [step](@ref g-step) and
-the jump lands there. [Non-localized](@ref g-non-localized), the jump lands on
-the first [boundary](@ref g-boundary) at or after `t_step`.
+`before` and `after` broadcast to one shape and type, `Float64` or an `SArray` of
+`Float64`, so a scalar pairs with a vector and integer values qualify. The output is
+[pinned](@ref g-walked) at that type and carries no partials.
 
-A `t_step` at or before `t₀` fires at [boundary zero](@ref g-boundary-zero), and
-the output publishes `after` from the start. A `NaN` one is refused as an
-`ArgumentError`.
+The [state event](@ref g-state-event) `fire` makes the jump, and sets the mode, the
+field `m`, to `true`.
 
 # Keywords
 
@@ -134,31 +128,25 @@ switching at each of its breakpoints.
 
 Its one output, `y`, publishes `values[1]` before `times[1]`, `values[k + 1]`
 from `times[k]` until `times[k + 1]`, and the last value from the last
-breakpoint on. The [library component](@ref g-library-component) has no inputs
-and no continuous state, and is a [`Step`](@ref) at one breakpoint.
-
-Its one mode, the field `m`, counts the breakpoints passed. One
-[state event](@ref g-state-event), `advance`, fires when `t` reaches the next
-breakpoint and sets the count to every breakpoint at or before `t`.
-
-`values` broadcast to one shape and type, the parameter `V`, `Float64` or an
-`SArray` of `Float64`, so a scalar pairs with a vector and integer values
-qualify. The output is [pinned](@ref g-walked) at `V`, so it carries zero
-partials under every [activation](@ref g-activation).
-
-`localized` picks the detection policy.
-[Localized](@ref g-localized), each breakpoint divides the [step](@ref g-step) at
-its crossing, so two breakpoints inside one step each land at their own time.
-[Non-localized](@ref g-non-localized), each jump lands on the first
-[boundary](@ref g-boundary) at or after its breakpoint, and breakpoints passed
-inside one step advance together there.
-
-The breakpoints at or before `t₀` are passed at
+breakpoint on. The breakpoints at or before `t₀` are passed at
 [boundary zero](@ref g-boundary-zero), and the output starts at the value that
 follows them.
 
+By default the jumps are [localized](@ref g-localized). Each lands at its breakpoint
+and divides the [step](@ref g-step) there, two inside one step included. With
+`localized = false` they are [non-localized](@ref g-non-localized). Each lands on the
+first [boundary](@ref g-boundary) at or after its breakpoint, and breakpoints passed
+inside one step advance together there.
+
+`values` broadcast to one shape and type, `Float64` or an `SArray` of `Float64`, so a
+scalar pairs with a vector and integer values qualify. The output is
+[pinned](@ref g-walked) at that type and carries no partials.
+
 `times` that do not ascend strictly or hold a `NaN`, or a count of `values`
 other than `N + 1`, are refused as an `ArgumentError`.
+
+The [state event](@ref g-state-event) `advance` makes each jump, and the mode, the
+field `m`, counts the breakpoints passed.
 
 # Keywords
 
@@ -203,27 +191,23 @@ state_events(::Sequence{V, L}) where {V, L} = (advance = StateEvent(advance_guar
 A discrete [primitive](@ref g-primitive) that publishes a seeded Gaussian white
 noise sample at each [tick](@ref g-tick).
 
-The [library component](@ref g-library-component) is a discrete Gaussian white
-noise process. At each tick, its one output, `y`, publishes an independent
-sample of mean `μ` and standard deviation `σ`. It publishes from
-[stage 1](@ref g-stage-function).
+Its one output, `y`, takes an independent sample of mean `μ` and standard deviation
+`σ` at each tick, and holds it until the next.
 
-The sample is a pure function of `seed` and the tick count. The tick count is
-the one [store](@ref g-store) value, the field `s`, written `k` below.
-[Replay](@ref g-replay) therefore reproduces the stream. After a tick the store
-holds the next sample's index, so `k` reads `N + 1` once the
-[component](@ref g-component) has ticked `N` times past `t₀`.
+The sample depends on `seed` and the tick count alone, so every run from `t₀`, a
+[replay](@ref g-replay) included, repeats the stream. Two components with one seed
+publish one stream, so independent sources take distinct seeds.
 
-Two components with one seed publish one stream, so independent sources take
-distinct seeds.
+Give exactly one of `σ` and `psd`. `σ` is the same at any period, and `psd` scales the
+samples to the period of the [component](@ref g-component). Halve a one-sided density
+before passing it as `psd`. Neither or both is refused as an `ArgumentError`, as is a
+scale that is negative or `NaN` in any component.
 
-`μ` and the scale are broadcast to one type, the parameter `V` and the
-output's, `Float64` or an `SArray` of `Float64`, so a scalar pairs with an
-array. Over an `SArray` the components are independent.
+`μ` and the scale broadcast to one shape and type, `Float64` or an `SArray` of
+`Float64`, so a scalar pairs with an array. Over an `SArray` the output's components
+are independent.
 
-Exactly one of `σ` and `psd` is given. Neither or both is refused as an
-`ArgumentError`, as is a scale that is negative or `NaN` in any component. Halve
-a one-sided density before passing it as `psd`.
+The one [store](@ref g-store) value, the field `s`, is the index of the next sample.
 
 # Keywords
 

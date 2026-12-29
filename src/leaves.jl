@@ -247,16 +247,16 @@ _holds_marker(@nospecialize(P::Type)) =
 """
     StopFlag
 
-The [stop-request](@ref g-stop-request) vocabulary, an enum with the values
+The type of a [stop-request](@ref g-stop-request) port, an enum with the values
 `NO_STOP` and `STOP_REQUESTED`.
 
-An output [port](@ref g-port) declared exactly `StopFlag` is a stop request,
-whoever publishes it. The build enters each such port in the
-[requester roster](@ref g-requester-roster). The loop reads every request at
-each published [boundary](@ref g-boundary), unless the advance ignores it
-through its `ignore_stop_requests` keyword. A run that a request ends carries a
-[`ModelRequestedStop`](@ref) source with the [component](@ref g-component)'s
-[`stop_reason`](@ref).
+An output [port](@ref g-port) declared exactly `StopFlag` is a stop request, whichever
+[component](@ref g-component) publishes it. The library's
+[`StopRequest`](@ref Redstone.Library.StopRequest) makes one from a `Bool`. The run ends at
+the first published [boundary](@ref g-boundary) where a request reads `STOP_REQUESTED`,
+unless [`run!`](@ref) or [`step!`](@ref) ignores it through its `ignore_stop_requests`
+keyword. [`termination`](@ref) then gives a [`ModelRequestedStop`](@ref) source with the
+component's [`stop_reason`](@ref).
 
 A `StopFlag` nested in a port of another type, and a
 [root input](@ref g-root-input) carrying one, are refused as `IllegalPortType`.

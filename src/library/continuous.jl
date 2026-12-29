@@ -10,34 +10,24 @@
 A continuous [primitive](@ref g-primitive) that publishes the time integral of
 its input.
 
-The [library component](@ref g-library-component) holds one continuous state
-`x`, starting at `x0`, with `ẋ = u` and `y = x`, published from
-[stage 1](@ref g-stage-function). The component therefore has no
-[feedthrough](@ref g-feedthrough). A `Float64` state follows the scalar of a
-`Dual` [activation](@ref g-activation), so the component linearizes as it
-integrates.
+The integral is the continuous state `x`, which starts at `x0`, with `ẋ = u` and
+`y = x`. The component has no [feedthrough](@ref g-feedthrough), so it breaks an
+[algebraic loop](@ref g-algebraic-loop). A wire names the input `u` and the
+output `y` by [face](@ref g-face), as in `"integrator/u"`.
 
-A wire names its input `u` and its output `y` by [face](@ref g-face), as in
-`"integrator/u"`.
+With `reset = true`, the component gains a second input, the `Bool` `reset`,
+wired as `"integrator/reset"`. When `reset` turns true, `x` goes back to `x0`.
+Holding it true resets once. A `reset` already true at
+[boundary zero](@ref g-boundary-zero) resets there.
 
-With `reset`, the component gains a second input, the `Bool` `reset`, and its
-data input keeps the face `u`, as in `"integrator/u"` and `"integrator/reset"`.
-A rising edge of `reset` writes `x0` into `x`, through one
-[state event](@ref g-state-event), `reset`. The event is
-[non-localized](@ref g-non-localized), so the reset lands on the
-[boundary](@ref g-boundary) where `reset` rises. Under
-[edge semantics](@ref g-edge-semantics), holding `reset` resets once, and a
-second rising edge resets again.
+The component reads `reset` only at a [boundary](@ref g-boundary). A flag that a
+stage computes from a continuous quantity can turn true inside a
+[step](@ref g-step), and the reset then comes late, at the next boundary. Take
+such a flag from a [`Comparator`](@ref), which
+[localizes](@ref g-localized) the crossing by default.
 
-A `reset` published from a mode rises only on a boundary, so no reset is late. A
-reset driven by a continuous quantity takes it through a [`Comparator`](@ref),
-which localizes the crossing. A `reset` already holding at `t₀` fires at
-[boundary zero](@ref g-boundary-zero).
-
-The state, the input `u` and the output `y` share one type, the parameter `V`,
-`Float64` or an `SArray` of `Float64`, taken from `Float64.(x0)`, an array
-converted to an `SArray`, so an integer, a `Float32` or a plain array `x0`
-qualifies.
+`u` and `y` are a `Float64`, or an `SArray` of `Float64` in the shape of an array
+`x0`. Any other real or array `x0` is converted.
 
 # Keywords
 
@@ -68,28 +58,26 @@ state_events(::Integrator{V, true}) where {V} = (reset = StateEvent(reset_guard,
 A continuous [primitive](@ref g-primitive) that publishes its input through a
 first-order lag of time constant `τ`.
 
-The [library component](@ref g-library-component) holds one continuous state `x`
-from `x0`. Its input is `u` and its output `y`, with `ẋ = (u - x) / τ` and
-`y = x`, published from [stage 1](@ref g-stage-function). The state follows the
-scalar of a `Dual` [activation](@ref g-activation), so the lag linearizes to
-`A = -1/τ` and `B = 1/τ`.
+The input is `u` and the output `y`. The one continuous state `x` starts at
+`x0`:
 
-For a scalar signal the component is
-[`TransferFunction`](@ref)`(num = (1,), den = (τ, 1), u0 = x0)`. The component
-stays for `SArray` signals, for `x0` in the signal's own coordinates and for
-the spelling.
+    ẋ = (u - x) / τ
+    y = x
 
-The state, the input `u`, the output `y` and `τ` share one type, the parameter
-`V`, `Float64` or an `SArray` of `Float64`, the broadcast of `τ` and `x0` to one
-shape, so a scalar `τ` pairs with a vector `x0` and integer values qualify. Over
-an `SArray` the lag is componentwise, each component at its own `τ`. A `τ` that
-is not positive in every component is refused as an `ArgumentError`. `τ` stays
-at `Float64` whatever scalar the model runs at.
+The component has no [feedthrough](@ref g-feedthrough), so it breaks an
+[algebraic loop](@ref g-algebraic-loop).
+
+`u` and `y` are a `Float64`, or an `SArray` of `Float64` where `τ` or `x0` is an
+array. The two broadcast to one shape, so a scalar `τ` serves a whole vector and
+a vector `τ` gives each element its own. Any other real or array is converted. A
+`τ` that is not positive in every element is refused as an `ArgumentError`.
 
 # Keywords
 
-- `τ`: the time constant, positive.
+- `τ`: the time constant in seconds, positive.
 - `x0`: the initial value of `x`.
+
+See also [`TransferFunction`](@ref).
 """
 struct FirstOrderLag{V <: Union{Float64, SArray{<:Tuple, Float64}}} <: AbstractComponent
     τ::V
@@ -130,77 +118,62 @@ limit_events(::Type{V}, hit_law, localized) where {V} =
 # Design: §2.3, §10.4, §10.6, D-437, D-438, D-566,
 # `limited_integrator_variants.md`.
 """
-    LimitedIntegrator(; lower, upper, x0 = zero(lower), localized::Bool = true, reset::Bool = false) -> LimitedIntegrator
+    LimitedIntegrator(; lower, upper, x0 = zero(lower), localized::Bool = true,
+                      reset::Bool = false) -> LimitedIntegrator
 
 A continuous [primitive](@ref g-primitive) that publishes the time integral of
 its input, held between two limits.
 
-The [library component](@ref g-library-component) integrates its input `u` into
-one continuous state `x`, with `ẋ = u` while free and `ẋ = 0` while saturated.
-It stops integrating at a limit rather than clamping its output. The output
-`out` publishes `x` from [stage 1](@ref g-stage-function).
+The input is `u`. The integral is the continuous state `x`, which starts at `x0`,
+with `ẋ = u` while free and `ẋ = 0` while held at a limit. The component stops
+integrating there rather than clamping its output, so `x` moves again as soon as
+`u` turns back. It has two outputs, neither with
+[feedthrough](@ref g-feedthrough).
 
-Four [state events](@ref g-state-event) move the mode, the field `m`, a signed
-`Int8` code with the sign of the limit in force. The code is `-1` at `lower`,
-`0` free and `+1` at `upper`.
+- `out`: the integral `x`.
+- `saturation`: an `Int8` code, `1` while held at `upper`, `-1` while held at
+  `lower` and `0` while free.
 
-- `hit_upper` and `hit_lower` fire when `x` reaches a limit. They are
-  [localized](@ref g-localized). They write `x` to the limit exactly and
-  saturate.
-- `leave_upper` and `leave_lower` fire when `u` turns strictly back into the
-  range, and they free the component. An input of exactly zero at a limit keeps
-  it saturated.
+A controller can gate its own integrator on the code against windup. The mode `m`
+holds the same code.
 
-An input that turns outward again after a leave, even within the same step,
-stops the component on the limit.
+The component meets and leaves a limit by [state events](@ref g-state-event).
 
-The output `saturation` publishes the code from stage 1, so it has no
-[feedthrough](@ref g-feedthrough). It serves an anti-windup consumer, such as a
-controller that gates its integrator on the code. The code changes only when an
-event fires, and so only on a declared [boundary](@ref g-boundary).
+- When `x` reaches a limit, it is set to the limit exactly and held. The event is
+  [localized](@ref g-localized), so it takes effect at the crossing.
+- When `u` turns strictly back into the range, the component is free. A `u` of
+  exactly zero keeps it held.
 
-`localized` picks how the leave events fire. With `true`, a departure ends the
-step at the input's zero crossing, at the cost of root-finding and a split step.
-With `false`, the leave events are
-[non-localized](@ref g-non-localized), and a departure costs neither. It fires
-at the first boundary after `u` points back into the range, at the latest the
-end of that step. `x` stays on the limit until then. It then carries an
-offset of about `a h² / 2` at most, to leading order in `h`, with `a` the
-input's slope at its zero crossing and `h` the step.
+`localized` sets how it leaves. By default the [step](@ref g-step) is divided at
+the instant `u` crosses zero, which takes root-finding. With `false` that cost
+goes, and the component leaves at the next [boundary](@ref g-boundary), up to one
+step late. With a smooth `u`, each such departure can leave an error in `x` of
+second order in the step's length, which stays until the next limit or reset.
 
-Over an `SArray`, the limits and the codes are componentwise, and `saturation`
-publishes an `SArray` of `Int8` of the same shape. The integrator declares one
-copy of each event per component, named `hit_upper_1` to `hit_upper_N`, then
-`hit_lower_i`, `leave_upper_i` and `leave_lower_i`. Each copy acts on its own
-component.
+An `x0` outside the limits is clamped at [boundary zero](@ref g-boundary-zero). A
+component that starts on a limit is held or free as the initial `u` points.
 
-An `x0` outside the limits is clamped at [boundary zero](@ref g-boundary-zero),
-and the initial mode agrees with the initial input.
+With `reset = true`, the component gains a second input, the `Bool` `reset`. When
+it turns true, `x` goes back to `x0`, clamped to the limits, and the component is
+held or free to match. Holding it true resets once. [`Integrator`](@ref) says how
+to feed it.
 
-`reset = true` adds the `Bool` input `reset`, so the inputs `u` and `reset` are
-named. It also adds one `reset` event, however wide the component is. As on the
-[`Integrator`](@ref), the event is non-localized on the flag, so it fires
-once per rising edge. Its handler writes `x0`, clamped to the limits, and the
-code that value earns. A reset onto a limit therefore lands saturated, and frees
-at that boundary if `u` points back into the range. A reset inside lands free,
-whatever the mode was.
-
-`x0`, `lower` and `upper` broadcast to one shape and type, the parameter `V`,
-`Float64` or an `SArray` of `Float64`, so a scalar limit pairs with a vector and
-integer values qualify. A `lower` not below `upper`, componentwise over an
-`SArray`, is refused as an `ArgumentError`.
+`u` and `out` are a `Float64`, or an `SArray` of `Float64` where `x0` or a limit
+is an array, and `saturation` is then an `SArray` of `Int8`. The three keywords
+broadcast to one shape, so a scalar limit serves a whole vector. Each element
+meets its limits by itself. Any other real or array is converted. A `lower` not
+below `upper` in every element is refused as an `ArgumentError`.
 
 # Keywords
 
 - `lower`: the lower limit, below `upper`.
 - `upper`: the upper limit.
 - `x0`: the initial value of `x`, and the value a reset writes.
-- `localized`: `true` for localized leave events, `false` for non-localized
-  ones.
-- `reset`: `true` to add the input `reset` and its event.
+- `localized`: `true` to leave a limit at the instant `u` turns back, `false` to
+  leave at the next boundary.
+- `reset`: `true` to add the input `reset`.
 
-See also [`LimitedDoubleIntegrator`](@ref), [`DiscreteLimitedIntegrator`](@ref),
-[`Integrator`](@ref).
+See also [`LimitedDoubleIntegrator`](@ref), [`DiscreteLimitedIntegrator`](@ref).
 """
 struct LimitedIntegrator{V <: Union{Float64, SArray{<:Tuple, Float64}}, L, R} <: AbstractComponent
     lower::V
@@ -238,62 +211,51 @@ end
 # Design: §2.3, §10.4, §10.6, D-437, D-438, D-566,
 # `limited_integrator_variants.md`.
 """
-    LimitedDoubleIntegrator(; lower, upper, q0 = zero(lower), v0 = zero(lower), localized::Bool = true) -> LimitedDoubleIntegrator
+    LimitedDoubleIntegrator(; lower, upper, q0 = zero(lower), v0 = zero(lower),
+                            localized::Bool = true) -> LimitedDoubleIntegrator
 
 A continuous [primitive](@ref g-primitive) that publishes the double time
 integral of its input, its position held between two limits.
 
-The [library component](@ref g-library-component) is a mechanical stop. It holds
-a named continuous state of two leaves, the position `q` and the velocity `v`.
-Its one input `u` is the acceleration, with `q̇ = v` and `v̇ = u` while free and
-both zero while saturated. The outputs `out` and `velocity` publish `q` and `v`
-from [stage 1](@ref g-stage-function).
+The component is a mechanical stop. Its input `u` is an acceleration. Its
+continuous state holds the position `q`, which starts at `q0`, and the velocity
+`v`, which starts at `v0`, with `q̇ = v` and `v̇ = u` while free and both zero
+while held at a limit. It has three outputs, none with
+[feedthrough](@ref g-feedthrough).
 
-Four [state events](@ref g-state-event) move the mode, the field `m`, a signed
-`Int8` code with the sign of the limit in force. The code is `-1` at `lower`,
-`0` free and `+1` at `upper`.
+- `out`: the position `q`.
+- `velocity`: the velocity `v`.
+- `saturation`: an `Int8` code, `1` while held at `upper`, `-1` while held at
+  `lower` and `0` while free.
 
-- `hit_upper` and `hit_lower` fire when `q` reaches a limit. They are
-  [localized](@ref g-localized). They write `q` to the limit exactly, zero `v`
-  and saturate, so the stop absorbs the impact.
-- `leave_upper` and `leave_lower` fire when `u` turns strictly back into the
-  range, and they free the component from rest. An input of exactly zero at a
-  limit keeps it saturated.
+A controller can gate its own integrator on the code against windup. The mode `m`
+holds the same code.
 
-A component that reaches a limit while `u` already points back into the range
-saturates and frees at the same [boundary](@ref g-boundary), so it leaves the
-limit from rest. An input that turns outward again after a leave, even within
-the same step, stops the component on the limit.
+The component meets and leaves a limit by [state events](@ref g-state-event).
 
-The output `saturation` publishes the code from stage 1, so it has no
-[feedthrough](@ref g-feedthrough). It serves an anti-windup consumer. The code
-changes only when an event fires, and so only on a declared boundary.
+- When `q` reaches a limit, it is set to the limit exactly, `v` is set to zero and
+  both are held. The stop absorbs the impact, with no rebound. The event is
+  [localized](@ref g-localized), so it takes effect at the crossing.
+- When `u` turns strictly back into the range, the component leaves from rest. It
+  leaves at once where `u` already points back on arrival. A `u` of exactly zero
+  keeps it held.
 
-`localized` picks how the leave events fire. With `true`, a departure ends the
-step at the input's zero crossing, at the cost of root-finding and a split step.
-With `false`, the leave events are
-[non-localized](@ref g-non-localized), and a departure costs neither. It fires
-at the first boundary after `u` points back into the range, at the latest the
-end of that step. `q` and `v` stay on the limit until then. From then on `v`
-carries an offset of about `a h² / 2` at most, to leading order in `h`, with `a`
-the input's slope at its zero crossing and `h` the step. `q` carries an offset
-that grows by as much per unit time. The next limit removes both.
+`localized` sets how it leaves. By default the [step](@ref g-step) is divided at
+the instant `u` crosses zero, which takes root-finding. With `false` that cost
+goes, and the component leaves at the next [boundary](@ref g-boundary), up to one
+step late. With a smooth `u`, each such departure can leave an error in `v` of
+second order in the step's length, and one in `q` that grows with time. Both stay
+until the next limit.
 
-Over an `SArray`, the limits, the leaves and the codes are componentwise,
-`velocity` publishes an `SArray` of the same shape and `saturation` one of
-`Int8`. The integrator declares one copy of each event per component, named
-`hit_upper_1` to `hit_upper_N`, then `hit_lower_i`, `leave_upper_i` and
-`leave_lower_i`. Each copy acts on its own component.
+A `q0` outside the limits is clamped at [boundary zero](@ref g-boundary-zero),
+and `v` is set to zero. A `q0` on a limit with `v0` pointing back into the range
+starts free and keeps `v0`.
 
-A `q0` outside the limits is clamped at [boundary zero](@ref g-boundary-zero)
-with `v` zeroed. A `q0` on a limit with `v0` pointing back into the range starts
-free and keeps `v0`. At rest there, the initial mode agrees with the initial
-input.
-
-`q0`, `v0`, `lower` and `upper` broadcast to one shape and type, the parameter
-`V`, `Float64` or an `SArray` of `Float64`, so a scalar limit pairs with a
-vector and integer values qualify. A `lower` not below `upper`, componentwise
-over an `SArray`, is refused as an `ArgumentError`.
+`u`, `out` and `velocity` are a `Float64`, or an `SArray` of `Float64` where `q0`,
+`v0` or a limit is an array, and `saturation` is then an `SArray` of `Int8`. The
+four keywords broadcast to one shape, so a scalar limit serves a whole vector.
+Each element meets its limits by itself. Any other real or array is converted. A
+`lower` not below `upper` in every element is refused as an `ArgumentError`.
 
 # Keywords
 
@@ -301,8 +263,8 @@ over an `SArray`, is refused as an `ArgumentError`.
 - `upper`: the upper limit on `q`.
 - `q0`: the initial value of `q`.
 - `v0`: the initial value of `v`.
-- `localized`: `true` for localized leave events, `false` for non-localized
-  ones.
+- `localized`: `true` to leave a limit at the instant `u` turns back, `false` to
+  leave at the next boundary.
 
 See also [`LimitedIntegrator`](@ref), [`Integrator`](@ref).
 """

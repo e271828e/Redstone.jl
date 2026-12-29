@@ -21,10 +21,10 @@ address as authored. A reader parses the address and checks each step against
 the declared type when it resolves the selector.
 
 A state, a derivative and a mode are read from the live [stores](@ref g-store),
-so a service that evaluates the model resolves them, and a reader over published
-[snapshots](@ref g-snapshot) refuses them as `ReadResolution`. An input and an
-output resolve against the [signal table](@ref g-signal-table) or a snapshot
-alike. Read at the empty path they are
+and a reader over published [snapshots](@ref g-snapshot) refuses them as
+`ReadResolution`. An input and an output resolve against the
+[signal table](@ref g-signal-table) or a snapshot alike. Read at the empty path
+they are
 [integration reads](@ref g-inspection-read), and at any other path
 [inspection reads](@ref g-inspection-read).
 """
@@ -68,9 +68,9 @@ leave out.
 does, and `get_state("integrator", "[2]")` reads one component of an `SVector`
 state.
 
-`get_state` reads the live [stores](@ref g-store), so a service that evaluates
-the model, such as [`trim!`](@ref), resolves it. A reader over published
-[snapshots](@ref g-snapshot), such as [`series`](@ref) or a
+`get_state` reads the live [stores](@ref g-store), so [`gather`](@ref) on a model
+or a simulation, [`trim!`](@ref) and [`linearize`](@ref) resolve it. A reader
+over published [snapshots](@ref g-snapshot), such as [`series`](@ref) or a
 [binding](@ref g-binding)'s [`reads`](@ref), refuses it as `ReadResolution`. A
 path that names an [assembly](@ref g-assembly), a field the component does not
 declare, or a step the field's type cannot take is refused as `ReadResolution`
@@ -114,9 +114,13 @@ and may be headless for a [bare state](@ref g-bare-store). The value read is the
 derivative of that leaf, which has the state's own shape. A selector is labeled
 in a [read set](@ref g-read-set) built with [`reads`](@ref).
 
-Like `get_state`, `get_deriv` reads the live [stores](@ref g-store). A reader
-over published [snapshots](@ref g-snapshot) refuses it as `ReadResolution`. A
-discrete component has no derivative, so a path that names one is refused as
+Only a [`TrimProblem`](@ref)'s `reads` resolves `get_deriv`, since [`trim!`](@ref)
+evaluates the model before it reads. [`gather`](@ref) on a model or a simulation
+refuses it as `ReadResolution`, and so does a reader over published
+[snapshots](@ref g-snapshot). For the derivative at an operating point, see the
+`ẋ₀` that [`linearize`](@ref) returns.
+
+A discrete component has no derivative, so a path that names one is refused as
 `ReadResolution`, as are an undeclared field and a step the field's type cannot
 take.
 
@@ -149,11 +153,11 @@ model and a trim problem's read set resolve it. A reader over published
 [snapshots](@ref g-snapshot), such as [`series`](@ref) or a
 [binding](@ref g-binding)'s [`reads`](@ref), refuses it as `ReadResolution`. A
 mode reaches the [log](@ref g-log) only through an output [port](@ref g-port)
-that returns it. [`linearize`](@ref) refuses it in a [tap set](@ref g-taps)'s
-list, since a mode has no derivative, while `gather` on a tap set checks no
-list's membership. A path that names an [assembly](@ref g-assembly), a mode the
-component does not declare, or a step the mode's type cannot take is refused as
-`ReadResolution` when the read set is resolved.
+that returns it. [`linearize`](@ref) refuses it in a [tap set](@ref g-taps) as
+`TapResolution`, since a mode has no derivative. A path that names an
+[assembly](@ref g-assembly), a mode the component does not declare, or a step the
+mode's type cannot take is refused as `ReadResolution` when the read set is
+resolved.
 
 See also [`modes`](@ref), [`get_state`](@ref).
 """
@@ -206,19 +210,16 @@ get_output(path::AbstractString, names::Tuple{Vararg{Symbol}}) = _named_selector
 Return a [selector](@ref g-selector) that reads one leaf of an input from the
 [cell](@ref g-cell) that feeds it.
 
-`path` names the level, a [primitive](@ref g-primitive) or an
-[assembly](@ref g-assembly), and the empty path names the level the
-[read set](@ref g-read-set) stands at. Unmounted, that level is the root, and
-its inputs are [root inputs](@ref g-root-input). In a read set mounted with
-[`at`](@ref), it is the mount level. At a primitive the inputs are its input
+`path` names a [primitive](@ref g-primitive) or an [assembly](@ref g-assembly), and
+the empty path names the level the [read set](@ref g-read-set) stands at, the root
+or the level [`at`](@ref) mounts it at. At a primitive the inputs are its input
 [ports](@ref g-port), and at an assembly its input [faces](@ref g-face). `leaf`
 is a [leaf address](@ref g-leaf-address) that starts with the input's name. A
 selector is labeled in a read set built with [`reads`](@ref).
 
-The read follows the [export chain](@ref g-export-chain) to the cell it lands
-on. That cell is the root input the input surfaces as, or the port of the
-[component](@ref g-component) that feeds it. For an aircraft mounted at `wing`
-whose `throttle` face the root exports as `wing_throttle`,
+The value read is that of the [root input](@ref g-root-input) the input surfaces
+as, or of the output port that feeds it. For an aircraft mounted at `wing` whose
+`throttle` face the root exports as `wing_throttle`,
 `at("wing", reads(t = get_input("", :throttle)))` reads `wing_throttle`, as
 `get_input("wing", :throttle)` does.
 
@@ -227,16 +228,12 @@ may be left out. At such a root, `get_input("")` reads the whole input, and
 `get_input("", ".field")` one field of it.
 
 `get_input` resolves against the [signal table](@ref g-signal-table) or a
-published [snapshot](@ref g-snapshot) alike. With the empty path it is an
-[integration read](@ref g-inspection-read). The name it reads keeps its meaning
-when the component behind it is replaced. With any other path it is an
-[inspection read](@ref g-inspection-read).
+published [snapshot](@ref g-snapshot) alike. A name read at the empty path keeps its
+meaning when the [component](@ref g-component) behind it is replaced.
 
 A name that is no input of the level is refused as `ReadResolution`. So is a
 name that is an output of the level, with the [`get_output`](@ref) that reads
-it. In the `u` list of a
-[tap set](@ref g-taps), which seeds the cell, an input a component feeds is
-refused as `TapResolution`, since a seed goes into a root input alone.
+it.
 
 See also [`get_output`](@ref), [`taps`](@ref).
 """
@@ -433,12 +430,11 @@ and [`taps`](@ref) builds one from each list it is given. A read set holds the
 labels and the selectors in the order written. It also holds the mount chain
 `at` builds.
 
-Every selector comes from a closed family of five, one address space for every
-reader of the model. The five are [`get_state`](@ref), [`get_deriv`](@ref),
-[`get_mode`](@ref), [`get_input`](@ref) and [`get_output`](@ref). Only
-declared state, modes and [ports](@ref g-port) are addressable. A value a
-[component](@ref g-component) computes without declaring it has no selector. The
-remedy is always for the component to export it.
+The selectors are built by [`get_state`](@ref), [`get_deriv`](@ref),
+[`get_mode`](@ref), [`get_input`](@ref) and [`get_output`](@ref). Only declared
+state, modes and [ports](@ref g-port) are addressable. A value a
+[component](@ref g-component) computes without declaring it has no selector, so the
+component must export it.
 
 A bare `NamedTuple` of selectors is refused as `ReadSetMisuse` by `series`, as
 `TrimProblemInvalid` by `trim!`, and as `ConditionNodeMisuse` by `at`.

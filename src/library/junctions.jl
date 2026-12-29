@@ -25,27 +25,27 @@ check_ports(owner, kind, ports) = throw(ArgumentError(
 A continuous [primitive](@ref g-primitive) that publishes a fold of its inputs
 as its one output.
 
-The inputs are typed `In`, and the parameter `P` names them. A count `N` gives
-`in1` to `inN`, and a tuple of names, such as `(:aero, :thrust)`, gives those
-names. The one output, `y`, is typed `Out`, and a wire names it as in
-`"sum/y"`. It publishes the fold `f` of the inputs, taken in the order `P`
-gives them.
+The parameter `P` names the inputs. A count `N` gives `in1` to `inN`, and a tuple
+of names, such as `(:aero, :thrust)`, gives those names. Each input is typed `In`,
+and the one output, `y`, is typed `Out`.
+
+`f` takes the inputs as separate arguments, in the order `P` gives them. A weighted
+blend is `Junction{Float64, Float64, 2}((a, b) -> 0.7a + 0.3b)`. `f` returns an
+`Out`. Nothing converts, so a value of another type is refused as
+`ConformanceFailure`.
 
 A count below one, an empty tuple, a repeated name and a parameter that is
 neither, such as a bare `:name`, are each refused as an `ArgumentError`.
 
-The [library component](@ref g-library-component) is stateless. A user writes a
-custom fold, such as a weighted blend or a mass-properties composition, at the
-site.
+An `f` that jumps where a continuous input passes a value does so inside a
+[step](@ref g-step), which can cost accuracy with no warning. A clamp is fine. So is
+a branch on an input that changes only at a [boundary](@ref g-boundary), such as a
+saturation code or a discrete [component](@ref g-component)'s output. For a jump on
+a continuous quantity, use a component that declares an
+[event](@ref g-state-event), such as [`Comparator`](@ref) or [`Relay`](@ref).
 
-The fold holds no state and declares no [events](@ref g-state-event). A
-discontinuity written into it therefore lands wherever it falls inside a step. A
-clamp is fine, since its kink is second-order downstream. So is a branch on a
-`Bool` that flips at a [boundary](@ref g-boundary), as a saturation code does. A
-branch on a continuous quantity makes a mode silently. The components with
-modes, such as [`Relay`](@ref), declare one.
-
-See also [`SumJunction`](@ref), [`Or`](@ref), [`And`](@ref), [`Pack`](@ref).
+See also [`SumJunction`](@ref), [`Or`](@ref), [`And`](@ref) and [`Pack`](@ref), which
+hold the common folds.
 """
 struct Junction{In, Out, P, F} <: AbstractComponent
     f::F
@@ -160,31 +160,27 @@ y_feedthrough(j::Junction, (; u)) = j.f(u...)
 A continuous [primitive](@ref g-primitive) that publishes a function of its one
 input as its one output.
 
-The one input, `u`, is typed `U`, and the one output, `y`, is typed `Y`, the
-two parameters as written. It publishes `y = f(u)`, and a wire names its
-[ports](@ref g-port) as in `"fn/u"` and `"fn/y"`. `Fn{U}(f)` is `Fn{U, U}(f)`.
-The port types are never read off `f`, so `f` returns a `Y`. Nothing converts
-at [nominal](@ref g-nominal), so a value of another type is refused as
-`ConformanceFailure`, at build for the value the build reads and as a
-`StepError` carrying it on a later [step](@ref g-step).
+The one input, `u`, is typed `U`, and the one output, `y`, is typed `Y`. Use it to
+convert a value between two children, as `Fn{Float64}(deg2rad)` does for a unit or
+`Fn{Float64}(-)` for a sign. Where you write the consumer, put the expression in its
+own [stage](@ref g-stage-function) instead, which costs less than a separate
+[component](@ref g-component).
 
-The [library component](@ref g-library-component) is the one-input
-[`Junction`](@ref) with its input bare. It spells a step between two children
-that wires cannot, such as a unit conversion or a sign flip. It is not a gain.
-Each instance is a separate [component](@ref g-component) and costs a build
-entry, a [cell](@ref g-cell), a gather and a scatter, so a one-line expression
-is cheaper inside the consumer's own stage.
+`f` returns a `Y`. Nothing converts, so a value of another type is refused as
+`ConformanceFailure`, at build for the value the build reads and as a `StepError`
+carrying it for a later one.
 
-`f` runs under every [activation](@ref g-activation) of the build, a `Dual` one
-included. A `Y` wrapped in [`Pinned`](@ref) declares an output that carries no
-partials. `f` must then drop them itself, as [`Freeze`](@ref) does for a
-`Float64` or an `SArray`. An `f` that passes them on is refused as
-`ConformanceFailure` by the first build, linearization or trim that runs it
-under a `Dual` activation.
+[`linearize`](@ref Redstone.linearize), [`trim!`](@ref Redstone.trim!) and the method
+[`Rodas5P`](@ref Redstone.Rodas5P) call `f` with a `Dual`. An `f` that accepts a
+`Float64` alone, such as a table of another package, drops the partials and pins the
+output, as in `Fn{Float64, Pinned{Float64}}(u -> table(drop_partials(u)))` with
+[`Pinned`](@ref) and [`drop_partials`](@ref). No derivative then passes through it. An
+`f` that keeps its partials under a `Pinned` output is refused as
+`ConformanceFailure` once the model runs at a `Dual`.
 
-The function holds no state and declares no [events](@ref g-state-event), so a
-discontinuity written into it lands wherever it falls inside a step, as in a
-`Junction`.
+An `f` that jumps where a continuous input passes a value does so inside a
+[step](@ref g-step), which can cost accuracy with no warning, as
+[`Junction`](@ref) explains.
 
 # Examples
 
@@ -295,18 +291,14 @@ The inputs `in1` and `in2` are typed `V` and `select` is a `Bool`. The one
 output, `y`, is typed `V`. It is `in1` while `select` holds and `in2` otherwise.
 The [library component](@ref g-library-component) is stateless.
 
+Take `select` from an output that changes only at a [boundary](@ref g-boundary), such
+as a [`Comparator`](@ref)'s or a discrete [component](@ref g-component)'s. One
+computed from a continuous quantity in a [stage](@ref g-stage-function) flips inside
+a [step](@ref g-step), which can cost accuracy with no warning.
+
 The output reads all three inputs. A `select` wired from a memoryless function
 of the output therefore closes an [algebraic loop](@ref g-algebraic-loop), which
 the build refuses as `AlgebraicCycle`.
-
-The component declares no [event](@ref g-state-event), so the jump in the output
-lands where `select` flips. A `select` published from a mode, or held between
-[ticks](@ref g-tick), flips on a [boundary](@ref g-boundary) and the jump is
-clean. One computed from a continuous quantity inside a
-[stage body](@ref g-stage-function) flips inside a step and smears that step.
-That is a mode made silently. A [`Comparator`](@ref) on the quantity is the
-declared way to produce `select`. A [`Relay`](@ref) publishes a value rather
-than a `Bool`, so it reaches `select` through a [`Junction`](@ref).
 """
 struct Switch{V} <: AbstractComponent end
 x_init(::Switch) = nothing
@@ -339,16 +331,15 @@ after the instance and typed `V`, and the input `select`, a `K`. The one output,
 `@enum Leg CLIMB CRUISE` a wire reads `"sel/CRUISE"`. The
 [library component](@ref g-library-component) is stateless.
 
+Take `select` from an output that changes only at a [boundary](@ref g-boundary), such
+as one that publishes a mode or a discrete [component](@ref g-component)'s. One
+computed from a continuous quantity in a [stage](@ref g-stage-function) changes
+inside a [step](@ref g-step), which can cost accuracy with no warning.
+
 The output reads every input. A `select` wired from a memoryless function of the
 output therefore closes an [algebraic loop](@ref g-algebraic-loop), which the
 build refuses as `AlgebraicCycle`. A linearization takes no partials through
 `select`, and the picked input's partials pass through.
-
-The component declares no [event](@ref g-state-event), so the jump in the output
-lands where `select` changes. A `select` published from a mode, or held between
-[ticks](@ref g-tick), changes on a [boundary](@ref g-boundary) and the jump is
-clean. One computed from a continuous quantity inside a
-[stage body](@ref g-stage-function) changes inside a step and smears that step.
 
 An abstract `K`, or an enum with an instance named `select`, is refused as an
 `ArgumentError`.
@@ -373,20 +364,23 @@ y_feedthrough(::Select{V, K}, (; u)) where {V, K} = selected_input(u, u.select, 
 
 # --- the stop-gradient (§13.7, D-312) ------------------------------------------
 
-# Design: §13.7, D-437, D-598.
+# Design: §10.2, §13.7, D-437, D-598, D-599.
 """
     Freeze{V}() -> Freeze{V}
 
 A continuous [primitive](@ref g-primitive) that publishes its input with its
 partials dropped, so no derivative passes through it.
 
-The [library component](@ref g-library-component) is the declared stop-gradient.
-Its output `y` is its input `u` with its partials dropped,
-[pinned](@ref g-walked) at the parameter `V`, a `Float64` or an `SArray` of
-`Float64`. A producer that walks may therefore feed a [`Pinned`](@ref) input
-[entry](@ref g-entry) through it. At [nominal](@ref g-nominal) it is the
-identity. Every Jacobian along the path then reads a zero coupling, which is the
-modelling decision the component states.
+The input `u` and the output `y` are typed `V`, a `Float64` or an `SArray` of
+`Float64`. In a simulation `y` equals `u`. Use the component to feed a
+[`Pinned`](@ref) input from an output that carries partials, which the build refuses
+to wire directly.
+
+[`linearize`](@ref Redstone.linearize) and [`trim!`](@ref Redstone.trim!) then read
+no coupling along that path. Neither does the method
+[`Rodas5P`](@ref Redstone.Rodas5P), which can shorten its steps or lose accuracy, and
+the deployment warns `FrozenOutput`. Freeze a value only where that coupling may be
+ignored.
 
 Any other `V` is refused as a `TypeError` where `Freeze{V}` is written.
 """
@@ -405,13 +399,14 @@ y_feedthrough(::Freeze, (; u)) = drop_partials.(u)
 A continuous [primitive](@ref g-primitive) that publishes a
 [stop request](@ref g-stop-request) while its `Bool` input holds.
 
-Its one output, `y`, is a [`StopFlag`](@ref). It publishes `STOP_REQUESTED`
-while its one input, the `Bool` `u`, holds and `NO_STOP` otherwise. The
-[library component](@ref g-library-component) is stateless, so it refreshes at
-every [boundary](@ref g-boundary) and sits anywhere in the tree.
+A request ends the run at the [boundary](@ref g-boundary) that publishes it, unless
+[`run!`](@ref Redstone.run!) is told to ignore it. The component works anywhere in
+the tree, and its output needs no wire.
 
-Any [component](@ref g-component) may publish a request, since the request is
-the [port](@ref g-port)'s type.
+Its one input, `u`, is a `Bool`. Its one output, `y`, is a [`StopFlag`](@ref),
+`STOP_REQUESTED` while `u` holds and `NO_STOP` otherwise. Any
+[component](@ref g-component) of your own may publish a request too, on an output
+[port](@ref g-port) of that type.
 
 # Keywords
 

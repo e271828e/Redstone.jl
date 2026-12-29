@@ -448,12 +448,7 @@ _ports(entry::ComponentOutputs) = vcat(entry.stage1, entry.stage2)
 The output [port](@ref g-port) names each [component](@ref g-component)'s
 [stages](@ref g-stage-function) produce, and the order the components run in.
 
-`Outputs` is a product of the [nominal evaluation](@ref g-nominal). Read it off
-a [`Build`](@ref) as `build.outputs`. It holds names only and does not depend on
-the scalar type. A reader that wants a list of port names takes it from here
-rather than from an [activation](@ref g-activation).
-
-An `Outputs` holds these fields.
+Read it off a [`Build`](@ref) as `build.outputs`. It holds these fields.
 
 - `components`: one entry per [primitive](@ref g-primitive), in the order the
   build walks the tree.
@@ -464,10 +459,7 @@ Each entry holds these fields.
 
 - `path`: the component's path.
 - `stage1`: the ports [`y_state`](@ref) returns, in the return's order.
-- `stage2`: the declared remainder, in [`y_types`](@ref) order.
-
-The concatenation of `stage1` and `stage2` is the order of the component's
-products.
+- `stage2`: the ports [`y_feedthrough`](@ref) returns, in [`y_types`](@ref) order.
 """
 struct Outputs
     components::Vector{ComponentOutputs}   # in walk order; the index is `ci`
@@ -490,13 +482,9 @@ The detection policy of each [component](@ref g-component)'s
 [events](@ref g-state-event), and the field names of its event
 [bundle](@ref g-bundle).
 
-`Events` is the other product of the [nominal evaluation](@ref g-nominal). Read
-it off a [`Build`](@ref) as `build.events`. Like [`Outputs`](@ref), it holds
-names only and does not depend on the scalar type.
-
-Its one field, `components`, holds one entry per [primitive](@ref g-primitive),
-in the order the build walks the tree, so one index addresses it and `Outputs`
-alike.
+Read it off a [`Build`](@ref) as `build.events`. Its one field, `components`, holds one
+entry per [primitive](@ref g-primitive), in the order of the `components` of
+[`Outputs`](@ref).
 
 Each entry holds these fields.
 
@@ -516,29 +504,28 @@ end
 """
     Build
 
-The artifact [`build`](@ref) produces, the checked
-[contract](@ref g-contract) of a [component](@ref g-component) tree before any
-grid is fixed.
+The result of [`build`](@ref), a checked [component](@ref g-component) tree with no grid
+chosen yet.
 
-A build holds these fields, none of which depends on the scalar type.
-
-- `structure`: the [`Structure`](@ref).
-- `outputs`: the [`Outputs`](@ref).
-- `events`: the [`Events`](@ref).
-
-A build also holds its [activations](@ref g-activation) and the warnings its
-construction raised, read with [`warnings`](@ref). `build` makes the
-[nominal](@ref g-nominal) `Float64` activation, and a build derives any other at
-first request and keeps it.
-
-Everything in a build is settled before [`Δt_base`](@ref g-dt_base) exists.
-The [step](@ref g-step) bound [`h_max`](@ref g-h_max), `Δt_base` and the
-integration algorithm are the [`Deployment`](@ref)'s.
-
-A build is immutable apart from its activation cache, whose insertion is safe
-across tasks. One build backs any number of deployments and [`Model`](@ref)s,
-concurrently, each materializing its own [stores](@ref g-store) and
+Pass it to [`Deployment`](@ref), [`Model`](@ref) or [`Simulation`](@ref) in place of the
+tree, to build once and use it many times. One build serves any number of them, from several
+tasks at once, since each model allocates its own [stores](@ref g-store) and
 [buffers](@ref g-buffer).
+
+A build holds these fields, and the REPL prints them as tables.
+
+- `structure`: the [`Structure`](@ref), what the declarations state.
+- `outputs`: the [`Outputs`](@ref), the [ports](@ref g-port) of each stage and the order the
+  components run in.
+- `events`: the [`Events`](@ref), the detection policies.
+
+[`warnings`](@ref) returns the warnings its construction raised. The [step](@ref g-step)
+bound [`h_max`](@ref g-h_max), [`Δt_base`](@ref g-dt_base) and the integration algorithm are
+the [`Deployment`](@ref)'s.
+
+`build` evaluates the model at `Float64`. A build makes its
+[activation](@ref g-activation) at any other scalar, such as the `Dual` of
+[`linearize`](@ref), at first request, and keeps it.
 
 See also [`descriptor`](@ref).
 """
@@ -559,18 +546,18 @@ struct ProbeTag end
 """
     ProbeDual
 
-The framework's public canonical [probe](@ref g-probe) scalar, the concrete
-`ForwardDiff.Dual{ProbeTag,Float64,1}`.
+The `Dual` type a test passes to [`build`](@ref) to check that a
+[component](@ref g-component) tree can be differentiated.
 
-`ProbeDual` is the one concrete `Dual` a test lists to check that a
-[component](@ref g-component) tree types at a dual number, as in
-`build(root; activations = (Float64, ProbeDual))`. A concrete scalar keys an
-[activation](@ref g-activation), and the bare `Dual`, a `UnionAll`, can key
-none.
+`build(root; activations = (Float64, ProbeDual))` calls the output stages, [`x_deriv`](@ref)
+and [`x_projection`](@ref) of each continuous component once at a dual number. It refuses a
+component whose code cannot take one, or returns one at a [`Pinned`](@ref) port.
+[`linearize`](@ref), [`trim!`](@ref) and [`Rodas5P`](@ref) need a tree that passes. A plain
+`build` does not check it.
 
-Its width is one because the check tests that the tree's types follow the
-scalar, not any particular Jacobian. [`trim!`](@ref) and [`linearize`](@ref)
-evaluate at [`ServiceDual`](@ref), which carries eight.
+`ProbeDual` is `ForwardDiff.Dual{ProbeTag,Float64,1}`. The bare `Dual` cannot take its place,
+since an [activation](@ref g-activation) needs a concrete type. `linearize`, `trim!` and
+`Rodas5P` evaluate at [`ServiceDual`](@ref), which carries eight partials instead of one.
 """
 const ProbeDual = ForwardDiff.Dual{ProbeTag,Float64,1}
 
@@ -581,28 +568,29 @@ const ProbeDual = ForwardDiff.Dual{ProbeTag,Float64,1}
 Check a [component](@ref g-component) tree and return its [`Build`](@ref), with
 no grid chosen yet.
 
-`build` runs the [structure step](@ref g-structure), the
-[nominal evaluation](@ref g-nominal) and the eager
-[activations](@ref g-activation). The structure step flattens the tree,
-classifies its components and type-checks the wires into the
-[`Structure`](@ref). The nominal evaluation [probes](@ref g-probe) every user
-function. It returns the [`Outputs`](@ref), the [`Events`](@ref) and the nominal
-activation. Nothing here needs [`h_max`](@ref g-h_max),
-[`Δt_base`](@ref g-dt_base) or the algorithm, which are the
-[`Deployment`](@ref)'s.
+`build` reads the declarations and checks the wires and their types. It then
+[probes](@ref g-probe) every stage, update law, guard, handler and projection, calling each
+once to check what it returns, and fixes the order the components run in. A probe runs only
+the branch that the initial state takes, so a fault in another branch shows in a run
+instead.
 
-A tree the build rejects is refused as one `DiagnosticError` that carries every
-diagnostic the failing step found, and the warnings raised so far. A build that
-succeeds logs each warning once and keeps it, read with [`warnings`](@ref).
+[`Simulation`](@ref), [`Model`](@ref) and [`Deployment`](@ref) call `build` on a tree they
+are given. Call it yourself to inspect the result or to share it among several of them.
+[`h_max`](@ref g-h_max), [`Δt_base`](@ref g-dt_base) and the algorithm are the
+`Deployment`'s.
+
+The build runs in steps. A tree it rejects is refused as one `DiagnosticError` that carries
+every diagnostic the failing step found, and the warnings raised so far. Others can follow
+once those are fixed. A build that succeeds logs each warning once and keeps it, read with
+[`warnings`](@ref).
 
 # Keywords
 
-- `activations`: the scalar types whose activations are made at once instead
-  of at first request, such as `(Float64, ProbeDual)` in a test that checks the
+- `activations`: the scalar types whose [activations](@ref g-activation) are made at once
+  instead of at first request, such as `(Float64, ProbeDual)` in a test that checks the
   tree types at a dual number.
 
-See also [`ProbeDual`](@ref), [`descriptor`](@ref), [`Model`](@ref),
-[`Simulation`](@ref).
+See also [`ProbeDual`](@ref), [`descriptor`](@ref).
 """
 Base.@nospecializeinfer function build(@nospecialize(root::AbstractComponent);
                                        activations::Tuple = ())

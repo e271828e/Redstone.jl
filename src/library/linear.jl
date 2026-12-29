@@ -51,31 +51,22 @@ end
 A continuous [primitive](@ref g-primitive) that runs a linear system given in
 state-space form.
 
-The [library component](@ref g-library-component) holds one continuous state `x`
-from `x0`, and its input is `u` and its output `y`:
+The input is `u` and the output `y`. The one continuous state `x` starts at `x0`:
 
     ẋ = A x + B u
     y = C x + D u
 
-The state is an `SVector` at every size. `u` is a `Float64` when `n_u` is one
-and an `SVector{n_u, Float64}` otherwise, and `y` likewise by `n_y`.
+`u` is a `Float64` when `n_u` is one and an `SVector{n_u, Float64}` otherwise, and
+`y` likewise by `n_y`. The state is an `SVector` at every size.
 
-`D` picks the component's [feedthrough](@ref g-feedthrough) class, which
-[`AbstractLinearSystem`](@ref) explains. A zero `D` publishes `y` from
-[stage 1](@ref g-stage-function). The component then breaks an
-[algebraic loop](@ref g-algebraic-loop) as [`FirstOrderLag`](@ref) does. A
-nonzero `D` publishes it from stage 2, so a loop closed on the component through
-a memoryless path is refused as `AlgebraicCycle`.
+With `D` zero, the default, the component has no
+[feedthrough](@ref g-feedthrough), so it breaks an
+[algebraic loop](@ref g-algebraic-loop). With a nonzero `D` it has feedthrough,
+and a loop closed on it through a memoryless path is refused as `AlgebraicCycle`.
 
-The matrices are kept at `Float64`. The state and the [ports](@ref g-port)
-follow the scalar of a `Dual` [activation](@ref g-activation), so the component
-linearizes to its own matrices.
-
-Each matrix is any `AbstractMatrix` of reals, stored at full shape as an
-`SMatrix` of `Float64`, so integer entries qualify. A matrix that does not fit
-the others is refused as an `ArgumentError`, and so is an `x0` of the wrong
-length. An `A` of size zero is refused likewise, since a component with no state
-is a gain.
+A matrix can be any `AbstractMatrix` of reals, and is converted to a static one of
+`Float64`. A matrix that does not fit the others is refused as an `ArgumentError`.
+So are an `x0` of the wrong length and an `A` of size zero, which makes a gain.
 
 # Keywords
 
@@ -207,38 +198,33 @@ end
 A continuous [primitive](@ref g-primitive) that runs a single-input,
 single-output linear system given by its transfer function in `s`.
 
-The transfer function is
+The input `u` and the output `y` are both `Float64`. The first form takes the
+coefficients, highest power first:
 
     G(s) = (num[1] sᵐ + … + num[end]) / (den[1] sⁿ + … + den[end])
 
-from the input `u` to the output `y`, both `Float64`. The
-[library component](@ref g-library-component) keeps the coefficients and holds
-their realization in controllable canonical form, a [`StateSpace`](@ref).
-
-The second spelling gives the roots in place of the coefficients,
+The second takes the roots, real or complex:
 
     G(s) = gain (s - zeros[1]) … (s - zeros[end]) / ((s - poles[1]) … (s - poles[end]))
 
-with `zeros` empty by default. A root is real or complex, and the complex ones
-come in conjugate pairs, so that the coefficients are real. The component keeps
-the coefficients the roots expand to. Mixing the two spellings is refused as an
-`ArgumentError`, as is a set of roots that is not closed under conjugation, and
-more zeros than poles.
+The component starts at rest, or, with `u0` given, at the steady state for the
+constant input `u0`, where `y` is `G(0) u0`. There is no `x0`. The state `x` is
+that of the controllable canonical form, not the output and its derivatives.
 
-There is no `x0`. The component starts at rest, or, with `u0` given, at the
-steady state for the constant input `u0`, where `y` is `G(0) u0`.
+With a numerator of lower degree than the denominator, the component has no
+[feedthrough](@ref g-feedthrough), so it breaks an
+[algebraic loop](@ref g-algebraic-loop). With one of equal degree it has
+feedthrough, and a loop closed on it through a memoryless path is refused as
+`AlgebraicCycle`.
 
-The degrees pick the component's [feedthrough](@ref g-feedthrough) class, which
-[`AbstractLinearSystem`](@ref) explains. A numerator of lower degree than
-the denominator publishes `y` from [stage 1](@ref g-stage-function). The
-component then breaks an [algebraic loop](@ref g-algebraic-loop). One of equal
-degree publishes it from stage 2.
+These are refused as an `ArgumentError`.
 
-Four spellings are refused as an `ArgumentError`. A denominator of fewer than
-two coefficients has order zero, which makes a gain. A numerator longer than the
-denominator is improper. The third is a leading denominator coefficient of zero.
-The fourth is a nonzero `u0` over a denominator whose constant coefficient is
-zero, a pole at the origin, which has no steady state.
+- The two forms mixed.
+- A complex root without its conjugate, since the coefficients are real.
+- A `num` longer than `den`, or more zeros than poles, which is improper.
+- A `den` of fewer than two coefficients, or no pole, which makes a gain.
+- A `den` whose leading coefficient is zero.
+- A nonzero `u0` with a pole at the origin, which has no steady state.
 
 # Keywords
 
@@ -251,7 +237,8 @@ zero, a pole at the origin, which has no steady state.
 - `u0`: the constant input whose steady state the component starts at, `0.0` for
   rest.
 
-See also [`DiscreteTransferFunction`](@ref), [`Discretized`](@ref).
+See also [`StateSpace`](@ref), [`DiscreteTransferFunction`](@ref),
+[`Discretized`](@ref).
 """
 struct TransferFunction{N, FT, M, K, LA} <: AbstractLinearSystem{FT}
     num::NTuple{M, Float64}
@@ -322,30 +309,23 @@ end
 A discrete [primitive](@ref g-primitive) that runs a linear system given in
 discrete state-space form.
 
-The [library component](@ref g-library-component) holds one
-[store](@ref g-store) value from `s0`, the field `s`, advanced once per
-[tick](@ref g-tick), and its input is `u` and its output `y`:
+The input is `u` and the output `y`. The one [store](@ref g-store) value, `s`,
+starts at `s0` and advances once per [tick](@ref g-tick):
 
     s⁺ = A s + B u
     y  = C s + D u
 
-The keywords, the shapes, the storage, the [ports](@ref g-port) and the refusals
-are those of [`StateSpace`](@ref), with `s0` in place of its `x0`.
+The matrices hold for the period they were designed at. The component runs at the
+period its [rate scope](@ref g-rate-scope) gives it, and cannot check that the two
+agree. For a system that follows its period, use [`Discretized`](@ref).
 
-The [feedthrough](@ref g-feedthrough) class of
-[`AbstractDiscreteLinearSystem`](@ref) is also that of `StateSpace`. A zero `D`
-publishes `y` from [stage 1](@ref g-stage-function). The component then breaks
-an [algebraic loop](@ref g-algebraic-loop). A nonzero `D` publishes it from
-stage 2.
+`u` is a `Float64` when `n_u` is one and an `SVector{n_u, Float64}` otherwise, and
+`y` likewise by `n_y`.
 
-The discrete [tier](@ref g-tier) never follows the scalar of an
-[activation](@ref g-activation), so under a `Dual` activation the component
-holds its last value.
-
-The matrices presuppose the period they were designed at. That period is the
-one the component's [rate scope](@ref g-rate-scope) gives it, bound at
-deployment after the component is built, so the component cannot check it. A
-system that should follow its period is a [`Discretized`](@ref) one.
+With `D` zero, the default, the component has no
+[feedthrough](@ref g-feedthrough), so it breaks an
+[algebraic loop](@ref g-algebraic-loop). With a nonzero `D` it has feedthrough.
+The conversions and the refusals are those of [`StateSpace`](@ref).
 
 # Keywords
 
@@ -382,32 +362,32 @@ realization(c::DiscreteStateSpace, _) = c
 A discrete [primitive](@ref g-primitive) that runs a single-input, single-output
 linear system given by its transfer function in `z`.
 
-The transfer function is
+The input `u` and the output `y` are both `Float64`. The first form takes the
+coefficients, highest power of `z` first:
 
     G(z) = (num[1] zᵐ + … + num[end]) / (den[1] zⁿ + … + den[end])
 
-with the coefficients highest power of `z` first, as [`TransferFunction`](@ref)
-takes them in `s`. This is not the `z⁻¹` convention of `filter(b, a)`, which
-agrees with it only when the degrees are equal.
+The second takes the roots in `z`, real or complex, as [`TransferFunction`](@ref)
+does in `s`.
 
-The [library component](@ref g-library-component) keeps the coefficients and
-holds their realization in controllable canonical form, a
-[`DiscreteStateSpace`](@ref). The degrees pick the
-[feedthrough](@ref g-feedthrough) class of
-[`AbstractDiscreteLinearSystem`](@ref) as for `TransferFunction`.
+`filter(b, a)` takes coefficients in powers of `z⁻¹` instead. The two conventions
+agree only when `num` and `den` have the same length, so pad the shorter of `b`
+and `a` with zeros at its end.
+
+The coefficients hold for the period they were designed at. The component runs at
+the period its [rate scope](@ref g-rate-scope) gives it, and cannot check that the
+two agree. For a system that follows its period, use [`Discretized`](@ref).
 
 The component starts at rest, or, with `u0` given, at the steady state for the
 constant input `u0`, where `y` is `G(1) u0`.
 
-The keywords, the two spellings and the refusals are those of
-`TransferFunction`, the roots in `z`, save that the pole with no steady state is
-at `z = 1`. A nonzero `u0` is refused as an
-`ArgumentError` over a denominator whose coefficients sum to zero within `1e-12`
-of the sum of their magnitudes. A designed denominator such as `(1, -0.7, -0.3)`
-misses an exact zero by rounding.
+With a numerator of lower degree than the denominator, the component has no
+[feedthrough](@ref g-feedthrough), so it breaks an
+[algebraic loop](@ref g-algebraic-loop). With one of equal degree it has
+feedthrough.
 
-The coefficients presuppose the period they were designed at, which the
-component cannot check, as for `DiscreteStateSpace`.
+The refusals are those of `TransferFunction`, except that a nonzero `u0` is
+refused with a pole at `z = 1`, to within rounding, and not at the origin.
 
 # Keywords
 
@@ -421,7 +401,7 @@ component cannot check, as for `DiscreteStateSpace`.
 - `u0`: the constant input whose steady state the component starts at, `0.0` for
   rest.
 
-See also [`Discretized`](@ref).
+See also [`DiscreteStateSpace`](@ref).
 """
 struct DiscreteTransferFunction{N, FT, M, K, LA} <: AbstractDiscreteLinearSystem{FT}
     num::NTuple{M, Float64}
@@ -468,10 +448,6 @@ its own, where a `DiscreteStateSpace` presupposes one.
 
 The [feedthrough](@ref g-feedthrough) class, the [ports](@ref g-port) and the
 initial state are the continuous system's, the state in its coordinates.
-
-The discrete tier never follows the scalar of an
-[activation](@ref g-activation), so under a `Dual` activation the component
-holds its last value.
 
 See also [`AbstractDiscreteLinearSystem`](@ref).
 """

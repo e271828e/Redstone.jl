@@ -8,18 +8,28 @@
 """
     AbstractDevice
 
-The abstract type every [device](@ref g-device) subtypes, the root of the device
-authoring contract.
+The abstract type every [device](@ref g-device) subtypes.
 
 A device is a user type, `MyDevice <: AbstractDevice`, added to a simulation
-with [`attach!`](@ref). It defines [`loop`](@ref), the one mandatory function,
-and optionally the hooks [`init!`](@ref), [`shutdown!`](@ref) and
-[`unblock!`](@ref).
+with [`attach!`](@ref). It defines [`loop`](@ref), the one mandatory function.
+The hooks [`init!`](@ref), [`shutdown!`](@ref) and [`unblock!`](@ref) are
+optional and do nothing by default. For each device that takes part,
+[`run!`](@ref) makes these calls.
+
+- `init!(dev)`, on the task that called `run!`, in attachment order and before
+  any `loop` starts.
+- `loop(dev, handle)`, on a task of the device's own.
+- `unblock!(dev)`, on the task that called `run!`, as the run shuts down.
+- `shutdown!(dev)`, on the device's own task, once its `loop` has returned or
+  thrown.
+
+A device whose `init!` throws gets a `shutdown!` at once, on the task that called
+`run!`, and neither of the other two calls.
 
 A device's identity is its instance, compared by `===`. One object may hold at
-most one [roster](@ref g-roster) entry. Two instances of one type, such as two
-joysticks, are two devices. Two immutable instances whose fields are themselves
-`===` are `===`, so they count as one device.
+most one [roster](@ref g-roster) entry, and two joysticks of one type are two
+devices. Two immutable instances whose fields are themselves `===` count as one
+device.
 
 The device is attached under a [binding](@ref g-binding), which stays an
 `attach!` argument and is never a device field. See [`AbstractBinding`](@ref)
@@ -33,10 +43,14 @@ abstract type AbstractDevice end
 
 The abstract type every [binding](@ref g-binding) subtypes.
 
-A binding is a value of a user type, `MyBinding <: AbstractBinding`, passed to
-[`attach!`](@ref) beside the [device](@ref g-device). It declares the device's
-sides with two `Bool` traits, [`is_input`](@ref) and [`is_output`](@ref), both
-`false` by default. Each declared side carries its own methods.
+A binding says what a [device](@ref g-device) may write and what it reads, and is
+passed to [`attach!`](@ref) beside the device. [`TableBinding`](@ref) is the
+shipped one, for a device that writes. For any other, define a type,
+`MyBinding <: AbstractBinding`.
+
+The type declares the device's sides with two `Bool` traits, [`is_input`](@ref)
+and [`is_output`](@ref), both `false` by default. Each declared side carries its
+own methods.
 
 - The input side: [`claims`](@ref) names the [faces](@ref g-face) the device may
   write, or [`is_greedy`](@ref) asks for every face still unclaimed. The loop's
@@ -45,11 +59,6 @@ sides with two `Bool` traits, [`is_input`](@ref) and [`is_output`](@ref), both
 - The output side: [`reads`](@ref) names what the device reads from each
   [snapshot](@ref g-snapshot). The loop's [`map_output`](@ref) turns the
   gathered values into the device's output.
-
-The binding stays an `attach!` argument, never a device field. The same device
-therefore binds differently per deployment, and narrowing the binding narrows
-the [claim](@ref g-claim). [`TableBinding`](@ref) is the shipped data-driven
-binding.
 
 `attach!` checks the traits against the methods. A binding that declares neither
 side, a declared side without its `claims` or `reads`, or one of those under a

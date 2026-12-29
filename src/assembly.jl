@@ -394,44 +394,42 @@ end
 Return input wire [entries](@ref g-entry) that expose a child's input
 [faces](@ref g-face) on the [assembly](@ref g-assembly)'s own boundary.
 
-The helper serves an assembly that hands up the inputs of a child it does not
-feed itself. Splat its entries into the assembly's [`input_wires`](@ref), where
-they mix freely with hand-written ones, as in
-`input_wires(w::World) = (input_passthrough(w, "aircraft"; except = ("atm",))...,)`.
+An assembly passes up each input of a child that it does not feed itself. This
+call writes those entries, one for each face that [`input_faces`](@ref) lists. An
+input `throttle` of the child `"aircraft"` becomes
+`"aircraft_throttle" => "aircraft/throttle"`.
 
-Each face of the child, as [`input_faces`](@ref) lists it, becomes the pair
-`prefix * sep * face => child_path * "/" * face`. A [bare](@ref g-bare-contract)
-input is the face `u`, so the default labels an `integrator` child's bare input
-`"integrator_u"`.
+Call it where the assembly declares its inputs.
 
-A [`Group`](@ref) has no declaration body, so its wire keyword takes a
-function of the group that calls the helper, as in
-`input_wires = g -> input_passthrough(g, "aircraft")`.
+- In a [`Group`](@ref), from a function of the group, as in
+  `input_wires = g -> input_passthrough(g, "aircraft")`.
+- In the [`input_wires`](@ref) method of a type of your own, as in
+  `input_wires(w::World) = input_passthrough(w, "aircraft")`.
 
-The default `prefix` folds the path's `/` into `sep`, so a
-[container](@ref g-container-children) element `"units/1"` labels its faces
-`"units_1_…"`, an identifier as every face name is. The helper uses an explicit
-`prefix` and `sep` verbatim, and the build refuses a label that is no identifier
-as `IllegalName`. `prefix = ""` drops the prefixing entirely, labelling a bare
-input `u`.
+Splat the result to add other entries or a second call, as in
+`(input_passthrough(w, "aircraft"; except = ("atm",))..., "wind" => "atmosphere/wind")`.
+Leave out with `except` each input that the assembly's [`local_wires`](@ref)
+feed, since the build refuses an input fed twice as `TwoProducers`.
 
-`child_path` names an immediate child, a bare key where the container is
-name-transparent. A deeper path is refused as `PathResolution`, as
-[`resolve`](@ref) refuses it.
+The new name is `prefix * sep * face`. A [bare](@ref g-bare-contract) input is the
+face `u`, so the child `"integrator"` gives `"integrator_u"`. The default `prefix`
+is the path with `sep` in place of `/`, so the
+[container](@ref g-container-children) element `"units/1"` gives `"units_1_u"`.
+`prefix = ""` drops the separator too and keeps the child's own names. The build
+refuses a name that is no Julia identifier as `IllegalName`.
 
-The three selection keywords are exclusive, one per call. More than one is
-refused as `UnknownFaceSelection` with reason `:multiple_selectors`, and an
-`except` or `only` name the child does not have as `UnknownFaceSelection` with
-the child's faces listed. A selection keyword that keeps nothing warns
-`EmptyFaceSelection` on the build, while a call with no selection keyword over a
-child without faces is silent.
+`child_path` names an immediate child, as for [`resolve`](@ref), and a deeper path
+is refused as `PathResolution`. A call takes one of `except`, `only` and `select`.
+More than one is refused as `UnknownFaceSelection`, and so is a name in `except` or
+`only` that the child does not have. A selection that keeps nothing warns
+`EmptyFaceSelection`.
 
 # Keywords
 
 - `sep`: the separator between the prefix and the face name.
 - `prefix`: the label in front of each face.
-- `except`: the face names to leave out.
-- `only`: the face names to keep.
+- `except`: the tuple of face names to leave out.
+- `only`: the tuple of face names to keep.
 - `select`: a predicate that receives each face name as a `String` and keeps
   the ones it accepts.
 
@@ -471,29 +469,28 @@ end
 Return output wire [entries](@ref g-entry) that expose a child's output
 [faces](@ref g-face) on the [assembly](@ref g-assembly)'s own boundary.
 
-`output_passthrough` is [`input_passthrough`](@ref)'s sibling on the outward
-boundary. Splat its entries into the assembly's [`output_wires`](@ref). A
-[`Group`](@ref)'s wire keyword takes a function of the group that calls the
-helper, as in `output_wires = g -> output_passthrough(g, "aircraft")`. The
-helper takes the same keywords over the faces [`output_faces`](@ref) lists, with the same
-folded default `prefix` and the same three exclusive selection keywords, one per
-call, `select` receiving face names.
+It does for the assembly's [`output_wires`](@ref) what [`input_passthrough`](@ref)
+does for its inputs, over the faces that [`output_faces`](@ref) lists. In a
+[`Group`](@ref) it goes in a function of the group, as in
+`output_wires = g -> output_passthrough(g, "aircraft")`. The docstring of
+`input_passthrough` gives the other forms and an example of both calls.
 
-Its pairs read along the flow, `child_path * "/" * face => prefix * sep * face`,
-internal source to face name, as every pair in that declaration does. A
-[bare](@ref g-bare-contract) output is the face `y`, labelled `"integrator_y"`
-by default.
+Each entry runs from the child to the boundary,
+`child_path * "/" * face => prefix * sep * face`. A
+[bare](@ref g-bare-contract) output is the face `y`, so the child `"integrator"`
+gives `"integrator/y" => "integrator_y"`.
 
-Its refusals are `input_passthrough`'s. More than one selection keyword, or an
-unknown name, is refused as `UnknownFaceSelection`, and a selection keyword that
-keeps nothing warns `EmptyFaceSelection` on the build.
+The path, the names and the refusals are as for `input_passthrough`. A path deeper
+than an immediate child is refused as `PathResolution`. More than one of `except`,
+`only` and `select`, or a name the child does not have, is refused as
+`UnknownFaceSelection`. A selection that keeps nothing warns `EmptyFaceSelection`.
 
 # Keywords
 
 - `sep`: the separator between the prefix and the face name.
 - `prefix`: the label in front of each face.
-- `except`: the face names to leave out.
-- `only`: the face names to keep.
+- `except`: the tuple of face names to leave out.
+- `only`: the tuple of face names to keep.
 - `select`: a predicate that receives each face name as a `String` and keeps
   the ones it accepts.
 
@@ -718,23 +715,22 @@ const WALK_FACES = ScopedValue{Union{Nothing,IdDict{Any,Tuple{Vector{String},Vec
 An [assembly](@ref g-assembly) written as a value, the form an assembly takes
 unless domain code needs its type.
 
-A `Group` is an assembly that holds its children and its declarations as field
-values. The elements of its `children` field, a `NamedTuple` of
-[components](@ref g-component), are its children. Its [`local_wires`](@ref),
-[`input_wires`](@ref), [`output_wires`](@ref) and [`sample_times`](@ref) are
-ordinary functions of the instance, which read its fields. A wire field holds
-the [entries](@ref g-entry) or a function that computes them, as the
-constructor states.
+Its constructor takes the children and the wires between them. To dispatch on an
+assembly, write a struct instead, with [`local_wires`](@ref) and the other
+declarations as its methods.
 
-The one declaration it adds is [`transparent_container`](@ref). `children` is
-[name-transparent](@ref g-container-children), so its elements go by bare key
-everywhere a child name appears. That is `"ctl/out" => "plant/u"` for a wire,
-`(ctl = Relative(2),)` for a rate, `at("ctl", …)` for a
-[condition](@ref g-condition) prefix and `"plant"` for a read path, as in
-`signal(sim, "plant", :y)`. A `Group`'s declarations are then textually identical
-to a named assembly's. The rate declaration's field-name sugar, keying on the
-field rather than on a path segment, keeps working as
-`(children = Relative(2),)` for the uniform case.
+A child goes by its key in `children` everywhere a child is named.
+
+- In a wire, as in `"ctl/u" => "plant/u"`.
+- In a rate, as in `sample_times = (ctl = Relative(2),)`.
+- In a [condition](@ref g-condition), as in `at("ctl", …)`.
+- In a read, as in `signal(sim, "plant", :y)`.
+
+A struct of your own gets such bare names from [`transparent_container`](@ref).
+
+`sample_times = (children = Relative(2),)` gives every child one rate. The build
+refuses it as `RatesViolation` where a child is a continuous
+[primitive](@ref g-primitive).
 """
 struct Group <: AbstractComponent
     children::NamedTuple
@@ -755,52 +751,56 @@ end
 Return a `Group` over `children`, or a copy of `g` with the given keywords
 replaced.
 
-The first form takes `children`, a `NamedTuple` of
-[components](@ref g-component), and gives each [assembly](@ref g-assembly)
-declaration by the keyword of its name. The second form takes every field from
-`g` except those a keyword replaces, so `Group(g; local_wires = rewired)` keeps
-the children, the boundary and the rates of `g`.
+This `Group` closes a loop around an integrator with a discrete controller.
 
-Each key of `children` is a child's name and a path segment. The build refuses a
-key that is no Julia identifier as `IllegalName`.
+```julia
+loop = Group((; plant = Integrator(), ctl = DiscretePID(Kp = 2.0));
+             local_wires = ("ctl/u" => "plant/u", "plant/y" => "ctl/y"),
+             input_wires = "r" => "ctl/r",
+             output_wires = "plant/y" => "y",
+             sample_times = (ctl = Absolute(1//50),))
+```
 
-A wire keyword takes its [entries](@ref g-entry) written out or computed.
-Written out, they are a tuple of pairs, or a bare `Pair` for one entry.
-Computed, they are a `Function` that receives the `Group` and returns the
-entries in either shape.
+`children` is a `NamedTuple` of [components](@ref g-component), other `Group`s
+among them. Each key names a child, and the build refuses one that is no Julia
+identifier as `IllegalName`.
 
-The `Group` stores a function without calling it. [`local_wires`](@ref),
-[`input_wires`](@ref) and [`output_wires`](@ref) call it with the `Group` each
-time they are read, and return its result, a bare `Pair` as the one-entry
-tuple. A build reads them, so the function runs inside the build. A warning a
-helper of the framework raises there, such as `EmptyFaceSelection`, joins the
-build's warnings.
+Every wire reads along the signal flow. `"ctl/u"` is the [face](@ref g-face) `u` of
+the child `ctl`, an input or an output of it. A name with no `/` is an input or an
+output of the `Group` itself. An [assembly](@ref g-assembly) that holds `loop` as a
+child then wires `"loop/r"` and `"loop/y"`.
 
-A function serves a helper that needs the assembly in hand, which does not
-exist while the constructor's arguments are written.
-`input_wires = g -> input_passthrough(g, "inner")` exposes the input
-[faces](@ref g-face) of the child `inner`, as [`input_passthrough`](@ref)
-computes them. The result may mix computed and written entries, as in
+A wire keyword takes its [entries](@ref g-entry) in one of three forms.
+
+- A tuple of pairs.
+- A bare `Pair`, for one entry.
+- A function that receives the `Group` and returns either.
+
+[`input_passthrough`](@ref) and [`output_passthrough`](@ref) take the `Group`, so
+they need the function. `input_wires = g -> input_passthrough(g, "inner")` exposes
+every input of the child `inner`. The function can add entries of its own, as in
 `g -> (input_passthrough(g, "inner")..., "cmd" => "act/cmd")`.
 
-A function travels with the second form. A copy with other children computes
-its entries from those children.
+A field given a function does not hold the entries. Read them as `input_wires(g)`,
+never as `g.input_wires`.
 
-A field that holds a function does not hold the entries. Read them through the
-declaration, `input_wires(g)`, never through the field, `g.input_wires`.
+The second form copies a `Group`, so `Group(g; local_wires = rewired)` keeps the
+children, the boundary and the rates of `g`. A function computes the copy's entries
+from the copy's children.
+
+`sample_times` takes no function, and one given is a `MethodError`.
 
 # Keywords
 
 - `children`: the children of the copy, in the second form.
 - `local_wires`: the wires between children, as [`local_wires`](@ref) returns
-  them, or a function of the `Group` that returns them.
-- `input_wires`: the inward boundary, as [`input_wires`](@ref) returns it, or
-  a function of the `Group` that returns it.
-- `output_wires`: the outward boundary, as [`output_wires`](@ref) returns it,
-  or a function of the `Group` that returns it.
-- `sample_times`: the rates of the children, keyed by bare child name, as
-  [`sample_times`](@ref) returns them. It takes no function, and one given is
-  a `MethodError` at construction.
+  them.
+- `input_wires`: the inputs of the `Group`, as [`input_wires`](@ref) returns
+  them, where one name can feed a tuple of paths.
+- `output_wires`: the outputs of the `Group`, as [`output_wires`](@ref) returns
+  them.
+- `sample_times`: the rates of the discrete children, as [`sample_times`](@ref)
+  returns them.
 
 # Examples
 

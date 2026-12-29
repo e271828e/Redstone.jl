@@ -44,35 +44,24 @@ s_update(::UnitDelay, (; u)) = u
 A discrete [primitive](@ref g-primitive) that publishes its input from `K`
 [ticks](@ref g-tick) before.
 
-The [library component](@ref g-library-component) is the delay line, the `z⁻ᴷ`
-of the discrete [tier](@ref g-tier). The output `y` publishes the input `u` from
-`K` ticks ago, and `v0` at the first `K` publications.
-It publishes from [stage 1](@ref g-stage-function). The [store](@ref g-store) is
-a ring of `K` values and a cursor.
+The output `y` publishes the input `u` from `K` ticks ago, and `v0` at the first
+`K` ticks. `K` counts ticks of the [component](@ref g-component)'s own period, so
+the delay in seconds follows the rate the component is given.
 
-It breaks an [algebraic loop](@ref g-algebraic-loop) as [`UnitDelay`](@ref)
-does in either form, and that is a modelling decision. Placed in a continuous
-loop, it moves the signal onto the discrete tier and inserts a zero-order hold
-over the [component](@ref g-component)'s own period, a multiple of
-[`Δt_base`](@ref g-dt_base).
+It breaks an [algebraic loop](@ref g-algebraic-loop) as [`UnitDelay`](@ref) does,
+and that is a modelling decision. Placed in a continuous loop, it moves the signal
+onto the discrete [tier](@ref g-tier) and inserts a zero-order hold over the
+component's own period.
 
-`K` counts ticks of the component's own period, so the user picks it from the
-rate the component declares. `K = 1` is `UnitDelay` in keyword spelling. A
-smaller `K` is refused as an `ArgumentError`.
+With `taps = true`, the component gains a second output, `taps`, the last `K`
+inputs as an `SVector`, newest first. `taps[1]` is the input from one tick ago and
+`taps[K]` is `y`. A slot no tick has filled yet holds `v0`. Use it for a law over
+the window, such as a moving median or a minimum. For a FIR filter, use a
+[`DiscreteTransferFunction`](@ref).
 
-`v0` is a value of the signal, copied into every slot of the ring. It is not the
-initial store, so it is not `UnitDelay`'s `s0`. The ring's values, the input
-`u` and the output `y` share one type, the parameter `V`, `Float64` or an
-`SArray` of `Float64`, taken from `Float64.(v0)`, an array converted to an
-`SArray`, so an integer, a `Float32` or a plain array `v0` qualifies.
-
-`taps = true` adds a second output, `taps`, so the outputs `y` and `taps` are
-named. It publishes the last `K` inputs as an `SVector{K, V}`, newest first,
-with `v0` in the slots no tick has filled yet. `taps[1]` is the input from one
-tick ago and `taps[K]` the one from `K` ticks ago, which is `y`. It serves a
-law over the window written in a stage body, a moving median or a minimum over
-the last `K` samples. A FIR filter is a [`DiscreteTransferFunction`](@ref)
-instead. The taps publish from stage 1 as `y` does.
+`u` and `y` are a `Float64`, or an `SArray` of `Float64` in the shape of an array
+`v0`. Any other real or array `v0` is converted. `UnitDelay` takes a signal of
+another type, at one tick. A `K` below 1 is refused as an `ArgumentError`.
 
 # Keywords
 
@@ -105,39 +94,31 @@ s_update(::Delay{V, K}, (; s, u)) where {V, K} =
 A discrete [primitive](@ref g-primitive) that publishes the forward-Euler
 integral of its input.
 
-The [library component](@ref g-library-component) holds one
-[store](@ref g-store) value from `s0`, the field `s`. Its input is `u` and its
-output `y`.
+The integral is the one [store](@ref g-store) value, `s`, which starts at `s0`.
+Each [tick](@ref g-tick) publishes it as the output `y`, then adds the input `u`:
 
-Each [tick](@ref g-tick) advances the store by forward Euler,
-`s⁺ = s + Δt u`, and the output publishes `y = s` from
-[stage 1](@ref g-stage-function). The component therefore breaks an
-[algebraic loop](@ref g-algebraic-loop) as [`UnitDelay`](@ref) does. `Δt` is the
-[component](@ref g-component)'s own period, so the integral is per second at any
-rate.
+    y  = s
+    s⁺ = s + Δt u
 
-`reset = true` adds the `Bool` input `reset`, so the inputs `u` and `reset` are
-named. The reset is a level. At every tick where `reset` reads true, the update
-writes `s0` in place of the sum. The output at the reset tick still publishes
-the integral before it, and the next tick's output publishes `s0`. The
-continuous [`Integrator`](@ref) resets on the flag's rising edge instead, as an
-[event](@ref g-state-event).
+`Δt` is the [component](@ref g-component)'s own period, so the integral is over
+seconds at any rate. The component has no [feedthrough](@ref g-feedthrough), so it
+breaks an [algebraic loop](@ref g-algebraic-loop) as [`UnitDelay`](@ref) does.
 
-The discrete [tier](@ref g-tier) never follows the scalar of an
-[activation](@ref g-activation), so under a `Dual` activation the component
-holds its last value.
+With `reset = true`, the component gains a second input, the `Bool` `reset`. Every
+tick that reads it true writes `s0` in place of the sum, so holding it true holds
+the integral at `s0`. The output follows one tick later, and at the tick of the
+reset it still publishes the old integral. The continuous [`Integrator`](@ref)
+resets once, as its flag turns true.
 
-The state, the input `u` and the output `y` share one type, the parameter `V`,
-`Float64` or an `SArray` of `Float64`, taken from `Float64.(s0)`, an array
-converted to an `SArray`, so an integer, a `Float32` or a plain array `s0`
-qualifies.
+`u` and `y` are a `Float64`, or an `SArray` of `Float64` in the shape of an array
+`s0`. Any other real or array `s0` is converted.
 
 # Keywords
 
 - `s0`: the initial value of `s`, and the value a reset writes.
 - `reset`: `true` to add the input `reset`.
 
-See also [`DiscreteLimitedIntegrator`](@ref), [`Integrator`](@ref).
+See also [`DiscreteLimitedIntegrator`](@ref).
 """
 struct DiscreteIntegrator{V <: Union{Float64, SArray{<:Tuple, Float64}}, R} <: AbstractComponent
     s0::V
@@ -155,34 +136,33 @@ s_update(c::DiscreteIntegrator{V, true}, (; s, u, Δt)) where {V} = ifelse(u.res
 
 # Design: D-437, D-438.
 """
-    DiscreteLimitedIntegrator(; lower, upper, s0 = zero(lower), reset::Bool = false) -> DiscreteLimitedIntegrator
+    DiscreteLimitedIntegrator(; lower, upper, s0 = zero(lower),
+                              reset::Bool = false) -> DiscreteLimitedIntegrator
 
 A discrete [primitive](@ref g-primitive) that publishes the forward-Euler
 integral of its input, held between two limits.
 
-Its input is `u`. Each [tick](@ref g-tick) advances the one
-[store](@ref g-store) value, the field `s`, from `s0` as
-`s⁺ = clamp(s + Δt u, lower, upper)`. The output `out` publishes `s` from
-[stage 1](@ref g-stage-function).
+The integral is the one [store](@ref g-store) value, `s`, which starts at `s0`.
+Each [tick](@ref g-tick) publishes it, then adds the input `u` over the
+[component](@ref g-component)'s own period `Δt`:
 
-A second output, `saturation`, publishes the `Int8` code of
-`LimitedIntegrator`, read off the state, also from stage 1. The code is `1` at
-`upper`, `-1` at `lower` and `0` between. At a limit with the input already
-pointing inward, the code reads saturated until the next tick moves the state
-off.
+    s⁺ = clamp(s + Δt u, lower, upper)
 
-Over an `SArray`, the limits and the codes are componentwise, and `saturation`
-publishes an `SArray` of `Int8` of the same shape.
+It has two outputs, neither with [feedthrough](@ref g-feedthrough).
 
-`reset = true` adds the `Bool` input `reset`, so the inputs
-`u` and `reset` are named. It is the level reset of
-[`DiscreteIntegrator`](@ref). The update writes `s0`, clamped, at every tick
-where the flag reads true.
+- `out`: the integral `s`.
+- `saturation`: an `Int8` code, `1` at `upper`, `-1` at `lower` and `0` between.
+  An input that turns back into the range clears it one tick later.
 
-`s0`, `lower` and `upper` broadcast to one shape and type, the parameter `V`,
-`Float64` or an `SArray` of `Float64`, so a scalar limit pairs with a vector and
-integer values qualify. A `lower` not below `upper`, componentwise over an
-`SArray`, is refused as an `ArgumentError`.
+With `reset = true`, the component gains a second input, the `Bool` `reset`. Every
+tick that reads it true writes `s0`, clamped, in place of the sum, as in
+[`DiscreteIntegrator`](@ref).
+
+`u` and `out` are a `Float64`, or an `SArray` of `Float64` where `s0` or a limit
+is an array, and `saturation` is then an `SArray` of `Int8`. The three keywords
+broadcast to one shape, so a scalar limit serves a whole vector. Any other real or
+array is converted. A `lower` not below `upper` in every element is refused as an
+`ArgumentError`.
 
 # Keywords
 
@@ -191,7 +171,7 @@ integer values qualify. A `lower` not below `upper`, componentwise over an
 - `s0`: the initial value of `s`, and the value a reset writes, clamped.
 - `reset`: `true` to add the input `reset`.
 
-See also [`DiscreteIntegrator`](@ref).
+See also [`LimitedIntegrator`](@ref).
 """
 struct DiscreteLimitedIntegrator{V <: Union{Float64, SArray{<:Tuple, Float64}}, R} <: AbstractComponent
     lower::V
@@ -219,33 +199,29 @@ s_update(c::DiscreteLimitedIntegrator{V, true}, (; s, u, Δt)) where {V} =
 A discrete [primitive](@ref g-primitive) that publishes its input with its rate
 of change bounded per [tick](@ref g-tick).
 
-The output `y` follows the input `u`, moving at most `rising Δt` up and
-`falling Δt` down per tick. `Δt` is the [component](@ref g-component)'s own
-period. One [store](@ref g-store) value, the field `s`, holds the previous
-output, and each tick stores `y`:
+At each tick the output `y` moves from its previous value `s` towards the input
+`u`, by at most `rising Δt` up and `falling Δt` down:
 
     y = s + clamp(u - s, -falling Δt, rising Δt)
 
-Over an `SArray` the slew is componentwise.
+`Δt` is the [component](@ref g-component)'s own period.
 
-`y` reads `u`, so the [library component](@ref g-library-component) has
-[feedthrough](@ref g-feedthrough). A loop closed on it through a memoryless path
-is refused as `AlgebraicCycle`. A [`UnitDelay`](@ref) after the component breaks
-that loop, and lags the input by one tick at every rate.
+The component has [feedthrough](@ref g-feedthrough). A loop closed on it through a
+memoryless path is refused as `AlgebraicCycle`. A [`UnitDelay`](@ref) in the loop
+breaks it, at one tick of lag.
 
-The rates, the state and both [ports](@ref g-port) share one type, the parameter
-`V`, `Float64` or an `SArray` of `Float64`, the broadcast of `rising`, `falling`
-and `s0` to one shape, so a scalar rate pairs with a vector `s0` and integer
-values qualify. Over an `SArray` each component slews at its own rates. A
-`rising` or a `falling` that is not positive in every component is refused as an
-`ArgumentError`. The rates stay at `Float64` whatever scalar the model runs at.
+`u` and `y` are a `Float64`, or an `SArray` of `Float64` where a keyword is an
+array. The keywords broadcast to one shape, so a scalar rate serves a whole vector
+and a vector rate gives each element its own. Any other real or array is converted.
+A `rising` or a `falling` that is not positive in every element is refused as an
+`ArgumentError`.
 
 # Keywords
 
 - `rising`: the largest rise per second, positive.
 - `falling`: the largest fall per second, positive.
-- `s0`: the previous output at the first tick, so the output at `t₀` is already
-  one slew step from it.
+- `s0`: the previous output at the first tick, which already moves `y` towards
+  `u`.
 """
 struct RateLimiter{V <: Union{Float64, SArray{<:Tuple, Float64}}} <: AbstractComponent
     rising::V
@@ -268,34 +244,30 @@ s_update(::RateLimiter, (; y)) = y
 """
     Backlash(; width, s0 = 0.0) -> Backlash
 
-A discrete [primitive](@ref g-primitive) that holds its output inside a deadband
-about it and moves it with the input outside.
+A discrete [primitive](@ref g-primitive) that moves its output only when its
+input leaves a deadband about that output.
 
-The output `y` holds while the input `u` stays within half of `width` of it,
-and follows `u` at that offset once `u` moves further. One [store](@ref g-store)
-value, the field `s`, holds the previous output, and each [tick](@ref g-tick)
-stores `y`:
+The output `y` holds while the input `u` stays within half of `width` of it, and
+follows `u` at that distance once `u` moves further. At each
+[tick](@ref g-tick), from the previous output `s`:
 
     y = clamp(s, u - width / 2, u + width / 2)
 
-Over an `SArray` the deadband is componentwise.
+The component has [feedthrough](@ref g-feedthrough). A loop closed on it through a
+memoryless path is refused as `AlgebraicCycle`. A [`UnitDelay`](@ref) in the loop
+breaks it, at one tick of lag.
 
-`y` reads `u`, so the [library component](@ref g-library-component) has
-[feedthrough](@ref g-feedthrough). A loop closed on it through a memoryless path
-is refused as `AlgebraicCycle`. A [`UnitDelay`](@ref) after the component breaks
-that loop, and lags the output by one tick at every rate.
-
-The width, the state and both [ports](@ref g-port) share one type, the parameter
-`V`, `Float64` or an `SArray` of `Float64`, the broadcast of `width` and `s0` to
-one shape, so a scalar width pairs with a vector `s0` and integer values
-qualify. A `width` that is not positive in every component is refused as an
-`ArgumentError`. The width stays at `Float64` whatever scalar the model runs at.
+`u` and `y` are a `Float64`, or an `SArray` of `Float64` where a keyword is an
+array. The keywords broadcast to one shape, so a scalar width serves a whole
+vector and a vector width gives each element its own. Any other real or array is
+converted. A `width` that is not positive in every element is refused as an
+`ArgumentError`.
 
 # Keywords
 
 - `width`: the full width of the deadband, positive.
-- `s0`: the previous output at the first tick, so the output at `t₀` already
-  sits within half a width of the input.
+- `s0`: the previous output at the first tick, so that tick's output already sits
+  within half a width of the input.
 
 See also [`RateLimiter`](@ref).
 """

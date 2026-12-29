@@ -16,8 +16,7 @@ The one object every attached [device](@ref g-device) receives, carrying what
 the device may read, stage and control.
 
 [`attach!`](@ref) returns the handle, and the framework passes the same handle
-to the device's [`loop`](@ref) on the device's own task. It carries
-capabilities, not the simulation.
+to the device's [`loop`](@ref) on the device's own task.
 
 - Read: [`latest`](@ref) and [`wait_next_snapshot`](@ref) return the handle's
   own [snapshot](@ref g-snapshot), filled with the newest publication, and
@@ -27,24 +26,23 @@ capabilities, not the simulation.
   [malformed datum](@ref g-bad-datum).
 - Control: [`running`](@ref) says whether `run!` goes on, and
   [`stop!`](@ref) requests a stop.
-
-The handle also carries the attachment's binding, read back with
-[`binding`](@ref). The loop's [`map_input`](@ref) and [`map_output`](@ref) calls
-take it from the handle, so the device need not carry its configuration. A GUI
-device passes the handle to [`port_views`](@ref) to learn which
-[ports](@ref g-port) it commands.
+- Configuration: [`binding`](@ref) returns the attachment's binding, for the
+  loop's [`map_input`](@ref) and [`map_output`](@ref) calls. A GUI device passes
+  the handle to [`port_views`](@ref) to learn which [ports](@ref g-port) it
+  commands.
 
 The handle's reads rewrite its one snapshot, so they are called from one task
 at a time. A device that reads on a second task hands it `copy(snapshot)`.
 
-A handle acts on no run while a task of its device is left over from an earlier
-run, one the `join_timeout` abandoned. It acts on none after [`detach!`](@ref)
-either. `running` then reads `false`, `wait_next_snapshot` returns at once, and
-`stage!`, `report!` and `stop!` are refused as `DeviceContractMismatch`. The
-other reads stay legal. An abandoned device's handle acts again once the task
-has ended. An abandoned `loop` that wakes and stages before it checks `running` takes
-the refusal. One that escapes touches no run, and is logged as `DeviceCrash` unless the
-device overrides [`unblock!`](@ref).
+A handle acts on no run after [`detach!`](@ref), nor while a task of its device
+is left over from an earlier run, one the `join_timeout` abandoned. Its calls
+then behave so.
+
+- `running` reads `false`, and `wait_next_snapshot` returns at once.
+- `stage!`, `report!` and `stop!` are refused as `DeviceContractMismatch`.
+- The other reads stay legal.
+
+An abandoned device's handle acts again once the old task has ended.
 """
 mutable struct DeviceHandle{B<:AbstractBinding,G<:Union{Nothing,BindingReader},ST<:SignalTable}
     const b::B
@@ -98,20 +96,19 @@ Initialize the [device](@ref g-device)'s resources at the start of each run,
 before the device's task starts.
 
 `init!` is one of a device's three optional hooks, beside [`shutdown!`](@ref)
-and [`unblock!`](@ref). The default does nothing, so a device that holds no
-resources defines no method.
+and [`unblock!`](@ref). It acquires what the run needs, such as a socket or a
+file. The default does nothing.
 
-[`run!`](@ref) calls it once per attached device, in attachment order, before
-any device's [`loop`](@ref) starts. It skips a device that it leaves out, one that a
-task of an earlier run still holds. `init!` acquires what the run needs, such as a
-socket or a file. It need not clean up after a throw, since `shutdown!` does
-that.
+[`run!`](@ref) calls it on the [calling task](@ref g-calling-task), once per
+attached device, in attachment order, before any device's [`loop`](@ref) starts.
+It skips a device that a task of an earlier run still holds.
 
 A throw inside `init!` is reported as `DeviceCrash` into the device's
 [diagnostic cell](@ref g-diagnostic-cell) and logged as a warning. `shutdown!`
-runs on the partially initialized device. A device attached as
-[`required`](@ref g-required), as by default, then stops the run before its first
-[step](@ref g-step). With `required = false` the run goes on without the device.
+then runs on the partially initialized device, so `init!` need not clean up after
+itself. A device attached as [`required`](@ref g-required), as by default, stops
+the run before its first [step](@ref g-step). With `required = false` the run
+goes on without the device.
 """
 init!(::AbstractDevice) = nothing
 
@@ -123,12 +120,16 @@ Release the [device](@ref g-device)'s resources once its loop has returned or
 thrown, or once its `init!` has thrown.
 
 `shutdown!` is one of a device's three optional hooks, beside [`init!`](@ref)
-and [`unblock!`](@ref). The default does nothing. The framework calls it
-after the device's [`loop`](@ref) returns or throws, and after an `init!` that
-threw. It must therefore tolerate a partially initialized device, closing only
-what is open. A `shutdown!` written that way is also safe when an
-[interrupt](@ref g-operator-interrupt) at the wrong moment calls it twice, or
-with no `init!` before it.
+and [`unblock!`](@ref). The default does nothing. It runs on the device's own
+task after its [`loop`](@ref), and on the [calling task](@ref g-calling-task)
+after an `init!` that threw.
+
+Close only what is open. `shutdown!` can meet a partially initialized device, and
+an [interrupt](@ref g-operator-interrupt) at the wrong moment can call it twice,
+or with no `init!` before it.
+
+After a `loop`, its time counts toward the `join_timeout` of the
+[`Simulation`](@ref), as [`unblock!`](@ref) explains.
 
 A throw inside `shutdown!` is reported as `DeviceHookFailure` into the device's
 [diagnostic cell](@ref g-diagnostic-cell) and logged as a warning, and so is an
@@ -146,23 +147,26 @@ Make the [device](@ref g-device)'s loop return from its own blocking call once
 [`running`](@ref) reads `false`.
 
 `unblock!` is one of a device's three optional hooks, beside [`init!`](@ref) and
-[`shutdown!`](@ref). The default does nothing. The framework calls it as the
-run shuts down, after the final [snapshot](@ref g-snapshot) is published and
-every [`wait_next_snapshot`](@ref) has been woken. A device whose [`loop`](@ref)
-blocks in a call of its own, such as a socket read, overrides it to make that
-call return, for example by closing the socket.
+[`shutdown!`](@ref). The default does nothing. Define it for a device whose
+[`loop`](@ref) blocks in a call of its own, such as a socket read, to make that
+call return, for example by closing the socket. A loop that blocks only in
+[`wait_next_snapshot`](@ref) needs none, since a stop wakes that wait.
 
-The call runs on the task that advances the simulation, not on the device's.
-The `join_timeout` does not bound it, so the override must return promptly.
+The framework calls it as the run shuts down, after the final
+[snapshot](@ref g-snapshot) is published. The call runs on the task that advances
+the simulation, not on the device's, and no timeout bounds it, so it must return
+promptly. It also comes for a device whose loop ended earlier in the run, after
+that device's `shutdown!`, so close only what is open.
 
-A throw the override provokes in the loop, once `running` reads `false`, is
-treated as shutdown, not reported as `DeviceCrash`. A device that does not
-override `unblock!` has nothing to provoke a throw, so any throw from its loop
-is a crash. A throw inside `unblock!` itself is reported as `DeviceHookFailure`
-into the device's [diagnostic cell](@ref g-diagnostic-cell) and logged as a
-warning. A loop still blocked then holds the shutdown until the `join_timeout`
-of its [`Simulation`](@ref). The simulation then abandons the task and reports
-`DeviceJoinTimeout`. While that task lives, [`run!`](@ref) leaves the device out.
+A device still busy in its loop or its `shutdown!` then holds the shutdown for up
+to the `join_timeout` of its [`Simulation`](@ref). Past that, the simulation
+abandons the task and reports `DeviceJoinTimeout`. While that task lives,
+[`run!`](@ref) leaves the device out.
+
+A throw from the loop once `running` reads `false` counts as shutdown where the
+device defines `unblock!`, and is a `DeviceCrash` where it does not. A throw
+inside `unblock!` itself is reported as `DeviceHookFailure` into the device's
+[diagnostic cell](@ref g-diagnostic-cell) and logged as a warning.
 """
 unblock!(::AbstractDevice) = nothing
 
@@ -176,45 +180,51 @@ unblock!(::AbstractDevice) = nothing
 Run the [device](@ref g-device)'s own body on its task for one run, the one
 function every device must define.
 
-A device type defines `loop(dev::MyDevice, handle)`. Each `run!` calls it once,
-on a task of its own, after every device's [`init!`](@ref) has finished, except
-for a device whose `init!` threw or that the run leaves out. The call passes the
-[`DeviceHandle`](@ref) that [`attach!`](@ref) returned.
+Each [`run!`](@ref) calls it once, on a task of its own, after every device's
+[`init!`](@ref) has finished. A device whose `init!` threw, or that the run
+leaves out, gets no call. `handle` is the [`DeviceHandle`](@ref) that
+[`attach!`](@ref) returned. The body waits, reads and stages through it for as
+long as [`running`](@ref) returns `true`. Here `poll` stands for the device's own
+read.
 
-The body reads, waits and stages through the handle. It loops while
-[`running`](@ref) returns `true`, checking it between blocking calls. The
-[snapshot](@ref g-snapshot) [`latest`](@ref) and [`wait_next_snapshot`](@ref)
-return is the handle's own, rewritten at each of those calls, so the body
-hands `copy(snapshot)` to any other task it reads on. Each
-blocking call must be one a stop can interrupt.
-[`wait_next_snapshot`](@ref) returns at a stop, and [`unblock!`](@ref) makes the
-device's own blocking calls return.
+```julia
+function loop(dev::Joystick, handle)
+    while running(handle)
+        sleep(dev.period)
+        stage!(handle, map_input(poll(dev), binding(handle))...)
+    end
+end
+```
 
-Each call on the handle is a point where Julia's garbage collector may run. A
-collection waits until every thread reaches such a point. A stretch of the body
-that makes no call on the handle, and neither allocates nor waits, may
-therefore delay every collection in the process by its length. A loop that
-calls `running` in every pass never holds a collection back for good.
+The framework cannot check these rules, and the body keeps them.
 
-Whenever the body returns or throws, the framework runs [`shutdown!`](@ref). The
-end of the body, by return or by throw, also stops the run of a device attached as
-[`required`](@ref g-required), as by default. With `required = false` the run goes
-on without the device.
+- Make each blocking call one a stop can interrupt, and check `running` after it.
+  [`wait_next_snapshot`](@ref) returns at a stop, and [`unblock!`](@ref) makes the
+  device's own blocking calls return.
+- Hand `copy(snapshot)` to any other task that reads. The
+  [snapshot](@ref g-snapshot) that [`latest`](@ref) and `wait_next_snapshot`
+  return is the handle's own, rewritten at each of those calls.
+- End every task the body starts before the body returns. One left running can
+  reach a later run.
+- Call the handle often. A stretch that makes no call on it, and neither
+  allocates nor waits, can hold back Julia's garbage collector and stall every
+  thread of the process until it ends.
 
-The framework knows only the task it spawned. A task that the body starts of its own
-must end before the body does, since one left running can reach a later run.
+When the body returns or throws, the framework runs [`shutdown!`](@ref) on the
+same task. A device attached as [`required`](@ref g-required), as by default, then
+stops the run. With `required = false` the run goes on without the device.
 
 A throw is reported as `DeviceCrash` into the device's
-[diagnostic cell](@ref g-diagnostic-cell) and logged as a warning once `shutdown!`
-has run. A device that overrides `unblock!` may throw once `running` reads `false`,
-and that throw counts as shutdown, not a crash. An
-[interrupt](@ref g-operator-interrupt) inside the body is a stop, not a crash.
+[diagnostic cell](@ref g-diagnostic-cell) and logged as a warning. Two throws are
+not crashes. An [interrupt](@ref g-operator-interrupt) inside the body is a stop.
+A throw once `running` reads `false` counts as shutdown where the device defines
+`unblock!`.
 
 `attach!` refuses a device with no `loop` method of its own as
 `DeviceContractMismatch`. A method may narrow `handle` on the type of the
 [binding](@ref g-binding) alone, as in
-`loop(dev::MyDevice, handle::DeviceHandle{<:MyBinding})`. A method narrowed on
-another parameter of the handle's type does not count as the device's own.
+`loop(dev::MyDevice, handle::DeviceHandle{<:MyBinding})`. One narrowed on another
+parameter of the handle's type does not count.
 """
 loop(dev::AbstractDevice, handle) =
     throw(InternalInvariant("unreachable: attach! refuses a device with no loop method"))
@@ -307,15 +317,13 @@ Stage a [batch](@ref g-batch) of [root-input](@ref g-root-input) writes through
 the [device](@ref g-device)'s handle, from any task at any moment.
 
 Each write is a `"face" => value` pair naming a root input inside the device's
-[claim](@ref g-claim). The pairs form one batch. The batch waits in the device's
-[staging cell](@ref g-staging-cell) and is applied at the start of the next
-[step](@ref g-step). A call that opens a run drops it silently. Under the
-`:replay` [input mode](@ref g-input-mode) that step discards it, and a
-batch that lands during an advance after its last step's start is discarded as
-that advance ends. Batches merge, the newest value winning per
-[face](@ref g-face), so a face not staged again keeps its pending value. A loop
-usually stages what [`map_input`](@ref) returns. The calling code stages
-through the [harness writer](@ref g-harness-writer) with `stage!(sim, …)`.
+[claim](@ref g-claim). A loop usually stages what [`map_input`](@ref) returns, as
+in `stage!(handle, map_input(datum, binding(handle))...)`.
+
+The pairs of one call are applied together, at the start of the next
+[step](@ref g-step). A start that meets a call in flight leaves them to the one
+after. Batches that wait merge, the newest value winning per
+[face](@ref g-face), so a face not staged again keeps its pending value.
 
 Each value must be exactly of its face's declared type, since `stage!` never
 converts. A `Float64` face takes `1.0` and never `1`, so a loop whose parser may
@@ -323,22 +331,22 @@ return an `Int` stages `"face" => Float64(value)`. The pair's own type must name
 the value's type, so the pairs of a `Dict{String,Any}` are rebuilt from their
 values, as in `(k => v for (k, v) in dict)...`.
 
-A step's start that meets a call in flight leaves the device's pending writes to
-the next one.
+A write that does not stand is discarded with no throw, and the rest of the batch
+stands. Look for the finding in the device's
+[diagnostic cell](@ref g-diagnostic-cell), which its [`WriterStatus`](@ref)
+shows.
 
-A call that stages up to 32 pairs, written out or splatted from a tuple,
-allocates nothing when every write stands and each face is a `String`, a
-`SubString{String}` or a `Symbol`. A key of another type may allocate as it
-becomes a `Symbol`. The splat of a `Dict` or a `Vector` allocates at the
-caller. A device that stages more pairs at once allocates nothing if it splits
-them over several calls, and a step may start between two of them.
+- A face outside the claim is an `OutOfClaimEntry`, which names the device that
+  claims it, if any.
+- A pair that does not name its face's type is an `EntryTypeMismatch`.
 
-A face outside the claim is discarded as `OutOfClaimEntry`, which names the
-device that claims it, if any. A pair that does not name its face's type is
-discarded as `EntryTypeMismatch`. The rest of the batch stands. The findings
-go to the device's [diagnostic cell](@ref g-diagnostic-cell), not to the caller.
-On a handle that acts on no run (see [`DeviceHandle`](@ref)), the call is refused as
-`DeviceContractMismatch`.
+A whole batch can be dropped too. A call that opens a run drops what is waiting,
+silently. In the `:replay` [input mode](@ref g-input-mode) the recording feeds the
+model, and every batch is discarded with a `ReplayDiscardedStaging` warning.
+
+On a handle that acts on no run (see [`DeviceHandle`](@ref)), the call is refused
+as `DeviceContractMismatch`. The calling code stages through the
+[harness writer](@ref g-harness-writer) with `stage!(sim, …)`.
 """
 function stage!(handle::DeviceHandle, writes::Vararg{Pair,N}) where {N}
     _assert_effective(handle)
@@ -380,20 +388,20 @@ Report a [malformed datum](@ref g-bad-datum) into the
 [device](@ref g-device)'s [diagnostic cell](@ref g-diagnostic-cell), and let the
 loop continue.
 
-A device's [`loop`](@ref) calls it after catching its own parser error. The
-pattern is catch, stage nothing, report, continue.
+A device's [`loop`](@ref) calls it after catching its own parser error, as in
+`report!(handle, MalformedDatum(err))`. The pattern is catch, stage nothing,
+report, continue.
 
-The report lands in the device's diagnostic cell. The next [step](@ref g-step)'s
-start folds it into the [framework status](@ref g-framework-status), attributed
-to the device. The run's end collects whatever lands after the last one. The
-cell keeps the first 16 values of a step, then only the first of each
-[kind](@ref g-kind) it lacks, and counts the rest by kind.
+The report shows in the device's [`WriterStatus`](@ref) from the next
+[step](@ref g-step)'s start, or in the
+[termination record](@ref g-termination-record)'s residue past the last one. A
+flood of them is safe, since the status keeps the first few of a step and counts
+the rest.
 
-`report!` is not a general diagnostics channel. [`MalformedDatum`](@ref) is the
-one kind a device may report. Any other exception the loop lets escape reaches
-the framework as a `DeviceCrash`, apart from the cases [`loop`](@ref) lists.
-On a handle that acts on no run (see [`DeviceHandle`](@ref)), the call is refused as
-`DeviceContractMismatch`.
+[`MalformedDatum`](@ref) is the one kind a device may report. Any other exception
+the loop lets escape reaches the framework as a `DeviceCrash`, apart from the
+cases [`loop`](@ref) lists. On a handle that acts on no run (see
+[`DeviceHandle`](@ref)), the call is refused as `DeviceContractMismatch`.
 """
 report!(handle::DeviceHandle, occurrence::MalformedDatum) =
     (_assert_effective(handle); _beat!(handle.writer.diag);
@@ -411,17 +419,17 @@ report!(entry::RosterEntry, occurrence::Union{DeviceCrash,DeviceHookFailure,Devi
 """
     wait_next_snapshot(handle::DeviceHandle) -> Snapshot or nothing
 
-Block until an unseen [boundary](@ref g-boundary) is published or `running`
-reads `false`, then return the handle's [snapshot](@ref g-snapshot), filled
-with the latest one.
+Block until an unseen [boundary](@ref g-boundary) is published or the run stops,
+then return the handle's [snapshot](@ref g-snapshot).
 
-The snapshot returned is the same object [`latest`](@ref) returns, and holds
-at least the publication that woke the wait.
-Beyond it the newest wins, so a slow consumer skips boundaries and always
-receives the current one. A stop wakes the wait too, so the
-[device](@ref g-device)'s [`loop`](@ref) checks [`running`](@ref) after it
-returns, as after any blocking call. The call returns `nothing` only where
-[`latest`](@ref) does, before anything is published.
+The snapshot is the same object [`latest`](@ref) returns, filled with the newest
+boundary. A slow consumer therefore skips boundaries and always receives the
+current one. A run's first wait does not return for the snapshot the run started
+from. Read that one with `latest`.
+
+A stop wakes the wait too, so the [device](@ref g-device)'s [`loop`](@ref) checks
+[`running`](@ref) after it returns, as after any blocking call. The call returns
+`nothing` only where `latest` does, before anything is published.
 """
 function wait_next_snapshot(handle::DeviceHandle)
     _beat!(handle.writer.diag)
@@ -482,19 +490,16 @@ Return the [device](@ref g-device)'s table of port views, one per
 Each view is a [`PortView`](@ref). It records the port's source, whether the
 device commands it, and who writes it otherwise.
 
-The table holds one view per input [face](@ref g-face) at every level, which
-covers the [root inputs](@ref g-root-input) and both ends of every wire. It also
-holds one per produced output, which covers each
-[component](@ref g-component)'s outputs and every exported output face, the
-root's included.
+The table covers the inputs and the outputs of every
+[component](@ref g-component), [assemblies](@ref g-assembly) and the root
+included. An input's source is the output or [root input](@ref g-root-input) that
+ultimately feeds it, so an assembly's input [face](@ref g-face) shares its source
+with the ports behind it. A root input and an output are their own sources.
 
-An input face's source is the output or root input that ultimately feeds it, so
-an [assembly](@ref g-assembly)'s input face shares its source with the ports
-behind it. A root input and a produced output are their own sources.
-
-A GUI device's loop calls `port_views` once, at its top, after the run has fixed
-the [roster](@ref g-roster). [`incumbent_status`](@ref) reads a view and a
-[snapshot](@ref g-snapshot).
+A GUI device's loop calls `port_views` once, at its top. The
+[roster](@ref g-roster) is fixed by then. A table built before a later
+[`attach!`](@ref) can name the wrong writer. [`incumbent_status`](@ref) reads a
+view and a [snapshot](@ref g-snapshot).
 """
 function port_views(handle::DeviceHandle)
     faces = handle.writer.faces

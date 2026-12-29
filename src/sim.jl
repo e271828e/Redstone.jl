@@ -53,18 +53,16 @@ A simulation's current run is `sim.run`, and [`closed`](@ref) takes it.
 each replace it with a fresh one, and nothing else does. A simulation starts
 with an empty run, so every read finds one.
 
-A run is unopened until the call that built it completes, as its last write. It
-is open from then until its [termination record](@ref g-termination-record) is
-written, and closed after. A call that throws after replacing the run leaves it
-unopened, and [`lifecycle`](@ref) reads `:built`.
+A run is open until its [termination record](@ref g-termination-record) is written,
+and closed after.
 
 The run's contents are read through the simulation. [`series`](@ref) and
 [`status_series`](@ref) read the log. [`trace`](@ref) builds a [`Trace`](@ref)
 from the trace. [`termination`](@ref) returns the record of how the run ended.
 [`mode`](@ref) says whether a recording is attached. `land_at` holds the
-instants no [step](@ref g-step) crosses, given to the call that opened the run.
-[`checkpoint`](@ref) returns them, the boundary ordinal and the time of the last
-[drain](@ref g-drain) beside the model's state.
+instants no [step](@ref g-step) crosses, given to the call that opened the run or
+carried over by it. [`checkpoint`](@ref) returns them, the boundary ordinal and the
+time of the last [drain](@ref g-drain) beside the model's state.
 """
 mutable struct Run
     const log::RunLog                             # §11.2's retained boundaries
@@ -178,33 +176,27 @@ end
 Construct a simulation around a `Model{Float64}`, with no
 [device](@ref g-device) attached and an empty run.
 
-The simulation also owns a fresh [control plane](@ref g-control-plane). A
-simulation claims its model once and never shares it.
-
-A model at any other scalar type is a `MethodError` here. A model already
-claimed by a simulation, or consistent, is refused as `ArgumentInvalid` before
-anything is allocated. A consistent model's state would be lost at the first
-call that opens a run, so such a state enters through [`restore!`](@ref).
-
-The other three forms compose through a `Float64` model.
-`Simulation(deployment; join_timeout, chunk_size)` is
-`Simulation(Model(deployment; chunk_size); join_timeout)`.
-`Simulation(build; kw...)` is
-`Simulation(Deployment(build; grid keywords...); other keywords...)`, and
-`Simulation(root; kw...)` calls [`build`](@ref) first.
+`Simulation(root; h_max = 1//100)` is the usual form. It calls [`build`](@ref) on the
+[component](@ref g-component) tree, then [`Deployment`](@ref) and [`Model`](@ref), and
+passes each its keywords. The other forms start from a build, a deployment or a model
+already in hand. Call [`init!`](@ref) next, since a new simulation has no run to
+advance.
 
 The grid, algorithm and event keywords are [`Deployment`](@ref)'s, documented
 and refused as `DeploymentInvalid` there, and `chunk_size` is [`Model`](@ref)'s.
-[`h_max`](@ref g-h_max) is required, as for [`Deployment`](@ref).
-
-`join_timeout` is a positive real, refused as `ArgumentInvalid` otherwise. It
-never changes the trajectory.
+[`h_max`](@ref g-h_max) is required.
 
 The [stop policy](@ref g-stop-policy) and the recording are not configured here.
 `t_end` and `ignore_stop_requests` are keywords of each advance, [`run!`](@ref)
 and [`step!`](@ref). `land_at`, `trace`, `log_signals`, `log_status`,
-`log_every` and `log_max` are keywords of the calls that open a run, [`init!`](@ref),
-[`overlay!`](@ref), [`restore!`](@ref) and [`replay!`](@ref).
+`log_every` and `log_max` are keywords of the calls that open a run, [`init!`](@ref)
+first among them.
+
+A simulation claims its model and never shares it. A model already claimed is
+refused as `ArgumentInvalid`, and so is a consistent one, whose state would be lost
+at the first call that opens a run. Bring such a state in with [`restore!`](@ref).
+A model at another scalar type is a `MethodError`. A `join_timeout` that is not a
+positive real is refused as `ArgumentInvalid`.
 
 # Keywords
 
@@ -334,27 +326,21 @@ end
 Return the simulation's [lifecycle](@ref g-service-lifecycle) state, one of five
 symbols.
 
-Any task may read the state. The five states are these.
+- `:built`: no run is open. The simulation is new, or a call that opens a run threw
+  after its checks.
+- `:initialized`: a run is open and ready to advance. [`init!`](@ref),
+  [`overlay!`](@ref), [`restore!`](@ref) and [`replay!`](@ref) leave the simulation
+  here, and so does a completed [`step!`](@ref). The [roster](@ref g-roster) is
+  fixed until the run ends.
+- `:running`: a [`run!`](@ref) or a `step!` is in progress, paused or not.
+- `:stopped`: the run has ended, and [`termination`](@ref) returns its record.
+- `:errored`: a failure inside a [step](@ref g-step) ended the run and left the
+  model's state inconsistent. No call opens another run on this simulation.
+  [`series`](@ref) and [`trace`](@ref) still read the run, and a new simulation can
+  [`replay!`](@ref) its trace.
 
-- `:built`: the [buffers](@ref g-buffer) are allocated and no run has opened.
-  A throw inside [`init!`](@ref), [`overlay!`](@ref), [`restore!`](@ref) or
-  [`replay!`](@ref) after its checks returns the simulation here, whether in
-  [boundary zero](@ref g-boundary-zero), a settling, a copy or anywhere else.
-- `:initialized`: consistent at a [boundary](@ref g-boundary) and ready to
-  advance. [`init!`](@ref) establishes it, and a completed [`step!`](@ref)
-  returns to it. A run is open, and its [roster](@ref g-roster) is fixed until
-  it ends.
-- `:running`: [`run!`](@ref) or `step!` holds the loop.
-- `:stopped`: the run has ended, and its
-  [termination record](@ref g-termination-record) is written.
-- `:errored`: a failure inside the loop left the model's state inconsistent.
-
-`:stopped` and `:errored` are the two terminal states. [`mode`](@ref) reads the
-[input mode](@ref g-input-mode) beside it.
-
-A script may poll `lifecycle` while the simulation runs. Each call is a point
-where Julia's garbage collector may run. Code between two calls that neither
-allocates nor waits may delay every collection in the process by its length.
+[`mode`](@ref) reads the [input mode](@ref g-input-mode) beside the state. Any task
+may call `lifecycle`, and a script may poll it while the simulation runs.
 """
 function lifecycle(sim::Simulation)
     GC.safepoint()
@@ -383,14 +369,10 @@ that [`replay!`](@ref) attached. The mode is independent of the
 
 While the mode is `:replay`, the recording bounds every advance. An advance
 halts once it reaches the recording's end, and the mode then returns to `:live`.
-Under an adaptive method a [replay](@ref g-replay) can pass that end by part of a
-[step](@ref g-step), as [`replay!`](@ref) says.
 
 Every call that opens a run sets the mode. [`init!`](@ref), [`overlay!`](@ref)
 and [`restore!`](@ref) set `:live`, and `replay!` sets `:replay`.
-[`live!`](@ref) changes it alone, and only while the simulation may advance. In
-a terminal state the mode does not matter, since nothing advances. Only a
-`stopped` simulation advances again, once a call opens a new run.
+[`live!`](@ref) changes it alone.
 """
 mode(sim::Simulation) = sim.run.feed === nothing ? :live : :replay
 
@@ -670,105 +652,66 @@ end
 Initialize the simulation from a [condition](@ref g-condition) on the declared
 defaults, and run [boundary zero](@ref g-boundary-zero) at `t0`.
 
-`init!` resets the state to the declared defaults, applies the condition's
-overrides, sets the clock to `t0` and runs boundary zero. The condition is
-addressed by [component](@ref g-component) path and built with [`set`](@ref) and
-its combinators. [Root inputs](@ref g-root-input) have no declared default, so
-the condition must give every one of them a value.
+`init!` resets the state to the declared defaults, applies the condition, sets the
+clock to `t0` and evaluates every output there. The simulation is then
+`initialized`, ready for [`run!`](@ref) or [`step!`](@ref). The condition is
+addressed by [component](@ref g-component) path and built with [`set`](@ref) and its
+combinators. It must give every [root input](@ref g-root-input) a value, since those
+have no declared default.
 
-`t0` is held exact, so `-3//10` is the decimal and `-0.3` the float nearest it.
-It is refused as `ArgumentInvalid` if not finite, if `Rational{Int}` cannot hold
-it exactly, as for `1e-4`, or if the clock's exact integers cannot count to the
-first [due instant](@ref g-due-instant) from it.
+An [event](@ref g-state-event) already [holding](@ref g-edge-semantics) in the
+initial state fires at `t0`, each time `init!` is called.
 
-Boundary zero derives every output's value from the state. Every
-[event](@ref g-state-event) starts as not [holding](@ref g-edge-semantics), so
-an event that already holds in the initialized state fires at `t0`. Calling
-`init!` again resets the state and the events from scratch, and such an event
-fires again at the new `t0`.
+Each call opens a fresh run.
 
-`init!` opens a fresh run, with a new [log](@ref g-log) and a new
-[trace](@ref g-trace) rather than cleared ones, and the
-[input mode](@ref g-input-mode) back at `:live`. It clears the
-[stop word](@ref g-stop-word). The [trace header](@ref g-trace-header) is the
-[checkpoint](@ref g-checkpoint) taken after boundary zero publishes, and
-[`replay!`](@ref) restores it rather than running boundary zero again.
+- A new [log](@ref g-log) and a new [trace](@ref g-trace) replace the last run's.
+  Read those first, with [`series`](@ref), [`status_series`](@ref) and
+  [`trace`](@ref).
+- Every [batch](@ref g-batch) staged before is dropped, and so is a [`stop!`](@ref)
+  issued before. Stage after `init!` and before `run!`, and the batch waits for the
+  first [step](@ref g-step).
+- The [input mode](@ref g-input-mode) returns to `:live`.
 
-`init!` also drops every [batch](@ref g-batch) still waiting, so nothing staged
-earlier reaches the new trajectory. Stage after `init!` and before
-[`run!`](@ref), and the batch waits for the first [step](@ref g-step).
+To start from a saved state, call [`restore!`](@ref) with a [`checkpoint`](@ref). To
+start from a recording, call [`replay!`](@ref).
 
-The [diagnostic cells](@ref g-diagnostic-cell) of the [devices](@ref g-device)
-and of the [harness writer](@ref g-harness-writer) are not cleared. A rejection
-recorded while stopped therefore still reaches the
-[framework status](@ref g-framework-status) of the [snapshot](@ref g-snapshot)
-of the next run's first step.
+`t0` is held exact, so `-3//10` is the decimal and `-0.3` the float nearest it. A
+float that no `Rational{Int}` holds exactly, such as `1e-4`, is refused. Write
+`1//10_000`.
 
-`init!` is the only call that runs boundary zero, and a completed boundary zero
-is what [`run!`](@ref) and [`step!`](@ref) need. [`restore!`](@ref) and
-[`replay!`](@ref) are the alternatives, which start from a checkpoint in the
-condition's place. To start again from a saved state, call
-[`checkpoint`](@ref), then `restore!`, then `run!`.
+`land_at` gives instants that no step of the run crosses, as in `0:1:120`. A step
+that would end past one is cut there, and the next starts from it. Two runs under an
+adaptive method, whose steps differ, can then be compared at common times. An instant
+at or before `t0` has no effect. Give a range and not a running sum such as
+`t += 0.1`, whose rounding error can cost a short step beside each
+[tick](@ref g-tick).
 
-Time is a keyword, never a condition [entry](@ref g-entry).
+The other five keywords set what this run records, and none of them changes the
+trajectory. Turn `trace` off only to save memory in a long session, since the run can
+then never be replayed. A replay of the trace recovers what the log left out.
 
-`land_at` gives instants that no step of the run crosses. A step that would end
-past one is cut there. A [boundary](@ref g-boundary) publishes at the instant,
-and the next step starts from it. No step before the first one cut moves. A
-fixed-step method then takes the rest of the step it cut. Under an adaptive
-method the cut step can take the place of several shorter ones. Where the method
-rejects the cut length, several steps can lead to the instant instead. A set such
-as `0:1:120` lets two runs under an adaptive method be compared at common times,
-where their steps differ. The instants belong to the run, so a
-[`checkpoint`](@ref) and the trace carry them, and `replay!` lands on them again.
-One at or before `t0` has no effect.
+The log always keeps the run's first and latest [boundaries](@ref g-boundary). Once
+the ones between would pass `log_max`, it thins them by doubling its stride, so the
+log of a long run gets coarser and still covers all of it. A finite `log_max`
+reserves the log's memory at this call. Under `log_max = Inf` the log grows with the
+run, as the trace always does, and a run that the system refuses more memory ends
+`errored`. What it recorded can still be read.
 
-An instant within 4 ulps of a step's end adds no step, so `k * 0.1` meets a
-[tick](@ref g-tick) at `k//10`. A sum such as `t += 0.1` drifts further, and each
-of its instants then costs a short step beside the tick. Give a range, as in
-`0:0.1:120`.
+`init!` makes its checks before it writes anything, so a refused call leaves the
+simulation and its last run as they were.
 
-Turn `trace` off only to save memory in a long session, since an untraced
-session can never be reproduced. The trace keeps its batches in pages, the first
-reserved here and the others as it fills. A page the system refuses ends the
-run `errored`, and [`trace`](@ref) still returns what the run recorded.
+- `ServiceLifecycle`: the simulation is `running` or `errored`.
+- `UninitializedInputs`: the condition leaves a root input without a value.
+- `ConditionResolution`, `PathResolution`, `DuplicateConditionLeaf` or
+  `ConditionNodeMisuse`: the condition does not resolve against the build.
+- `PathResolution` or `ReadResolution`: a read of `log_signals` does not resolve.
+- `ArgumentInvalid`: `t0`, `land_at` or a recording keyword is out of range. With the
+  reason `:reservation`, the system refused the memory for the log or the trace.
 
-The log keeps the run's first and latest boundaries, and at `log_max` it thins
-its middle by doubling its stride. An odd bound keeps one boundary fewer. The log
-copies each boundary it keeps into storage it reserves here. Under a finite bound
-it reserves up to `log_max + 2` boundaries whole, and under `log_max = Inf` a
-first page, with others added as it fills. Memory is committed as a boundary is
-first written. [`series`](@ref) reads the [signals](@ref g-signal) it logged and
-[`status_series`](@ref) the framework status. Under `log_max = Inf`, a page the
-system refuses ends the run `errored`, and both still read what the log holds.
-A finite bound reserves all its storage here, so it cannot fail this way.
-
-The five recording keywords never change the trajectory. Two runs that differ
-only in them produce bitwise-identical trajectories. Each configures the run
-this call opens, and the next run follows whatever its own call declares.
-[`overlay!`](@ref), [`restore!`](@ref) and [`replay!`](@ref) take the same five.
-
-`init!` is refused as `ServiceLifecycle` while the simulation is `running`, and
-once it is `errored`. A recording keyword out of range is refused as
-`ArgumentInvalid`, and so is a `land_at` that is neither a finite real nor an
-iterable of them. A log's storage or a trace's first page that the system refuses
-to reserve is refused so too, with the reason `:reservation`. A `log_signals`
-read that does not resolve is refused as `PathResolution` or `ReadResolution`. A
-condition that does not resolve against the build is refused as
-`ConditionResolution`, `PathResolution`, `DuplicateConditionLeaf` or
-`ConditionNodeMisuse`, and a root input the condition leaves without a value as
-`UninitializedInputs`. Every refusal comes before any write, so a refused
-`init!` leaves the simulation exactly as it was. The reservations of the log
-and of the trace's first page come last, and one the system refuses or an
-interrupt cuts leaves the old run and its log as they were too.
-
-A throw inside boundary zero, an `InterruptException` included, arrives as a
-`StepError` with host `:boundary_zero`. It leaves the
-simulation `built`, with no trace, and `init!`, `restore!` and `replay!` legal
-again. `init!` under the same condition reproduces it, unless an interrupt cut
-it. Any other throw after the refusals, an interrupt included, also leaves the
-simulation `built`. The last run's log is gone by then, and [`series`](@ref) and
-[`status_series`](@ref) read the new one, empty unless boundary zero published.
+A throw inside boundary zero, Ctrl-C included, arrives as a `StepError` with host
+`:boundary_zero`. It leaves the simulation `built`, as any other throw past the checks
+does. The last run's log and trace are gone by then. Correct the cause and call
+`init!` again.
 
 # Keywords
 
@@ -779,11 +722,12 @@ simulation `built`. The last run's log is gone by then, and [`series`](@ref) and
 - `log_signals`: the signals the log keeps, `true` for every
   [cell](@ref g-cell), `false` for none, or a [read set](@ref g-read-set)
   from [`reads`](@ref), whose entries' whole cells it keeps.
-- `log_status`: keep the framework status of each logged boundary.
+- `log_status`: keep the [framework status](@ref g-framework-status) of each logged
+  boundary.
 - `log_every`: keep every `log_every`-th published boundary in the log, an
   integer of at least 1.
 - `log_max`: the most boundaries the log keeps between its first and latest, an
-  integer of at least 1, or `Inf` for no bound.
+  integer of at least 1, an odd one counting as one fewer, or `Inf` for no bound.
 """
 function init!(sim::Simulation, condition = set(); t0 = 0, @nospecialize(land_at = ()), trace = true,
                @nospecialize(log_signals = true), log_status = true, log_every = 1, log_max = 65536)
@@ -807,20 +751,13 @@ on, with what belongs to its run.
 A [checkpoint](@ref g-checkpoint) is a [`Checkpoint`](@ref), whose docstring
 lists what it holds.
 
-[`restore!`](@ref) puts it back. To write a [condition](@ref g-condition) onto a
-stopped run, use [`overlay!`](@ref).
+[`restore!`](@ref) puts it back, and says how the run goes on from there. To write a
+[condition](@ref g-condition) onto a stopped run, use [`overlay!`](@ref).
 
-`checkpoint` is legal while the simulation is `initialized` or `stopped`, its
-[stores](@ref g-store) committed and consistent. It is refused as
-`ServiceLifecycle` while `built`, `running` or `errored`. A [step](@ref g-step)
-cut by a throw, an [interrupt](@ref g-operator-interrupt) included, leaves the
-simulation `errored`.
-
-A [stop request](@ref g-stop-request) can end a run at a
-[localized](@ref g-localized) event time [`t*`](@ref g-t), such as a touchdown,
-and `checkpoint` then reads the state there. A run restored from it opens a new
-step at that time. A fixed-step method keeps its later step ends, and an
-adaptive one can take other steps than a run that ignored the request.
+`checkpoint` is legal while the simulation is `initialized` or `stopped`, and is
+refused as `ServiceLifecycle` otherwise. A run that a
+[stop request](@ref g-stop-request) ended at an [event](@ref g-state-event), such as a
+touchdown, can be saved there like any other.
 """
 function checkpoint(sim::Simulation)
     _assert_lifecycle(sim, :checkpoint, REST_LEGAL)
@@ -837,46 +774,41 @@ _checkpoint(sim::Simulation) =
 Write a [condition](@ref g-condition) onto the simulation's state at rest, and
 open a fresh run from the result.
 
-The condition overwrites the [stores](@ref g-store) it names. Every other store,
-the clock and the event [priors](@ref g-prior) are kept. The
-[harmonic grid](@ref g-harmonic-grid) is kept too. A partial store
-[entry](@ref g-entry) merges onto the current store.
-[Root-input](@ref g-root-input) entries are allowed, with no need to cover every
-root input.
-
-The overlaid state then settles. The [components](@ref g-component)'
-`x_projection` hooks run and [events](@ref g-state-event) fire until none is
-left to fire or the [firing budget](@ref g-firing-budget) stops them, but no
-discrete output stage and no `s_update` runs. An overlaid discrete store is
-therefore the state of the component's next [tick](@ref g-tick), and its held
-output stays until that tick. An event the overlay moves into
-[holding](@ref g-edge-semantics) fires at once, before the next integration
-[step](@ref g-step).
-
-The settling publishes one [snapshot](@ref g-snapshot) at the stopped run's `t`.
-The new run's [trace header](@ref g-trace-header) is the
-[checkpoint](@ref g-checkpoint) taken after it, so [`replay!`](@ref) reproduces
-the overlaid trajectory with no record of the overlay. To change the inputs
+`overlay!` answers what a run would do from a changed state. To change the inputs
 rather than the state, use [`restore!`](@ref) followed by [`stage!`](@ref).
 
-Like `restore!`, `overlay!` drops every [batch](@ref g-batch) still waiting, so
-nothing staged before it reaches the new run. It also clears the
-[stop word](@ref g-stop-word).
+The condition overwrites the [stores](@ref g-store) and the
+[root inputs](@ref g-root-input) it names, and a partial store
+[entry](@ref g-entry) merges onto the current store. The rest of the state is kept, the
+clock included, so no root input needs a value here.
 
-The five recording keywords are [`init!`](@ref)'s, and configure the run this
-call opens. The new run keeps the stopped one's `land_at` instants.
+The [components](@ref g-component)' [`x_projection`](@ref) hooks then run, and the new
+state settles at the time where the run rested. An [event](@ref g-state-event) that
+the condition moves into [holding](@ref g-edge-semantics) fires at once, and one that
+held already does not fire again. No discrete output stage and no `s_update` runs. An
+overlaid discrete store is therefore the state of the component's next
+[tick](@ref g-tick), and its output stays as it was until that tick.
+
+The run opens as under [`init!`](@ref). A new [log](@ref g-log) and a new
+[trace](@ref g-trace) replace the last run's, every [batch](@ref g-batch) staged
+before is dropped, and the [input mode](@ref g-input-mode) is `:live`. The last run's
+`land_at` instants stay in force. The trace starts from the settled state, so
+[`replay!`](@ref) reproduces the run with no record of the overlay.
 
 `overlay!` is legal where [`checkpoint`](@ref) is, with the simulation
 `initialized` or `stopped`. Otherwise it is refused as `ServiceLifecycle`. A
-recording keyword out of range is refused as `ArgumentInvalid`. The condition
-resolves before anything is written, and one that does not resolve is refused as
+condition that does not resolve against the build is refused as
 `ConditionResolution`, `PathResolution`, `DuplicateConditionLeaf` or
-`ConditionNodeMisuse`.
+`ConditionNodeMisuse`, and a recording keyword as `init!` refuses it. A refused call
+writes nothing.
 
-A throw inside the settling, an `InterruptException` included, arrives as a
-`StepError` with host `:overlay`. It leaves the simulation `built` with no trace
-header, as a failed [boundary zero](@ref g-boundary-zero) does. Any other throw
-after the refusals, an interrupt included, also leaves the simulation `built`.
+A throw while the state settles, Ctrl-C included, arrives as a `StepError` with host
+`:overlay`. It leaves the simulation `built`, as any other throw past the checks does.
+
+# Keywords
+
+- `trace`, `log_signals`, `log_status`, `log_every`, `log_max`: as for
+  [`init!`](@ref), with the same defaults.
 """
 function overlay!(sim::Simulation, condition = set(); trace = true, @nospecialize(log_signals = true),
                   log_status = true, log_every = 1, log_max = 65536)
@@ -903,52 +835,48 @@ Restore a [checkpoint](@ref g-checkpoint) into the simulation, and open a fresh
 run from it.
 
 To start again from a saved state, call [`checkpoint`](@ref), then `restore!`,
-then [`run!`](@ref).
+then [`run!`](@ref). To repeat the recorded inputs too, call [`replay!`](@ref).
 
-`restore!` drops every [batch](@ref g-batch) still waiting and clears the
-[stop word](@ref g-stop-word). It opens a fresh run with the checkpoint as its
-[trace header](@ref g-trace-header), and copies the state back. It then
-publishes one [snapshot](@ref g-snapshot) at the checkpoint's `t`. The
-[input mode](@ref g-input-mode) returns to `:live`.
+The clock comes with the checkpoint, and no [boundary zero](@ref g-boundary-zero)
+runs. An [event](@ref g-state-event) [holding](@ref g-edge-semantics) at the checkpoint
+does not fire again, and the next [step](@ref g-step) is the one the original run would
+have taken. Two kinds of run go on with another step, so their results can differ from
+those of a run that never ended.
 
-No [boundary zero](@ref g-boundary-zero) runs, so an event
-[holding](@ref g-edge-semantics) at the checkpoint does not fire again. The
-clock comes with the checkpoint, so the next [step](@ref g-step) is the
-original's next step and the [boundary](@ref g-boundary) ordinal continues the
-original's count. A run that `t_end` ended inside a step no longer matches one
-that never ended, nor does an adaptive one that a
-[stop request](@ref g-stop-request) ended at a [`t*`](@ref g-t). A fixed-step
-method goes on with the rest of the step, and an adaptive one with a step of its
-own choice.
+- A run whose last step `t_end` cut short.
+- Under an adaptive method, a run that a [stop request](@ref g-stop-request) ended at an
+  event inside a step.
 
-The checkpoint's `land_at` instants come with it too. The `land_at` keyword
-replaces them, and `()` clears them.
+The run opens as under [`init!`](@ref). A new [log](@ref g-log) and a new
+[trace](@ref g-trace) replace the last run's, every [batch](@ref g-batch) staged
+before is dropped, and the [input mode](@ref g-input-mode) is `:live`. The count of
+[boundaries](@ref g-boundary) goes on from the checkpoint's.
 
 `restore!(sim, model_state)` takes a [`ModelState`](@ref) prepared on a
-standalone [`Model`](@ref) into the simulation. It opens a fresh trajectory at
-the state's time, with the `land_at` of the keyword alone. The restored boundary publishes under
-ordinal 0, as boundary zero's does, since a standalone model published nothing
-and there is no count to continue.
+standalone [`Model`](@ref) into the simulation. It starts a trajectory at the state's
+time, and its boundaries count from 0.
 
-The five recording keywords are [`init!`](@ref)'s, and configure the run this
-call opens.
+`restore!` refuses the recording keywords as `init!` does. It makes every check before
+it writes anything.
 
-`restore!` is legal where `init!` is. It is refused as `ServiceLifecycle` while
-`running`, and once `errored`. A recording keyword out of range is refused as
-`ArgumentInvalid`, and so is a `land_at` instant that is not a finite real, the
-keyword's or a checkpoint's.
+- `ServiceLifecycle`: the simulation is `running` or `errored`.
+- `CheckpointMismatch`: the state's deployment or its build's
+  [fingerprint](@ref g-fingerprint) does not match this simulation's, or a
+  `ModelState` is at a scalar other than `Float64`.
+- `ArgumentInvalid`: a `land_at` instant is not a finite real, or a checkpoint built
+  by hand has a time or a last [drain](@ref g-drain) that no run from its origin
+  reaches.
 
-A checkpoint whose [fingerprint](@ref g-fingerprint) or deployment does not
-match this simulation is refused as `CheckpointMismatch`, and one built by hand,
-with a time or a last [drain](@ref g-drain) that no run from its origin reaches,
-as `ArgumentInvalid`. These refusals are all collected into one throw before any
-write. A `ModelState` taken at a scalar other than
-`Float64` is refused as `CheckpointMismatch`.
+A throw while the state is copied or published, Ctrl-C included, arrives as a
+`StepError` with host `:restore`. It leaves the simulation `built`, as any other throw
+past the checks does.
 
-A throw inside the copy or the publication arrives as a `StepError` with host
-`:restore`, an `InterruptException` included, and leaves the simulation
-`built`. Any other throw after the refusals, an interrupt included, also leaves
-the simulation `built`.
+# Keywords
+
+- `land_at`: the instants no step crosses, a finite real or an iterable of them, by
+  default the checkpoint's, or none for a `ModelState`, and `()` clears them.
+- `trace`, `log_signals`, `log_status`, `log_every`, `log_max`: as for
+  [`init!`](@ref), with the same defaults.
 """
 function restore!(sim::Simulation, source::Union{Checkpoint,ModelState};
                   @nospecialize(land_at = nothing), trace = true, @nospecialize(log_signals = true), log_status = true, log_every = 1, log_max = 65536)
@@ -986,24 +914,27 @@ _enter_checkpoint!(sim::Simulation, op::Symbol, recording::Recording, cp::Checkp
 Solve a trim problem on the simulation's model, and commit the solution through
 `init!`.
 
-`trim!` solves the [`TrimProblem`](@ref) on the simulation's [`Model`](@ref). A
-solve that converges commits through `init!(sim, …)` at `t0`, so the commit
-opens a fresh run and takes the [trace header](@ref g-trace-header) as
-[`init!`](@ref) does. A solve that does not converge leaves the simulation as it
-was, its lifecycle state included. The returned [`TrimReport`](@ref) says which
-happened. The keywords mean what they mean on the model's method.
+`trim!` solves the [`TrimProblem`](@ref) on the simulation's [`Model`](@ref), and the
+keywords mean what they mean on the model's method. The returned
+[`TrimReport`](@ref) says whether the solve converged. One that converges commits
+through `init!(sim, …)` at `t0`, which opens a fresh run in the last one's place with
+[`init!`](@ref)'s default recording keywords. One that does not leaves the simulation
+as it was.
 
 `trim!` is legal where `init!` is. It is refused as `ServiceLifecycle` while
 `running`, and once `errored`. A second argument that is not a `TrimProblem` is
 refused as `ArgumentInvalid`.
 
-A throw of model code inside an evaluation of the search arrives as a
-`StepError` with host `:trim`, and leaves the simulation as it was. A throw
-inside the commit leaves it `built`. One inside the evaluation of the committed
-state arrives as a `StepError` with host `:trim`, and leaves the commit in place
-and the simulation `initialized`. No report is returned for any of the three. A
-throw from the problem's own functions propagates as it is, and at the
-committed state it leaves the commit in place.
+A throw returns no report.
+
+- A throw of model code in the search arrives as a `StepError` with host `:trim`, and
+  leaves the simulation as it was.
+- A throw inside the commit leaves the simulation `built`.
+- A throw of model code in the evaluation of the committed state arrives as a
+  `StepError` with host `:trim`, and leaves the commit in place and the simulation
+  `initialized`.
+- A throw from the problem's own functions propagates as it is, and at the committed
+  state it leaves the commit in place.
 """
 Base.@nospecializeinfer function trim!(sim::Simulation, problem::TrimProblem;
                                        @nospecialize(baseline = set()), t0 = 0,
@@ -1090,12 +1021,10 @@ end
 
 Open a run that takes its inputs from a recording.
 
-`replay!` advances nothing. It restores the
-[trace's header](@ref g-trace-header) as [`restore!`](@ref) does, with no
-[boundary zero](@ref g-boundary-zero), and attaches the recording. The
-simulation is then `initialized`, in the `:replay`
-[input mode](@ref g-input-mode). [`run!`](@ref) replays to the recording's end,
-and [`step!`](@ref) replays part of it.
+`replay!` advances nothing. It restores the state the recording opened from, as
+[`restore!`](@ref) does, and attaches the recording. The simulation is then
+`initialized`, in the `:replay` [input mode](@ref g-input-mode). [`run!`](@ref)
+replays to the recording's end, and [`step!`](@ref) replays part of it.
 
 ```julia
 replay!(sim2, trc)
@@ -1107,62 +1036,53 @@ live!(sim2)                   # drop the rest
 run!(sim2; t_end = 130.0)     # and go on live
 ```
 
-A [replay](@ref g-replay) runs the ordinary loop. At each [step](@ref g-step)'s
-start the loop applies the recording's [batches](@ref g-batch) whose time the
-clock has reached, verbatim, and the trajectory is bit-identical to the recorded
-one, up to a step that the replay's own `t_end` cuts. The run lands on the
-recording's `land_at` instants. A model with changed parameters takes the same
-steps under a fixed-step method. Under an adaptive one it takes its own, and a
-batch then lands less than one step late. [Devices](@ref g-device) run under `run!` and
-read [snapshots](@ref g-snapshot) as in any run. What a live writer stages is
-discarded with a `ReplayDiscardedStaging` warning, at the next step's start or as
-the advance ends. A batch staged before `replay!` is dropped silently, as under
-`restore!`.
+The same model repeats the recorded trajectory to the bit, up to a
+[step](@ref g-step) that the replay's own `t_end` cuts. If the recorded run ignored some
+[stop requests](@ref g-stop-request), pass the same `ignore_stop_requests` to `run!`
+or `step!`, or the [replay](@ref g-replay) stops there. A recording that ended in a
+throw of the model's code replays into that throw.
 
-The recording bounds every advance while it stays attached. An advance halts
-once it has made the recording's last [drain](@ref g-drain) and stands at or
-past the recording's last [boundary](@ref g-boundary). It also halts at the end
-time in force in the recording there, where it cuts its step. A replay that
-takes other steps than the recording passes the last boundary by part of a step
-where no recorded end time cuts it. An adaptive method can take others on a
-model with changed parameters, or past a `t_end` of the replay's own. The halt
-leaves the simulation `initialized`, and the mode returns to `:live`. A
-recording that ended in a failure replays into the failing step, unless the
-clock's limit refused that step before its drain, a `ClockLimit` with the reason
-`:range`. The replay then halts where that step would have started.
-[`live!`](@ref) detaches the recording earlier.
+An advance that reaches the recording's end halts there. The simulation stays
+`initialized` and the mode returns to `:live`, so the next advance goes on live.
+[`live!`](@ref) detaches the recording earlier. A `t_end` of the replay's own or a stop
+ends the run as it ends any other, and leaves the simulation `stopped`. So does the
+stop request that ended the recorded run.
 
-An advance that a termination source ends leaves the simulation `stopped`, as in
-any run. Short of the recording's end, the recording stays attached. A live run
-that ignored some [stop requests](@ref g-stop-request) replays under the same
-`ignore_stop_requests`, passed to `run!` or `step!`.
+[Devices](@ref g-device) run under `run!` and read [snapshots](@ref g-snapshot) as in
+any run. What they or `stage!` write meanwhile is discarded with a
+`ReplayDiscardedStaging` warning.
 
 `from` starts the replay from another [checkpoint](@ref g-checkpoint) than the
-header, at the recording's `t₀` and at a time the recording covers. The records
-past the last drain that its state has seen apply. Where the checkpoint knows of
-none, those from its time on do.
+recording's own. The recorded inputs that its state has not seen then apply.
 
-- `from = cp`, a checkpoint the recording passed through, seeks to it.
-- `from = checkpoint(sim)` replays onto the simulation's state as it stands. A
-  model with changed parameters, initialized under the recording's
-  [condition](@ref g-condition), then replays the recorded inputs. A replay that
-  `t_end` stopped goes on, and applies the batches that its last step passed
-  over.
+- `from = cp`, a checkpoint the recorded run passed through, starts there.
+- `from = checkpoint(sim)` starts from the simulation's own state. After an `init!`
+  under the recording's [condition](@ref g-condition), a model with changed parameters
+  replays the recorded inputs.
+- `from = checkpoint(sim)` also resumes a replay that `t_end` stopped.
 
-The new run has a [log](@ref g-log) and a [trace](@ref g-trace) of its own. The
-trace's header is the checkpoint the replay started from. The replayed batches
-are recorded again, and a live continuation's follow them. Under `trace = false`
-nothing is recorded.
+Under an adaptive method, a model with changed parameters takes steps of its own, and
+so does a replay resumed after a `t_end`. A recorded input can then land late, and the
+replay pass the recording's end, each by less than one step.
 
-`replay!` is refused as `ServiceLifecycle` while `running`, and once `errored`,
-as `init!` is. A recording keyword out of range is refused as
-`ArgumentInvalid`, and so is a `land_at` instant of the header's that is not
-finite. A header or a `from` that does not match this simulation is
-refused as `CheckpointMismatch`, and so is a `from` off the recording's clock. A
-`from` built by hand, with a time or a last drain that no run from its origin
-reaches, is refused as `ArgumentInvalid`, and a writer's [face](@ref g-face) the
-model lacks as `ReplaySchemaMismatch`. The records' own mismatches, such as
-`ReplayUnknownFace`, are then collected into one throw. Every refusal comes before any write.
+The run opens as under [`init!`](@ref). A new [log](@ref g-log) and a new
+[trace](@ref g-trace) replace the last run's, and every [batch](@ref g-batch) staged
+before is dropped. The recording's `land_at` instants are in force. The new trace
+records the replayed inputs again, and those of a live continuation after them.
+
+`replay!` refuses the recording keywords as `init!` does. It makes every check before
+it writes anything.
+
+- `ServiceLifecycle`: the simulation is `running` or `errored`.
+- `CheckpointMismatch`: the recording or `from` was taken under another deployment or a
+  build of another [fingerprint](@ref g-fingerprint), or `from` is off the recording's
+  clock.
+- `ReplaySchemaMismatch`: the recording writes a [face](@ref g-face) the model lacks.
+- `ArgumentInvalid`: a `from` built by hand has a time or a last [drain](@ref g-drain)
+  that no run from its origin reaches, or a header built by hand has a `land_at` instant
+  that is not finite.
+- `CheckpointMismatch` or `ReplayUnknownFace`: a record edited by hand does not fit the
+  recording or the model.
 
 # Keywords
 
@@ -1733,47 +1653,34 @@ end
 Advance the simulation by whole [steps](@ref g-step), synchronously, and return
 the number of steps advanced.
 
-Each step runs exactly as under [`run!`](@ref), so a stepped simulation is
-bit-identical to the same steps under `run!`, however the calls divide them. The
-staged inputs still apply at each step's start, so `stage!(sim, …)`, then
-`step!`, then `latest(sim)` drives a model and checks its response one step at a
-time.
+`step!(sim)` takes one step. `steps` asks for a count, `t_plus` for a duration and
+`t_until` for an instant, one of the three at most. The simulation stays
+`initialized` between calls, so another `step!` or a [`run!`](@ref) goes on from
+there.
 
-A step that a [`t*`](@ref g-t) divides counts once. Under a fixed-step method one
-that a `land_at` instant of [`init!`](@ref) cuts counts as two. Under an adaptive
-one a count of steps spans no fixed duration.
+Each step runs exactly as under `run!`, so the results are the same to the bit
+however the calls divide the run. The staged inputs apply at each step's start, so
+`stage!(sim, …)`, then `step!`, then `latest(sim)` drives a model and checks its
+response one step at a time. `step!` never waits for the wall clock, and it runs no
+[device](@ref g-device).
 
-`step!` never waits for the pacer, and the pacer record of its
-[snapshots](@ref g-snapshot) reads `Inf` and zeros. It spawns no
-[device](@ref g-device) task and initializes no device, but a
-[batch](@ref g-batch) staged into a [rostered](@ref g-roster) device's cell
-while stopped is applied as usual.
+`t_plus` and `t_until` never cut a step. The call halts at the end of the first step
+that reaches the instant, which can lie past it. To halt at the instant itself,
+declare it in the `land_at` of [`init!`](@ref). A `t_until` at the current time
+advances nothing. Steps can differ in length, so use `t_plus` and not `steps` to cover
+a duration.
 
-Between calls the simulation stays `initialized`, so `run!` may follow,
-continuing from the current [boundary](@ref g-boundary). The run stays open, so
-[`attach!`](@ref) and [`detach!`](@ref) are refused there.
+`t_end`, a [stop request](@ref g-stop-request), [`stop!`](@ref) or Ctrl-C can end the
+run inside the call, as under `run!`. The simulation is then `stopped`, and
+[`termination`](@ref) returns the record that says why. The returned count can still
+be the one asked for, so read [`lifecycle`](@ref) to detect a stop.
 
-A termination source that fires inside the call ends the run there. The
-simulation is left `stopped` with its
-[termination record](@ref g-termination-record) set, and `step!` returns the
-steps advanced, the stopping one counted. A stop inside the last step
-requested returns the full count, so read [`lifecycle`](@ref) to detect a stop.
-A failure inside the loop leaves the simulation `errored`, and `step!` always
-rethrows it. Ctrl-C is a stop, with the one exception [`LoopError`](@ref) names, a
-step cut by the throw repeated Ctrl-C forces.
+A failure ends the run too, and `step!` always rethrows it. One inside a step leaves
+the simulation `errored`, and [`LoopError`](@ref) covers the others.
 
 In the `:replay` [input mode](@ref g-input-mode) the steps take their inputs
-from the recording, which bounds the advance. A `step!` that reaches the
-recording's end halts, returns fewer steps than asked where some were left, and
-turns the mode `:live`. [`replay!`](@ref) says where a [replay](@ref g-replay)
-halts.
-
-`steps`, `t_plus` and `t_until` are mutually exclusive, and `step!` advances one
-step when none is given. The last two never cut a step. The call halts at the
-first step's end at or past the instant, or within 4 ulps of it, so it halts
-there exactly where a step ends there, as at a `land_at` instant. A `t_until` at
-the current time advances nothing. To stand before an event, give an earlier
-instant.
+from the recording. A `step!` that reaches the recording's end halts there, short of
+the steps asked for if some were left, and turns the mode `:live`.
 
 `step!` needs an `initialized` simulation, as `run!` does, and is refused as
 `ServiceLifecycle` otherwise. Two of the three, or one out of range, is refused
@@ -1983,59 +1890,52 @@ margin(sim::Simulation) = @atomic sim.control.margin
 Add a [device](@ref g-device) to the [roster](@ref g-roster) under a
 [binding](@ref g-binding), and return the device's handle.
 
-The roster is fixed from the call that opens a run until the run ends. `attach!`
-is therefore legal only while the simulation is `built` or `stopped`. It
-registers the device and spawns nothing. The device's task starts with the next
-[`run!`](@ref).
+Attach before [`init!`](@ref). The roster is fixed from the call that opens a run
+until the run ends, so `attach!` is legal only while the simulation is `built` or
+`stopped`. The device's task starts with the next [`run!`](@ref), and the device stays
+attached from run to run until [`detach!`](@ref).
 
-To attach in the middle of a session, take a [`checkpoint`](@ref), close the run
-with [`stop!`](@ref) and [`step!`](@ref), attach, and continue with
-[`restore!`](@ref). `restore!` drops every [batch](@ref g-batch) still waiting
-and opens a new [log](@ref g-log) and [trace](@ref g-trace), so read the old
-ones before it and stage after it.
+The binding declares what the device writes and what it reads.
 
-The binding declares the device's sides. On the input side, the device's
-[claim](@ref g-claim) is what the binding's [`claims`](@ref) returns, or, for a
-binding declaring `is_greedy`, every [face](@ref g-face) no other device has
-claimed at this moment. The faces `stage!(sim, …)` may write shrink to what is
-left unclaimed.
+- A device that writes [claims](@ref g-claim) the [faces](@ref g-face) that
+  [`claims`](@ref) returns, or every face still free where [`is_greedy`](@ref) holds.
+  No other device can claim them, and `stage!(sim, …)` can no longer write them.
+- A device that reads has its [`reads`](@ref) resolved here, so a binding that does
+  not match the model fails now rather than sending wrong values.
 
-Attach a [greedy](@ref g-greedy-claim) device last. A second one gets an empty
-claim, which is legal and warns `EmptyGreedyClaim`, into the device's
-[diagnostic cell](@ref g-diagnostic-cell) and once as a logged warning.
-
-On the output side, the binding's [`reads`](@ref) resolve against the build
-here, so a binding that no longer matches its model fails at attach rather than
-sending wrong values. An output-only binding claims nothing, and
-`stage!(sim, …)` keeps every face.
-
-The returned [`DeviceHandle`](@ref) is named by the device's stable id, and
-carries what the device may do. It may read [snapshots](@ref g-snapshot), stage
-writes and control the run. The device's `loop` receives the same handle.
+Attach a [greedy](@ref g-greedy-claim) device last. One that finds no face free gets
+an empty claim and warns `EmptyGreedyClaim`.
 
 The run needs the device unless `required = false`. A
 [`required`](@ref g-required) device that leaves stops the run, which ends with a
 [`DeviceDeparted`](@ref) source. It leaves when its loop returns or crashes, when
 its `init!` fails, or when the run has to leave it out. With `required = false` the
-run continues without the device, whose claim holds until [`detach!`](@ref). A device
+run continues without the device, whose claim holds until `detach!`. A device
 that does its work and returns early, such as one that stages a single value, is
 attached with `required = false`.
 
-A device whose task an earlier run abandoned at the `join_timeout` may be attached
-again. Until that task ends, the new handle acts on no run and [`run!`](@ref) leaves
-the device out. The framework finds the task by the device's instance. It does not see
-one of another simulation, nor hardware that a fresh instance finds still held.
+`run!` leaves a device out while its task from an earlier run is still alive, past
+the `join_timeout` of [`Simulation`](@ref). Attaching the device again changes nothing
+until that task ends.
 
-`attach!` is refused as `ServiceLifecycle` while `initialized` or `running`, and
-once `errored`, since no run follows an errored simulation. A binding or device
-that breaks its contract is refused as `BindingContractMismatch` or
-`DeviceContractMismatch`, and a device instance already on the roster as
-`AlreadyAttached`. To rebind one, [`detach!`](@ref) it first. A claimed name
-that is not a [root input](@ref g-root-input) face is refused as
-`AttachUnknownFace`. A face another device already claims is refused as
-`ClaimConflict`, a [selector](@ref g-selector) whose path names no
-[component](@ref g-component) as `PathResolution`, and any other selector that
-does not resolve as `ReadResolution`.
+The returned [`DeviceHandle`](@ref) is the one the device's [`loop`](@ref) receives.
+
+To attach in the middle of a session, take a [`checkpoint`](@ref), close the run
+with [`stop!`](@ref) and [`step!`](@ref), attach, and continue with
+[`restore!`](@ref). Read the old [log](@ref g-log) and [trace](@ref g-trace) before
+the `restore!`, which replaces them, and stage after it.
+
+`attach!` refuses what it cannot add.
+
+- `ServiceLifecycle`: the simulation is `initialized`, `running` or `errored`.
+- `AlreadyAttached`: this device instance is on the roster, so `detach!` it first to
+  change its binding.
+- `BindingContractMismatch` or `DeviceContractMismatch`: the binding or the device
+  breaks its contract.
+- `AttachUnknownFace`: a claimed name is no [root input](@ref g-root-input) face.
+- `ClaimConflict`: another device has claimed the face.
+- `PathResolution` or `ReadResolution`: a [selector](@ref g-selector) of `reads` names
+  no [component](@ref g-component), or does not resolve otherwise.
 
 # Keywords
 
@@ -2134,42 +2034,34 @@ end
 Stage a [batch](@ref g-batch) of [root-input](@ref g-root-input) writes through
 the [harness writer](@ref g-harness-writer), from any task at any moment.
 
-Each write is a `"face" => value` pair naming a root input. Together the writes
-form a batch. The harness writer never touches a live root input. The batch
-waits in its [staging cell](@ref g-staging-cell) and is applied at the start of
-the next [step](@ref g-step) the loop advances. A call that opens a run drops it
-silently. Under the `:replay` [input mode](@ref g-input-mode) that step discards
-it, and a batch that lands during an advance after its last step's start is
-discarded as that advance ends. Batches merge, the newest value winning per
-[face](@ref g-face), so a face not staged again keeps its pending value.
+Each write is a `"face" => value` pair naming a root input. The writes apply together
+at the start of the next [step](@ref g-step). Until then batches merge, the newest
+value winning per [face](@ref g-face), so a face not staged again keeps its pending
+value.
+
+A call that opens a run, such as [`init!`](@ref), drops a waiting batch silently, so
+stage after it. Under the `:replay` [input mode](@ref g-input-mode) a batch is
+discarded with a `ReplayDiscardedStaging` warning, at the next step's start or, where
+no step follows, as the advance ends.
 
 Each value must be exactly of its root input's declared type, since `stage!` never
 converts. A `Float64` root input takes `1.0` and never `1`. A
-[condition](@ref g-condition) does convert, so [`init!`](@ref) accepts a `1`
+[condition](@ref g-condition) does convert, so `init!` accepts a `1`
 there. The pair's own type must name the value's type, so the pairs of a
 `Dict{String,Any}` are rebuilt from their values, as in
 `(k => v for (k, v) in dict)...`.
 
-A call that stages up to 32 pairs, written out or splatted from a tuple,
-allocates nothing when every write stands and each face is a `String`, a
-`SubString{String}` or a `Symbol`. A key of another type may allocate as it
-becomes a `Symbol`. The splat of a `Dict` or a `Vector` allocates at the
-caller.
-
 A face that names no root input, and a pair that does not name its root input's
 type, are refused as `ArgumentInvalid`. The refusal names every such write of
-the call, and nothing of the call is staged or recorded.
+the call, and nothing of the call is staged.
 
-A face a [rostered](@ref g-roster) [device](@ref g-device)
-[claims](@ref g-claim) lies outside the harness writer's
-[surface](@ref g-write-surface). A write to it of the declared type is
-discarded as `ClaimedFaceEntry` and recorded in the harness writer's
-[diagnostic cell](@ref g-diagnostic-cell), not thrown to the caller. The rest of
-the batch stands, unless another write refuses the call. A rostered
-[greedy](@ref g-greedy-claim) device leaves the harness writer no face at all.
+A write to a face that an attached [device](@ref g-device) [claims](@ref g-claim) is
+discarded and not thrown. The [framework status](@ref g-framework-status) records it
+as `ClaimedFaceEntry`, and the rest of the batch stands. A
+[greedy](@ref g-greedy-claim) device leaves `stage!(sim, …)` no face at all.
 
-A device stages through its [`DeviceHandle`](@ref) against its own claim, where
-every finding is recorded and none is refused.
+A device stages through its [`DeviceHandle`](@ref) against its own claim, where a bad
+write is recorded and never refused.
 """
 function stage!(sim::Simulation, writes::Vararg{Pair,N}) where {N}
     plane = sim.data_plane
@@ -2276,21 +2168,17 @@ end
 Return a copy of the most recently published [snapshot](@ref g-snapshot), or
 `nothing` before anything is published.
 
-Nothing writes the copy again, so a reader on any task may hold it for as long
-as it likes. Calls between two publications return the same copy. A call that
-finds a new [boundary](@ref g-boundary) copies the
-[signal table](@ref g-signal-table) on the caller's task, so a reader that
-polls a running simulation at a high rate reads through a
-[device](@ref g-device)'s handle instead. Read a [signal](@ref g-signal) off
-the snapshot with `signal(snapshot, path, name)`, one of the methods of
-[`signal`](@ref), and evaluate a [selector](@ref g-selector) or a
-[read set](@ref g-read-set) on it with [`gather`](@ref).
+Any task may call `latest`, and a script may poll it while the simulation runs.
+`signal`, `state`, `gather` and `modes` on the simulation itself are then refused as
+`ServiceLifecycle`. Read a [signal](@ref g-signal) off the snapshot with
+`signal(snapshot, path, name)`, one of the methods of [`signal`](@ref), and evaluate a
+[selector](@ref g-selector) or a [read set](@ref g-read-set) on it with
+[`gather`](@ref).
 
-`latest` serves a running simulation, from any task. Each call is a point where
-Julia's garbage collector may run, as each call of [`lifecycle`](@ref) is, so a
-script may poll it in a loop. While the simulation runs,
-`signal`, `state`, `gather` and `modes` on the simulation itself are refused as
-`ServiceLifecycle`, since the loop owns its table and its stores.
+Nothing writes the copy again, so a reader may hold it for as long as it likes. Calls
+between two publications return the same copy. The first call after a new
+[boundary](@ref g-boundary) copies every signal, so read through a
+[device](@ref g-device)'s handle instead to follow a run at a high rate.
 """
 function latest(sim::Simulation)
     GC.safepoint()
@@ -2390,24 +2278,27 @@ Gather the [signals](@ref g-signal) of the [log](@ref g-log)'s retained
 [read set](@ref g-read-set).
 
 The read set comes from [`reads`](@ref), or [mounted](@ref g-mounting) under a
-prefix with [`at`](@ref). It resolves against the build, and each entry is
-gathered over the retained boundaries, oldest first, into a plain vector of the
-entry's type. The returned [`Series`](@ref) holds the boundaries' `t`
-and `boundary` beside `columns`, a `NamedTuple` keyed as the read set labels its
-entries. Before anything is published the columns are empty, typed all the same.
+prefix with [`at`](@ref). The returned [`Series`](@ref) holds the boundaries' `t`
+and `boundary`, oldest first, beside `columns`, a `NamedTuple` keyed as the read set
+labels its entries. Each column is a plain vector of its entry's type, empty before
+anything is published.
 
-`series` is refused as `ServiceLifecycle` while `running`, and as
-`ArgumentInvalid` with the reason `:disabled` under the opening call's
-`log_signals = false`. Under a read set given to `log_signals`, the log keeps
-the whole [cell](@ref g-cell) of each of its entries, and `series` answers any
-read whose cell it keeps, at any leaf and under any label. Every other read is refused as
-`ReadResolution` with the reason `:not_logged`, collected into one throw. A
-bare `NamedTuple` of [selectors](@ref g-selector) or a whole
-[tap set](@ref g-taps) in place of a read set is refused as `ReadSetMisuse`,
-and so is a read labeled `t`, `boundary` or `columns`, the names of
-the series' own fields. A selector or mount whose path names no
-[component](@ref g-component) is refused as `PathResolution`, and any other
-selector that does not resolve as `ReadResolution`.
+The log can hold fewer boundaries and fewer signals than the run published, by the
+keywords of the call that opened the run. [`init!`](@ref) explains them. Under a read
+set given to `log_signals`, `series` answers any read of a [cell](@ref g-cell) that
+the log keeps, at any leaf and under any label.
+
+`series` refuses what it cannot read.
+
+- `ServiceLifecycle`: the simulation is `running`.
+- `ArgumentInvalid`, with the reason `:disabled`: the run was opened with
+  `log_signals = false`.
+- `ReadResolution`, with the reason `:not_logged`: the log does not keep the cell.
+- `PathResolution` or `ReadResolution`: a selector or mount names no
+  [component](@ref g-component), or a selector does not resolve otherwise.
+- `ReadSetMisuse`: a read is labeled `t`, `boundary` or `columns`, the names of the
+  series' own fields, or the second argument is a bare `NamedTuple` of
+  [selectors](@ref g-selector) or a whole [tap set](@ref g-taps).
 """
 function series(sim::Simulation, read_set::Reads)
     # a label the series' fields already take could not read as a property
@@ -2530,19 +2421,14 @@ Return the current run's input [trace](@ref g-trace) as a new value, the one
 [`replay!`](@ref) takes.
 
 The returned [`Trace`](@ref) holds the [checkpoint](@ref g-checkpoint) the run
-opened from and every [batch](@ref g-batch) the loop applied since. The state
-trajectory, the [log](@ref g-log) included, is derived from it, never the
-reverse. The value is detached from the run, so later [steps](@ref g-step) never
-reach it.
+opened from and every [batch](@ref g-batch) the loop applied since. The value is
+detached from the run, so later [steps](@ref g-step) never reach it. Take it before
+the next call that opens a run, which starts a new trace.
 
-The run keeps its trace in a compact form of its own. Each call builds a new
-`Trace` from it and allocates every record anew, so its cost follows the run's
-length.
+Each call builds the value anew, so its cost follows the run's length.
 
 `trace` is refused as `ServiceLifecycle` while the simulation is `running`, as
-[`series`](@ref) is, and while it is `built`. A simulation is
-`built` before [`init!`](@ref) or another call that opens a run, and after an
-`init!` whose [boundary zero](@ref g-boundary-zero) threw. Under the opening
+[`series`](@ref) is, and while it is `built`, with no run opened. Under the opening
 call's `trace = false` it is refused as `ArgumentInvalid`.
 """
 function trace(sim::Simulation)

@@ -15,44 +15,46 @@
 The value a trim solves, holding the decisions to vary, the
 [condition](@ref g-condition) they set and the equations to satisfy.
 
-A trim problem is a condition given implicitly, as a function of decisions.
-[`trim!`](@ref) searches the decisions for the point where every residual sits
-within its tolerance, and commits the condition at that point. The first seven
-keywords are required, and the two check keywords default to no checks.
+[`trim!`](@ref) searches the decisions for a point where every residual sits
+within its tolerance. At each point it applies the condition, evaluates the
+model, gathers the reads and computes the residuals. The problem's functions
+close over whatever is fixed. Names pair the bounds with the guess and the
+tolerances with the residuals, so their order does not matter.
 
-Setup reorders the bounds to `guess`'s order, so their spelling order does not
-matter. The `condition` function takes the decisions as its one argument, and it
-closes over everything fixed for the problem. It may return another condition at
-other decisions, as one that branches on them does.
+The search differentiates the problem with dual numbers, so `condition` and
+`residuals` must accept decisions that are not `Float64`s. A decision that sets a
+discrete state, or another value held at `Float64`, is refused as
+`ConditionResolution`.
 
-The checks take their reads from `reads`. A check outside its tolerance warns
-`TrimCommitChecks`.
+Use `checks` for what the solution must satisfy and the search does not solve
+for, such as an airspeed that the condition derives. `trim!` reads the checks
+once, at the committed state, and warns `TrimCommitChecks` where one is outside
+its tolerance.
 
-Constructing a problem converts the integers among its numbers to `Float64` and
-validates nothing, since most of what it needs is only checkable against a
-build. `trim!` refuses a malformed field as
-`TrimProblemInvalid`. A condition that does not resolve is refused as
-`ConditionResolution`, `PathResolution`, `DuplicateConditionLeaf` or
-`ConditionNodeMisuse`, and a `condition` or `residuals` that is not callable
-raises a `MethodError`. A check that throws at the guess fails at setup. One
-that throws or loses a name only at the solved point fails at the commit after
-the state has moved, as a residual can, and a name added later is ignored.
+Construction converts integers to `Float64` and validates nothing. `trim!` refuses
+a malformed field as `TrimProblemInvalid`, and a condition that does not resolve
+as `ConditionResolution`, `PathResolution`, `DuplicateConditionLeaf` or
+`ConditionNodeMisuse`.
 
 # Keywords
 
 - `guess`, `lower`, `upper`: the decisions' starting point and bounds, as
-  `NamedTuple`s of `Float64` with one set of names.
-- `condition`: a function of the decisions `d` that returns a condition.
-- `reads`: the [read set](@ref g-read-set) that [`reads`](@ref) builds, gathered
-  after each evaluation.
-- `residuals`: `residuals(reads::NamedTuple, d::NamedTuple) -> NamedTuple`, the
-  residual system as named equations, never a scalar cost.
-- `tolerances`: a `NamedTuple` of `Float64` with the residuals' names, each
-  finite and positive.
-- `checks`: `checks(reads::NamedTuple, d::NamedTuple) -> NamedTuple`, equations
-  reported once at the committed state and never solved.
-- `check_tolerances`: a `NamedTuple` of `Float64` with the checks' names, each
-  finite and positive.
+  `NamedTuple`s of `Float64`s or integers with one set of names, a bound of `±Inf`
+  leaving its side open.
+- `condition`: a function of the decisions that returns a condition, as in
+  `d -> set(u = (throttle = d.throttle,))`.
+- `reads`: the [read set](@ref g-read-set) that [`reads`](@ref) builds, as in
+  `reads(v̇ = get_deriv("body", :v))`.
+- `residuals`: a function of the gathered reads and the decisions that returns a
+  `NamedTuple` of quantities to bring to zero, as in `(r, d) -> (force = r.v̇,)`.
+- `tolerances`: a `NamedTuple` with the residuals' names, each value finite and
+  positive, in its residual's units.
+- `checks`: a function of the same arguments that returns a `NamedTuple` of
+  quantities to report and not to solve, none by default.
+- `check_tolerances`: a `NamedTuple` with the checks' names, each value finite and
+  positive.
+
+See also [`TrimReport`](@ref), [`at`](@ref).
 """
 struct TrimProblem
     guess::Any
@@ -100,15 +102,13 @@ end
 
 Scope a trim problem under `prefix`, so that its paths resolve below that path.
 
-`at` scopes the [`TrimProblem`](@ref) field by field. It wraps the `condition`
-function, so that each [condition](@ref g-condition) it returns is scoped under
-`prefix`. The `reads` field is a [read set](@ref g-read-set). It takes `prefix`
-at the front of its [mount chain](@ref g-mounting). Every other field holds no
-path and passes through, the two check fields included.
+A problem written for a [component](@ref g-component) on its own then serves
+wherever that component sits in a larger tree. The prefix applies to each
+[condition](@ref g-condition) the problem's function returns and to its
+[read set](@ref g-read-set). The other fields of the [`TrimProblem`](@ref) hold no
+path and stay as they are.
 
-A `reads` field that is not a read set passes through untouched, so that
-`trim!`'s setup names it. When `reads` is a read set, `at` refuses only an
-empty prefix, as `ReadSetMisuse` from `at` on the read set.
+An empty prefix is refused as `ReadSetMisuse`.
 """
 at(prefix::AbstractString, problem::TrimProblem) = TrimProblem(
     guess = problem.guess, lower = problem.lower, upper = problem.upper,
@@ -126,20 +126,18 @@ at(prefix::AbstractString, problem::TrimProblem) = TrimProblem(
 The outcome of a trim, holding the verdict, the solution and the numbers the
 verdict was read off.
 
-[`trim!`](@ref) returns a report, a value to read and never an exception to
-catch. A solve that does not converge returns one too. A malformed problem is a
-different case, and `trim!` refuses it at setup.
+[`trim!`](@ref) returns a report whether or not the solve converged, so read
+`converged` first. A `true` also means that the solution was committed. A `false`
+means that nothing was.
 
-The `converged` verdict alone decides the commit. A converged solve commits
-unless [boundary zero](@ref g-boundary-zero) throws. A throw of model code
-arrives as a `StepError` with no report, from the search, from the commit or
-from the evaluation of the committed state, and the third leaves the commit in
-place. A report that is returned tells by its `committed_residuals` whether the
-commit happened.
+After a solve that did not converge, `residuals` beside `tolerances` shows which
+equations do not balance. A decision in `saturated` stopped at a bound, which is
+often the reason.
 
-A non-empty `fired_events` means the committed [stores](@ref g-store) sit past
-the [events](@ref g-state-event)' handlers rather than at the reported solution.
-A `TrimCommitEvents` warning comes with it.
+After one that did, `committed_residuals` describes the state the model is in. It
+differs from `residuals` where the commit moved the model off the solved point. A
+non-empty `fired_events` means that [events](@ref g-state-event) fired there, and
+the model stands past their handlers rather than at `solution`.
 
 A report holds these fields.
 
@@ -151,17 +149,17 @@ A report holds these fields.
   tolerances they were tested against.
 - `committed_residuals`: the residuals read again at the committed state, or
   `nothing` when nothing was committed.
-- `committed_checks`: the checks at the committed state, read from the same
-  [sweep](@ref g-sweep), `(;)` when the problem declares no checks and `nothing`
-  when nothing was committed.
-- `status`: the solver's own, recorded verbatim and deciding nothing, or
-  `:bypassed` for a problem with no decisions, which calls no solver.
-- `n_evaluations`, `n_iterations`: the solver's own, recorded verbatim and
-  deciding nothing, `1` and `0` for a problem with no decisions.
+- `committed_checks`: the checks at the committed state, `(;)` when the problem
+  declares none and `nothing` when nothing was committed.
+- `status`: the solver's own word for why it stopped, which decides nothing, or
+  `:bypassed` for a problem with no decisions.
+- `n_evaluations`, `n_iterations`: the solver's own counts, `1` and `0` for a
+  problem with no decisions.
 - `saturated`: the decisions sitting at a bound at the returned point, as
   `(name, :lower)` or `(name, :upper)`.
-- `fired_events`: the events boundary zero fired at the commit, as
-  `(path, name)`.
+- `fired_events`: the events that fired at the commit, as `(path, name)`.
+
+See also [`LevenbergMarquardt`](@ref), which lists its statuses.
 """
 struct TrimReport
     converged::Bool
@@ -216,32 +214,26 @@ function solve end
 The default trim backend, a dense Levenberg–Marquardt solver that stops on the
 problem's own tolerances.
 
-The solver divides each residual and its row of the Jacobian by the residual's
-tolerance. Each iteration solves `(JᵀJ + λ·D) δ = −Jᵀr` for a step on those,
-where `D` is `diag(JᵀJ)`, and projects the step onto the bounds. A decision that
-moves no residual takes no step. The solver accepts a step when it lowers the
-norm `‖r‖`, and `λ` then shrinks tenfold. After a rejected step `λ` grows by
-tens until some decision's step changes by a tenth, and the solver tries that
-one. The step, the descent test and the stopping rule all measure the residuals
-in their tolerances' units, the test [`trim!`](@ref) applies to the result.
+Pass one as the `backend` keyword of [`trim!`](@ref) to change its keywords. The
+solver measures each residual in units of its tolerance, so the tolerances weigh
+the residuals in the search as well as end it. It keeps the decisions within their
+bounds, and takes no step in a decision that moves no residual.
 
-The default `λ₀` leaves the first step undamped. A larger one damps the
-residuals of wide tolerance out of the step first, and the solver then crawls
-along the solutions of the others.
+The solver stops with one of three statuses, which the [`TrimReport`](@ref)
+records.
 
-The solver stops with status `:converged` when every residual is within its
-tolerance, `all(abs.(r) .≤ tol)`. It stops with `:maxiter` after `maxiter`
-iterations. It stops with `:stalled` when no step lowers the residual norm. That
-happens when the step is not finite, when it falls below the rounding scale of
-the decisions it would move, or when every trial is rejected until the damping
-passes its ceiling.
+- `:converged`: every residual is within its tolerance.
+- `:maxiter`: the solver ran `maxiter` iterations and did not converge.
+- `:stalled`: no step brings the residuals closer to zero, as where the problem
+  has no solution near, or a residual or its derivative is not finite.
 
 A `λ₀` that is not positive is refused as `ArgumentError`.
 
 # Keywords
 
 - `maxiter`: the most iterations the solver runs.
-- `λ₀`: the starting damping factor.
+- `λ₀`: the starting damping factor, whose default leaves the first step
+  undamped.
 
 See also [`solve`](@ref).
 """
@@ -441,83 +433,62 @@ end
 Solve a trim problem on the model, and commit the solution through `init!`.
 
 `trim!` searches the [`TrimProblem`](@ref)'s decisions for a point where every
-residual sits within its tolerance. Every evaluation runs on
-[scratch](@ref g-scratch) [stores](@ref g-store), so the search never writes the
-model. The search runs with the clock at `t0`. It starts from the guess clamped
-into the problem's bounds. The Jacobian is exact, carried by
-dual numbers through the same evaluation.
+residual sits within its tolerance. It returns a [`TrimReport`](@ref), whose
+`converged` says what happened.
 
-Setup layers the problem's [condition](@ref g-condition) at the guess over the
-[baseline](@ref g-baseline), as `override(baseline, problem.condition(guess))`.
-It then runs the [sweep](@ref g-sweep) of [boundary zero](@ref g-boundary-zero)
-once, with every discrete output stage run and no
-[projection](@ref g-projection), [events](@ref g-state-event) or discrete
-update. Each iteration then sweeps only the continuous chain, with no
-[boundaries](@ref g-boundary) and no events. The discrete [tier](@ref g-tier)
-does not run during the search, so its outputs hold the values that first sweep
-gave them.
+- `true`: the model is initialized at the solution, as by [`init!`](@ref) at `t0`
+  with the [condition](@ref g-condition)
+  `override(baseline, problem.condition(report.solution))`.
+- `false`: nothing was committed, and the model is as it was. `trim!` never throws
+  for this.
 
-The verdict is `trim!`'s own. After the backend returns, `trim!` evaluates once
-more at the returned point and tests each residual against its tolerance, in the
-residuals' own units. That test sets the report's `converged`, whatever status
-the backend gave. A solve that does not converge commits nothing and leaves the
-model as it was, so a model that was not consistent stays so.
-Non-convergence is reported in the [`TrimReport`](@ref), never thrown.
+The search starts from the guess, moved to the nearest bound where it lies
+outside. It runs on copies of the model's state, with the clock at `t0`. It
+differentiates the model with dual numbers, so every continuous
+[component](@ref g-component) must accept them. No event fires in the search and no
+discrete component runs. The discrete outputs keep the values they have at the
+guess, even where they depend on a decision.
 
-A converged solve commits through the model's own [`init!`](@ref), as
-`init!(model, override(baseline, problem.condition(solution)); t0)`. Boundary
-zero can then move the committed stores off the solved point, through
-`x_projection` or an event whose [guard](@ref g-guard) already holds. `trim!`
-surfaces both. It lists the events fired in the report's `fired_events`, with a
-`TrimCommitEvents` warning. It reads the residuals again at the committed state,
-with a `TrimCommitResiduals` warning when they leave their tolerances. It reads
-the checks from the same boundary-zero sweep. `TrimCommitChecks` warns of those
-outside their tolerances.
+The commit runs [boundary zero](@ref g-boundary-zero), which computes those outputs
+anew, calls each `x_projection` and fires the [events](@ref g-state-event) that hold.
+Any of these can move the model off the solved point. `trim!` then reads the
+residuals and the problem's checks again, and logs a warning for each of these. The
+solution stays committed, and `converged` stays `true`.
 
-A problem with no decisions, `guess = (;)`, is legal. It skips the backend. The
-first sweep is its one evaluation, and the ordinary tolerance test decides. It
-answers whether the operating point is already an equilibrium, and commits as
-usual when it is.
+- `TrimCommitResiduals`: a residual is now outside its tolerance.
+- `TrimCommitEvents`: an event fired.
+- `TrimCommitChecks`: a check is outside its tolerance.
 
-`trim!` checks the problem in two
-[collecting](@ref g-collect-the-checks-fail-the-evaluations-fast) passes, and
-each refuses it as `TrimProblemInvalid`. The first runs before any evaluation,
-with the [read set](@ref g-read-set)'s own `ReadResolution` and `PathResolution`
-failures beside the problem's faults. The second checks the residual and check
-returns at the guess evaluation, and the residual return again at the first
-seeded one.
+A problem with no decisions, `guess = (;)`, tests whether its condition is already
+an equilibrium, and commits it if so.
 
-The baseline and the problem's condition must give every
-[root input](@ref g-root-input) a value at each decision, and one left without a
-value is refused as `UninitializedInputs`. The default baseline sets nothing, for
-a problem that gives them all. A model a [`Simulation`](@ref) has claimed is
-refused as `ArgumentInvalid`, before any check. So is a second argument that is
-not a `TrimProblem`, and a model at a scalar type other than `Float64`.
+A refusal leaves the model as it was.
 
-`t0` is refused as `ArgumentInvalid` before the search if not finite, if
-`Rational{Int}` cannot hold it exactly, as for `1e-4`, or if the clock's exact
-integers cannot count to the first [due instant](@ref g-due-instant) from it.
+- A malformed problem is refused as `TrimProblemInvalid`, and a read that does not
+  resolve as `ReadResolution` or `PathResolution`.
+- A condition that does not resolve is refused as [`TrimProblem`](@ref) lists.
+- A [root input](@ref g-root-input) that neither the baseline nor the problem gives
+  a value is refused as `UninitializedInputs`.
+- A model claimed by a [`Simulation`](@ref), a model at a scalar type other than
+  `Float64`, a second argument that is not a `TrimProblem` and a `t0` that `init!`
+  refuses are refused as `ArgumentInvalid`.
 
-A throw of model code inside an evaluation of the search, an
-`InterruptException` included, arrives as a `StepError` with host `:trim` and
-`t_entry` at `t0`, naming the [component](@ref g-component), the function and
-the round or evaluation where it stood. It leaves the model as it was. A throw
-inside the commit arrives as `init!`'s `StepError`, with host `:boundary_zero`,
-and leaves the model not consistent. One inside the evaluation of the committed
-state arrives as a `StepError` with host `:trim`, and leaves the commit in place
-and the model consistent. No report is returned for any of the three. A throw
-from the problem's own functions propagates as it is, and at the committed state
-it leaves the commit in place. A conversion that a condition's
-[entry](@ref g-entry) runs is not model code either. Where a later iterate's
-condition is refused, by such a conversion or by the resolution, the refusal
-propagates as it is. It names no evaluation and leaves the model as it was.
+A throw of model code, an `InterruptException` included, arrives as a `StepError`
+and no report is returned.
+
+- In the search its host is `:trim`, and the model is as it was.
+- In the commit its host is `:boundary_zero`, and the model is not consistent.
+- In the evaluation after the commit its host is `:trim`, and the commit stands.
+
+A throw from the problem's own functions propagates as it is. After the commit it
+too leaves the commit in place.
 
 # Keywords
 
-- `baseline`: the condition the problem's own is layered over, at every
-  evaluation and at the commit.
-- `t0`: the start time of the committing boundary zero, a `Rational{Int}`, an
-  integer or a float at its exact value.
+- `baseline`: the condition the problem's own is layered over, for what the
+  problem leaves out, empty by default.
+- `t0`: the start time the model is initialized at, a `Rational{Int}`, an integer or
+  a float at its exact value.
 - `backend`: the solver, any value with a [`solve`](@ref) method, by default
   [`LevenbergMarquardt`](@ref).
 """

@@ -74,29 +74,30 @@ abstract type AbstractComponent end
 Return the [component](@ref g-component)'s initial continuous state, as a
 `NamedTuple` of named values or as one [bare](@ref g-bare-store) value.
 
-A continuous [primitive](@ref g-primitive) declares its state by value, written
-with `Float64` values, as in `x_init(::Engine) = (ω = 0.0,)`. The value fixes
-the state's type. Its real values follow the scalar of each
-[activation](@ref g-activation). Each field, or the bare value, is one `Float64`
-or one `SArray` of `Float64`. Integers, `Bool`s and enums belong in
-[`m_init`](@ref).
+Every [primitive](@ref g-primitive) defines exactly one of `x_init` and
+[`s_init`](@ref). The choice makes it continuous or discrete. A continuous one returns one
+of these.
 
-A state of one leaf may be that leaf alone, as in
-`x_init(c::Integrator) = c.x0`. This bare state's one field is named `x`. The
-component's functions then receive it bare.
+- A `NamedTuple`, as in `x_init(::Engine) = (ω = 0.0,)`. The component's functions read
+  `x.ω`.
+- One bare value, as in `x_init(c::Integrator) = c.x0`. The component's functions receive
+  it as `x` itself, and its one field is named `x`.
+- `nothing`, for a continuous primitive without state.
 
-Every primitive defines exactly one of `x_init` and [`s_init`](@ref). The one it
-defines makes it continuous or discrete. A stateless continuous primitive
-declares `x_init(::C) = nothing`. A non-empty state needs an [`x_deriv`](@ref)
-method.
+Each field, or the bare value, is one `Float64` or one `SArray` of `Float64`. Its numbers
+follow the scalar of each [activation](@ref g-activation), such as the `Dual` of
+[`linearize`](@ref). Integers, `Bool`s and enums belong in [`m_init`](@ref). A state needs
+an [`x_deriv`](@ref) method.
 
-The build refuses `(;)` as `EmptyStore`, a field name that is no Julia
-identifier as `IllegalName`, and a field or bare value of any other type as
-`IllegalStateLeaf`. A non-empty state with neither `x_deriv` nor
-`s_update` is refused first as `StoreWithoutUpdate`. A primitive that defines
-neither `x_init` nor `s_init` is refused as `TierUnreadable`, and one that
-defines both, or an update law of the other [tier](@ref g-tier), as
-`DeclarationOnWrongTier`.
+The build refuses these.
+
+- `EmptyStore`: the value `(;)`, in place of `nothing`.
+- `IllegalStateLeaf`: a field or bare value of any other type.
+- `IllegalName`: a field name that is no Julia identifier.
+- `StoreWithoutUpdate`: a state with neither `x_deriv` nor `s_update`.
+- `TierUnreadable`: a primitive that defines neither `x_init` nor `s_init`.
+- `DeclarationOnWrongTier`: a primitive that defines both, or an update law of the other
+  [tier](@ref g-tier).
 """
 x_init(::Any) = nothing
 
@@ -108,24 +109,29 @@ x_init(::Any) = nothing
 Return the [component](@ref g-component)'s initial discrete state, as a
 `NamedTuple` of named values or as one [bare](@ref g-bare-store) value.
 
-A discrete [primitive](@ref g-primitive) declares its state by value, as in
-`s_init(::Counter) = (n = 0,)`, or `s_init(::Counter) = 0` for the bare form,
-whose one field is named `s`. Every field, or the bare value, is isbits and
-admitted where a port value is. Its type stays as written at every [activation](@ref g-activation). A label is an
-enum, and text and bulk data belong on the component instance.
+Every [primitive](@ref g-primitive) defines exactly one of [`x_init`](@ref) and `s_init`.
+The choice makes it continuous or discrete. A discrete one returns one of these.
 
-Every primitive defines exactly one of [`x_init`](@ref) and `s_init`. The one it
-defines makes it continuous or discrete. A stateless discrete primitive declares
-`s_init(::C) = nothing`. It holds its outputs between its [ticks](@ref g-tick).
-A non-empty state needs an [`s_update`](@ref) method.
+- A `NamedTuple`, as in `s_init(::Counter) = (n = 0,)`. The component's functions read
+  `s.n`.
+- One bare value, as in `s_init(::Counter) = 0`. The component's functions receive it as
+  `s` itself, and its one field is named `s`.
+- `nothing`, for a discrete primitive without state. It still runs at its
+  [ticks](@ref g-tick) and holds its outputs between them.
 
-The build refuses `(;)` as `EmptyStore`, and a field or bare value that a port
-type would be refused for, such as a `String`, a `Symbol` or a `Char`, as
-`IllegalStoreField`, which names the cause. It refuses as
-`IllegalName` a field name that is no Julia identifier, and a value that opens
-a field whose name is none. A non-empty state with
-neither update law is refused as `StoreWithoutUpdate`. Past that, a primitive
-that also defines `x_init` or `x_deriv` is refused as `DeclarationOnWrongTier`.
+Each value is isbits and built of real numbers, `Bool`s and enums, such as an `SArray`, a
+tuple or a struct of them. Use an enum for a label, and keep text and bulk data on the
+component instance. The value fixes the type at every [activation](@ref g-activation), so
+`0` declares an `Int` state for good. A state needs an [`s_update`](@ref) method.
+
+The build refuses these.
+
+- `EmptyStore`: the value `(;)`, in place of `nothing`.
+- `IllegalStoreField`: a field or bare value of any other type, such as a `String`, a
+  `Symbol`, a `Char` or a `Vector`.
+- `IllegalName`: a name that is no Julia identifier, of a field here or inside a value.
+- `StoreWithoutUpdate`: a state with neither `s_update` nor `x_deriv`.
+- `DeclarationOnWrongTier`: a primitive that also defines `x_init` or `x_deriv`.
 """
 s_init(::Any) = nothing
 
@@ -138,19 +144,19 @@ named values or as one [bare](@ref g-bare-store) value.
 
 A continuous [primitive](@ref g-primitive) declares its modes by value, as in
 `m_init(::Engine) = (phase = off,)`, or `m_init(::Switch) = false` for the bare
-form, whose one field is named `m`. Every field, or the bare value, is isbits
-and admitted where a [port](@ref g-port) value is, as for [`s_init`](@ref).
+form, whose one field is named `m`. The values are of the types [`s_init`](@ref) takes.
+A primitive without modes defines no method.
 
 Within a [step](@ref g-step), [event](@ref g-state-event) handlers alone write
 the modes. A [condition](@ref g-condition) sets them at `init!` or `overlay!`. A
-primitive may declare modes that no event of its own changes. A primitive
-without modes defines no method.
+primitive may declare modes that no event of its own changes.
 
-Modes are continuous-only, because the event system is continuous-side only.
-The build refuses modes declared on a discrete primitive as
-`DeclarationOnWrongTier`, `(;)` as `EmptyStore`, and a field or bare value that
-a port type would be refused for as `IllegalStoreField`. It refuses names as
-`s_init`'s are refused, as `IllegalName`.
+The build refuses these.
+
+- `DeclarationOnWrongTier`: modes on a discrete primitive.
+- `EmptyStore`: the value `(;)`.
+- `IllegalStoreField`: a field or bare value of a type `s_init` does not take.
+- `IllegalName`: a name that is no Julia identifier, of a field here or inside a value.
 """
 m_init(::Any) = nothing
 
@@ -161,19 +167,19 @@ m_init(::Any) = nothing
 Allocate the [component](@ref g-component)'s [workspace](@ref g-workspace) at
 the scalar type `T`.
 
-The framework calls the allocator and hands its result to the component's
-functions as the `ws` field of their [bundle](@ref g-bundle). The declaration
-allocates, so `ws_init` is the one declaration that takes the scalar. Sizes
-come from the instance and eltypes from `T`, as in
-`ws_init(c::KF, ::Type{T}) where {T} = (P = Matrix{T}(undef, c.n, c.n),)`.
+A workspace holds the arrays that a heavy computation writes in place. The framework calls
+`ws_init` ahead of a run and hands its result to the component's functions as the `ws`
+field of their [bundle](@ref g-bundle). Sizes come from the instance and eltypes from `T`,
+as in `ws_init(c::KF, ::Type{T}) where {T} = (P = Matrix{T}(undef, c.n, c.n),)`.
 
-The allocator takes `T` on both [tiers](@ref g-tier). The framework calls a
-continuous allocator at the scalar of each [activation](@ref g-activation), and
-a discrete one always receives `Float64`.
+The method takes `T` on both [tiers](@ref g-tier). A continuous component receives the
+scalar of each [activation](@ref g-activation), such as the `Dual` of
+[`linearize`](@ref), and a discrete one always `Float64`.
 
-The contents at each call are unspecified, and the framework never reads or
-writes them. A component that needs no [scratch](@ref g-scratch) defines no
-method.
+Write the workspace before you read it in every call, since its contents at the start of a
+call are unspecified. A value left there for the next call can give wrong results without
+a warning, and belongs in the component's state. The framework never reads or writes a
+workspace. A component that needs no [scratch](@ref g-scratch) defines no method.
 """
 function ws_init end
 
@@ -184,38 +190,41 @@ function ws_init end
 Return the types the [component](@ref g-component) accepts on its inputs, as a
 `NamedTuple` by input name or as one type.
 
-The [entries](@ref g-entry) are written at `Float64`. The declaration takes the
-component alone on both [tiers](@ref g-tier), as in
-`u_types(::Engine) = (throttle = Float64, starter = Bool)`. The default declares
-no inputs.
+Write one [entry](@ref g-entry) per input, at `Float64`, as in
+`u_types(::Engine) = (throttle = Float64, starter = Bool)`. The component's functions read
+`u.throttle`. The default declares no inputs.
 
-A component with one input may declare it [bare](@ref g-bare-contract), as in
-`u_types(::Integrator{V}) where {V} = V`. The input's [face](@ref g-face) is
-then `u`, and a wire names it `"integrator/u"`. The [bundle](@ref g-bundle)'s
-`u` is its value.
+A component with one input may return its type alone, as in
+`u_types(::Integrator{V}) where {V} = V`. The functions then receive the value as `u`
+itself. The [face](@ref g-face) of this [bare](@ref g-bare-contract) input is `u`, so a wire
+names it `"integrator/u"`.
 
-On a continuous [primitive](@ref g-primitive) every `Float64` position follows
-the scalar of each [activation](@ref g-activation), and an entry wrapped in
-[`Pinned`](@ref) does not. On a discrete primitive every entry stays as written.
+An entry is one of these.
 
-An entry states what the component allows to arrive. An unwrapped `Float64`
-position tolerates both the activation scalar and a frozen `Float64`, and a
-`Pinned` entry demands an arriving value that never carries partials.
+- A concrete type that a [port](@ref g-port) may hold, as [`y_types`](@ref) states. The
+  output wired to it has exactly that type, so an `Int` output does not feed a `Float64`
+  input.
+- An abstract type, which accepts an output of any concrete subtype.
+- [`Pinned{P}`](@ref Pinned), for an input whose code cannot take a `Dual`.
+- [`NoFeedthrough{P}`](@ref NoFeedthrough), for an input that [`y_feedthrough`](@ref) does
+  not read.
 
-An entry wrapped in [`NoFeedthrough`](@ref) is an input that no output stage
-reads. [`y_feedthrough`](@ref) does not receive it, and it adds no
-[feedthrough](@ref g-feedthrough) edge.
+On a continuous [primitive](@ref g-primitive), an input with a `Float64` in its unpinned
+entry may arrive at the scalar of the [activation](@ref g-activation), such as the `Dual`
+of [`linearize`](@ref), or stay a `Float64`. Write the component's math for any `Real`. On a
+discrete primitive every entry stays as written.
 
-The build refuses a wire whose producer type does not fit the entry as
-`WireTypeMismatch`, and a producer that follows the scalar at a `Pinned` entry
-as `WalkingFaceAtFrozenEntry`. A `Pinned` marker below the top of an entry is
-refused as `IllegalPortType`, and a `Pinned` entry on a discrete primitive as
-`DeclarationOnWrongTier`. An entry that is no type, a tuple of types, a number
-or `nothing`, is refused as `IllegalPortType` too. A concrete entry is isbits
-and admitted where a port value is. Any other, such as a `Vector` or a `Char`,
-is refused as `IllegalPortType`, and so is an abstract entry that subtypes
-`Function`. An entry name that is no
-Julia identifier, the empty name among them, is refused as `IllegalName`.
+The build refuses these.
+
+- `WireTypeMismatch`: a wire from an output whose type does not fit the entry.
+- `WalkingFaceAtFrozenEntry`: a wire from an output that follows the scalar to an entry
+  that does not admit it, such as a `Pinned` one.
+- `AbstractAtRoot`: a [root input](@ref g-root-input) that feeds abstract entries alone,
+  since nothing then fixes its type.
+- `IllegalPortType`: an entry that is no type, a concrete one that `y_types` would refuse, an
+  abstract one that subtypes `Function`, or a marker below the top of an entry.
+- `DeclarationOnWrongTier`: a `Pinned` entry on a discrete primitive.
+- `IllegalName`: an input name that is no Julia identifier.
 """
 u_types(::Any) = NamedTuple()
 
@@ -226,39 +235,37 @@ u_types(::Any) = NamedTuple()
 Return the types of the [component](@ref g-component)'s output
 [ports](@ref g-port), as a `NamedTuple` by port name or as one type.
 
-The [entries](@ref g-entry) are written at `Float64`. The declaration takes the
-component alone on both [tiers](@ref g-tier), as in
-`y_types(::Engine) = (M_shaft = Float64, P = Float64)`.
+Write one [entry](@ref g-entry) per port, at `Float64`, as in
+`y_types(::Engine) = (M_shaft = Float64, P = Float64)`. The output
+[stages](@ref g-stage-function) [`y_state`](@ref) and [`y_feedthrough`](@ref) return the
+values, each port from exactly one of them. The build finds out which.
 
-The build reads the declaration literally. On a continuous
-[primitive](@ref g-primitive), a port's value at each
-[activation](@ref g-activation) has the declared type with every `Float64`
-position, alone or as a type parameter, at that activation's scalar. An entry
-wrapped in [`Pinned`](@ref) keeps its type at every activation. On a discrete
-primitive every entry stays as written.
+A component with one output may return its type alone, as in
+`y_types(::Integrator{V}) where {V} = V`. The stage then returns the value itself. The
+[face](@ref g-face) of this [bare](@ref g-bare-contract) port is `y`. A wire names it
+`"integrator/y"`, and a reader by the path `"integrator"` with that name or alone.
 
-A component with one output may declare it [bare](@ref g-bare-contract), as in
-`y_types(::Integrator{V}) where {V} = V`. The port's [face](@ref g-face) is then
-`y`. A wire names it `"integrator/y"`, and a reader by the path `"integrator"`
-with that name or alone. The [stage](@ref g-stage-function) that produces it
-returns its value rather than a `NamedTuple`.
+A port's type is isbits and built of real numbers, `Bool`s and enums, such as an `SArray`, a
+tuple or a struct of them. Use an enum for a label, and keep text and bulk data on the
+component instance.
 
-One declaration covers both output stages, [`y_state`](@ref) and
-[`y_feedthrough`](@ref), and no port names its stage. The build finds which
-stage produces each port by its [probe](@ref g-probe). It checks each return
-against this declaration.
+A stage returns each value at exactly its declared type, so an `Int` such as `0` is refused
+at a `Float64` port. On a continuous [primitive](@ref g-primitive), each `Float64` of an
+entry, alone or as a type parameter, follows the scalar of the
+[activation](@ref g-activation), such as the `Dual` of [`linearize`](@ref). A constant
+`Float64` still passes there. An entry wrapped in [`Pinned`](@ref) keeps its type, and so
+does every entry of a discrete primitive.
 
-A primitive with an empty state and no `y_types` is refused as
-`StatelessWithoutOutputs`. A declared port no stage returns is refused as
-`DeclaredNotProduced`, a returned name the declaration lacks as
-`UndeclaredReturnField`, and a port both stages return as `ProducedByTwoStages`.
-An entry that is no type, a tuple of types, a number or `nothing`, is refused as
-`IllegalPortType`. So is a type that is not isbits, such as a `Vector`, a
-`Symbol` or a struct with a field that is not concrete, and an isbits type a
-port does not admit, such as a `Char` or one that subtypes `Function`. An entry
-name that is no Julia identifier, the empty name among them, is refused as
-`IllegalName`, and so is a port whose value opens a
-field whose name is no identifier.
+The build refuses these.
+
+- `IllegalPortType`: an entry that no port may hold, such as a `Vector`, a `Symbol`, a
+  `Char`, a function or a value that is no type. So is an unpinned entry of a continuous
+  primitive with a parameter that no `Dual` fits, as under a bound `T <: AbstractFloat`.
+- `IllegalName`: a name that is no Julia identifier, of a port or of a field inside its type.
+- `StatelessWithoutOutputs`: a primitive with an empty state and no `y_types`.
+- `DeclaredNotProduced`: a port that no stage returns.
+
+The stages' docstrings state the refusals of what they return.
 """
 y_types(::Any) = NamedTuple()
 
@@ -270,19 +277,26 @@ y_types(::Any) = NamedTuple()
 The marker that keeps one `u_types` or `y_types` [entry](@ref g-entry) at type
 `P`, whatever scalar the model runs at.
 
-`Pinned` wraps a whole entry of [`u_types`](@ref) or [`y_types`](@ref), as in
-`Pinned{Float64}` or `Pinned{SVector{3,Float64}}`, to say the entry never
-follows the scalar of an [activation](@ref g-activation). On an output the
-[port](@ref g-port)'s value is a `P` at every activation. On an input the entry
-demands an arriving value that never carries partials.
+Wrap a whole entry of [`u_types`](@ref) or [`y_types`](@ref), as in `Pinned{Float64}` or
+`Pinned{SVector{3,Float64}}`. A `Float64` entry of a continuous
+[primitive](@ref g-primitive) otherwise follows the scalar of each
+[activation](@ref g-activation), and is a `Dual` where [`linearize`](@ref),
+[`trim!`](@ref) or [`Rodas5P`](@ref) takes derivatives.
 
-`Pinned` is a type-level marker, never instantiated, and no value or layout
-carries it.
+- On an input, use it where the component's code takes a `Float64` alone, as a call to a C
+  library does. The build refuses a wire from an output that follows the scalar as
+  `WalkingFaceAtFrozenEntry`. [`Freeze`](@ref Redstone.Library.Freeze) between the two
+  drops the partials.
+- On an output, use it for a value that changes at [events](@ref g-state-event) alone, or
+  one the stage passed through [`drop_partials`](@ref). The stage returns a plain `P`. A
+  `Dual` there is refused as `ConformanceFailure`, once the model is evaluated at one.
 
-A marker below the top of an entry, in a type parameter, is refused as
-`IllegalPortType` on both [tiers](@ref g-tier). The marker is continuous-only. A
-discrete [primitive](@ref g-primitive)'s entries never follow the scalar, so a
-`Pinned` entry there is refused as `DeclarationOnWrongTier`.
+No derivative passes through a pinned entry. A real dependence hidden by one reads as zero
+in `linearize` and `trim!`.
+
+A marker below the top of an entry, in a type parameter, is refused as `IllegalPortType`. A
+discrete primitive's entries never follow the scalar, so a `Pinned` entry there is refused
+as `DeclarationOnWrongTier`.
 """
 Pinned
 
@@ -295,17 +309,18 @@ Pinned
 The marker on a [`u_types`](@ref) [entry](@ref g-entry) that no output stage
 reads, withheld from [`y_feedthrough`](@ref).
 
-`NoFeedthrough` wraps a whole entry of `u_types`, as in
-`u_types(::C) = (r = Float64, v = NoFeedthrough{Float64})`, or a
-[bare](@ref g-bare-contract) declaration whole. Over [`Pinned`](@ref) it stands
-outermost, as in `NoFeedthrough{Pinned{Float64}}`. The input is otherwise an
-ordinary input of type `P`, on both [tiers](@ref g-tier).
+Mark an input that only the update law, a [guard](@ref g-guard) or a handler reads, as in
+`u_types(::C) = (r = Float64, v = NoFeedthrough{Float64})`. The build adds no
+[feedthrough](@ref g-feedthrough) edge for it, so a wire into it closes no
+[algebraic loop](@ref g-algebraic-loop) through the component's outputs.
 
 The [bundle](@ref g-bundle) of `y_feedthrough` carries the unmarked inputs
 alone, and no `u` when every input is marked. [`x_deriv`](@ref),
-[`s_update`](@ref), the guards and the handlers receive every input. The build
-adds no [feedthrough](@ref g-feedthrough) edge for a marked input, so a wire
-into it closes no algebraic loop through the component's stage-2 outputs.
+[`s_update`](@ref), the guards and the handlers receive every input.
+
+The marker wraps a whole entry, or a [bare](@ref g-bare-contract) declaration whole. Over
+[`Pinned`](@ref) it stands outermost, as in `NoFeedthrough{Pinned{Float64}}`. The input is
+otherwise an ordinary input of type `P`, on both [tiers](@ref g-tier).
 
 A read of a marked input in `y_feedthrough` is refused as `BundleFieldError`, at
 the build's probe or as the `StepError` of the first evaluation that takes the
@@ -343,25 +358,31 @@ drop_partials(x::ForwardDiff.Dual) = drop_partials(ForwardDiff.value(x))
 Return the [assembly](@ref g-assembly)'s internal [wires](@ref g-local-wire), an
 ordered collection of `"child/face" => "child/face"` pairs.
 
-Every pair runs from a child's output [face](@ref g-face) to a child's input
-face, and its arrow reads along the signal flow. Both endpoints are relative to
-the declaring assembly, each one an immediate child and one of its faces. The
-path `"aircraft/2/face"` names a [container](@ref g-container-children)
-element's face in one level.
+Every pair runs from a child's output [face](@ref g-face) to a child's input face, as in
+`local_wires(::Loop) = ("plant/y" => "ctl/u", "ctl/y" => "plant/u")`. An endpoint names an
+immediate child of the assembly and one of its faces. An element of a
+[container field](@ref g-container-children) is such a child, as in `"aircraft/2/face"`.
+
+Every input of a child is fed exactly once, here or through [`input_wires`](@ref). An
+output may feed any number of inputs, or none. [`output_wires`](@ref) exposes a child's
+output on the assembly's own boundary.
 
 Defining `local_wires` is what makes a [component](@ref g-component) an
 assembly, so an assembly defines it even with no wires, as
-`local_wires(::A) = ()`. [`input_wires`](@ref) and [`output_wires`](@ref)
-declare the assembly's own boundary.
+`local_wires(::A) = ()`.
 
-The build refuses an endpoint whose [port](@ref g-port) has the wrong direction
-as `FaceDirectionConflict`, an input fed twice as `TwoProducers`, and a
-component that defines `local_wires` beside any
-[primitive](@ref g-primitive) declaration as `ClassMixed`.
+The build refuses these.
 
-A value that is no collection of such pairs is refused as `IllegalWireEntry`. A
-bare `Pair` is one, so a single wire is written as the one-entry tuple
-`("a/y" => "b/u",)`. The same holds for the two boundary declarations.
+- `IllegalWireEntry`: a value that is no collection of such pairs, a bare `Pair` included.
+  Write a single wire as the one-entry tuple `("a/y" => "b/u",)`, here and in the two
+  boundary declarations.
+- `PathResolution`: an endpoint that names no immediate child.
+- `UnknownPort`: an endpoint that names no [port](@ref g-port) of its child.
+- `FaceDirectionConflict`: an endpoint whose port has the wrong direction.
+- `TwoProducers`: an input fed twice.
+- `UnconnectedInput`: an input that nothing feeds.
+- `ClassMixed`: a component that defines `local_wires` beside any
+  [primitive](@ref g-primitive) declaration.
 """
 function local_wires end
 
@@ -415,24 +436,22 @@ output_wires(::Any) = ()
 Return the name of the one [container field](@ref g-container-children) whose
 children go by bare key, or `nothing`.
 
-The field holds a `NamedTuple`, and its elements are children of the
-[component](@ref g-component), named `"field/key"`. Returning that field's
-`Symbol` names them `"key"` instead, everywhere a child name appears, in wiring
-endpoints, [`sample_times`](@ref) keys, read paths, [`at`](@ref) prefixes and
-diagnostics. Naming is the only thing it changes. The container still has no
-wires, [faces](@ref g-face) or rate of its own. A `Tuple` container's elements
-go by index, `"field/1"`, and an index is no name, so a tuple keeps its field.
+The elements of a `NamedTuple` field are children of the [component](@ref g-component),
+named `"field/key"`. Under `transparent_container(::Formation) = :aircraft`, the child
+`"aircraft/red"` is named `"red"` instead, everywhere a child name appears. That is in
+wiring endpoints, [`sample_times`](@ref) keys, read paths, [`at`](@ref) prefixes and
+diagnostics. Nothing else changes.
 
-The declaration is optional, and a component may name at most one field. The
-default, `nothing`, keeps every container's key segment.
+The declaration is optional, and a component names at most one field. The default,
+`nothing`, keeps every container's name. A `Tuple` field keeps its own always, since its
+elements go by index, `"field/1"`, and an index is no name.
 
-On an [assembly](@ref g-assembly), the build refuses a return that is neither
-`nothing` nor the name of a `NamedTuple` container field as
-`TransparentContainerUnknown`, a `Tuple` container field among them. It
-refuses a bare key as `ChildNameCollision` when the key collides with a sibling
-child's name, equals its own field's name, or equals the name of a sibling
-container field that holds children. A [primitive](@ref g-primitive)'s is never
-read.
+On an [assembly](@ref g-assembly), the build refuses these.
+
+- `TransparentContainerUnknown`: a return that is neither `nothing` nor the name of a
+  `NamedTuple` container field.
+- `ChildNameCollision`: a bare key that equals a sibling child's name, its own field's name
+  or the name of a sibling container field that holds children.
 """
 transparent_container(::Any) = nothing
 
@@ -479,28 +498,22 @@ end
 A sample time in [ticks](@ref g-tick) of the enclosing
 [scope](@ref g-rate-scope), every `D`-th tick starting from the `Φ`-th.
 
-A [`sample_times`](@ref) [entry](@ref g-entry) `Relative(D, Φ)` runs its child
-at every `D`-th tick of the enclosing rate scope, starting from its `Φ`-th. `Φ`
-defaults to `0`. They are the child's [divisor](@ref g-divisor) `Dₛ` and
-[phase](@ref g-phase) `Φₛ`. Relative entries count scope ticks, so they compose
-affinely down the tree. Under a scope `s` that ticks every `D₀(s)`
-[base ticks](@ref g-tick) at phase `Φ₀(s)`, the child ticks every `D·D₀(s)`
-base ticks at phase `Φ₀(s) + Φ·D₀(s)`.
+As a [`sample_times`](@ref) [entry](@ref g-entry), `Relative(5)` runs its child at every
+fifth tick of the enclosing scope, and `Relative(5, 2)` at the ticks 2, 7, 12 and so on,
+counted from 0. `D` is the child's [divisor](@ref g-divisor) and `Φ` its
+[phase](@ref g-phase). Entries multiply down the tree, so a `Relative(2)` child of an
+[assembly](@ref g-assembly) at `Relative(5)` runs at every tenth tick of the outer scope.
 
-`D = 1` admits no stagger. Stagger two same-rate siblings one level down
-instead. Declare their scope at twice their rate, and give them `Relative(2, 0)`
-and `Relative(2, 1)`.
+`D = 1` admits no offset. To stagger two siblings of the same rate, put them in an assembly
+that ticks at twice that rate, and give them `Relative(2, 0)` and `Relative(2, 1)`.
 
-`D` and `Φ` are integers of any type. A count that `Int` cannot hold is refused
-as `ArgumentInvalid`, and so is a float or a rational. A child that ticks faster
-than its scope, or at a period in seconds, takes [`Absolute`](@ref). The
-constructor checks no range. The build refuses `D < 1`, or a `Φ` outside
-`0 ≤ Φ < D`, as `RatesViolation`.
+A child that ticks faster than its scope, or at a period in seconds, takes
+[`Absolute`](@ref).
 
-The build also refuses the entry as `RatesViolation` when the multipliers
-composed down the tree leave no [`Δt_base`](@ref g-dt_base) to deploy at. Their
-count of base ticks then leaves `Int`, or leaves no room in it for a first
-[span](@ref g-span) to the next [due](@ref g-due) instant.
+A float, a rational or a count that `Int` cannot hold is refused as `ArgumentInvalid`. The
+build refuses `D < 1`, a `Φ` outside `0 ≤ Φ < D`, and an entry whose count of
+[base ticks](@ref g-tick), multiplied down the tree, does not fit in `Int`, each as
+`RatesViolation`.
 """
 struct Relative
     D::Int
@@ -524,26 +537,23 @@ end
 A sample time in exact rational seconds, with [ticks](@ref g-tick) at `t₀ + τ`,
 then every `Δt`.
 
-`Δt` is the period and `τ` the offset, each in seconds. Each is an integer or a
-`Rational` of any integer type. `Absolute(1//50)` is a 50 Hz
-[entry](@ref g-entry), and `Absolute(50)` a period of 50 s.
+`Δt` is the period and `τ` the offset from the clock's origin `t₀`, each in seconds. As a
+[`sample_times`](@ref) [entry](@ref g-entry), `Absolute(1//50)` runs its child at 50 Hz, and
+`Absolute(1//50, 1//500)` does so 2 ms later. `Absolute(50)` is a period of 50 s. Each number
+is an integer or a `Rational` of any integer type.
 
 The entry is an [anchor](@ref g-anchor). It detaches its child from the
-enclosing [scope](@ref g-rate-scope)'s grid, so the child may tick faster than
-its scope. The child's ticks count in [base ticks](@ref g-tick) only once a
-[`Deployment`](@ref) fixes [`Δt_base`](@ref g-dt_base). Anchor periods and
-nonzero offsets constrain the base grid together. An offset of `Δt/1000` can
-cost a grid 1000 times finer.
+enclosing [scope](@ref g-rate-scope)'s ticks, so the child may tick faster than
+its scope. [`Relative`](@ref) entries inside the child count the child's own ticks.
 
-A float or any other inexact real, in either argument, is refused as
-`ArgumentInvalid`, and so is a value that `Rational{Int}` cannot hold or that is
-not finite. Write `Absolute(1//50, 1//500)`. The build refuses a period that is
-not positive, or an offset outside `0 ≤ τ < Δt`, as `RatesViolation`.
+Every `Absolute` period and offset in the tree is a whole number of
+[base ticks](@ref g-tick), so together they bound the [`Δt_base`](@ref g-dt_base) of a
+[`Deployment`](@ref). An offset of `Δt/1000` can make that grid 1000 times finer.
 
-The build also refuses the entry as `RatesViolation` when it leaves the tree no
-`Δt_base` to deploy at. No common divisor of the anchors' periods and offsets
-then counts its period in an `Int` with room for a first [span](@ref g-span) to
-a [due](@ref g-due) instant.
+A float or any other inexact real is refused as `ArgumentInvalid`, and so is a value that is
+not finite or that `Rational{Int}` cannot hold. The build refuses a period that is not
+positive, an offset outside `0 ≤ τ < Δt`, and entries whose counts of common base ticks do
+not fit in `Int`, each as `RatesViolation`.
 """
 struct Absolute
     Δt::Rational{Int}
@@ -575,19 +585,19 @@ sub-assemblies, as in
 `sample_times(::A) = (nav = Relative(5), gnss = Absolute(1//10))`. The
 declaration is optional, and so is every key. An unlisted discrete child
 defaults to `Relative(1)`, so only multiplied, [phased](@ref g-phase) or
-[anchored](@ref g-anchor) children appear. A
-[container field](@ref g-container-children)'s bare name keys one
-[entry](@ref g-entry) for all its elements.
+[anchored](@ref g-anchor) children appear.
 
-The rates belong to the assembly type, as design ratios or a modeled
-instrument's own rate. Expose a rate that is a deployment preference as a
-constructor parameter, and read it off the instance here.
+A [container field](@ref g-container-children)'s bare name keys one
+[entry](@ref g-entry) for all its elements. The name of one element, as in
+`var"loops/inner" = Relative(2)`, keys an entry for it alone, which wins over the field's.
+
+To let the assembly's user choose a rate, make it a field of the assembly and read it here,
+as in `sample_times(a::A) = (nav = Relative(a.ratio),)`.
 
 The build refuses a value that is not such a `NamedTuple`, a bare number in
 place of a wrapper, a key that names no immediate child, and a key on a
-continuous child, each as `RatesViolation`. An entry's own refusals, a value
-out of range or a tree left with no base tick to deploy at, are stated at
-`Relative` and `Absolute`.
+continuous child, each as `RatesViolation`. `Relative` and `Absolute` state the refusals of
+an entry's own values.
 """
 sample_times(::Any) = (;)
 
@@ -600,30 +610,42 @@ sample_times(::Any) = (;)
 One [state event](@ref g-state-event) of a [`state_events`](@ref) declaration, a
 [guard](@ref g-guard), its handler and a detection policy.
 
+The guard states a condition, and the handler returns the change to make. The event fires
+when the condition begins to hold, and not again while it keeps holding. One that already
+holds at [`init!`](@ref) fires there. The opposite crossing takes a second event, with the
+opposite condition.
+
 The guard and the handler both take the [component](@ref g-component) and its
-[bundle](@ref g-bundle). The bundle may carry `x`, `m`, `y`, `u`, `t` and `ws`.
+[bundle](@ref g-bundle), which may carry `x`, `m`, `y`, `u`, `t` and `ws`. The policy fixes
+what the guard returns, at every call.
 
-The policy fixes what the guard returns, at every call. The guard of a
-[localized](@ref g-localized) event returns a `Float64`, and the event holds
-where the value is `≥ 0`. The guard of a
-[non-localized](@ref g-non-localized) event returns a `Bool`.
+- The guard of a [localized](@ref g-localized) event returns a `Float64`, and the condition
+  holds where the value is `≥ 0`.
+- The guard of a [non-localized](@ref g-non-localized) event returns a `Bool`.
 
-The handler returns a `NamedTuple` of the [stores](@ref g-store) it writes, such
-as `(; m = (; phase = running))`. A present `x` replaces the whole continuous
-state, and a present `m` merges into the modes. Against a
-[bare](@ref g-bare-store) mode store, `m` is one value at its type and replaces
-it whole.
+Under either policy, a condition that begins and ceases to hold within one
+[step](@ref g-step) can pass unseen.
 
-The build refuses a guard that returns another type than its policy asks for as
-`GuardForm`, a missing guard or handler method as `EventHalfMissing`, and a
-handler key that names no store of the component as `HandlerReturnKey`. A later
-return of such a type or with such a key ends the run with the same diagnostic.
+The handler returns a `NamedTuple` of the [stores](@ref g-store) it writes, one or both of
+these.
+
+- `x` replaces the whole continuous state, as in `(; x = (; x..., ω = 0.0))`.
+- `m` merges into the modes, as in `(; m = (; phase = running))`. Against a
+  [bare](@ref g-bare-store) mode store it is one value, which replaces the mode.
+
+The build refuses these.
+
+- `EventHalfMissing`: a guard or a handler with no method for the component.
+- `GuardForm`: a guard that returns another type than its policy asks for.
+- `HandlerReturnKey`: a returned key that names no store of the component.
+- `ConformanceFailure`: a returned `x` that lacks a field, or a value of another type.
+
+A later return that breaks one of the last three ends the run with the same diagnostic.
 
 # Keywords
 
-- `localized`: required, `true` to locate the crossing inside the
-  [step](@ref g-step) and divide the step there, `false` to check the guard at
-  [boundaries](@ref g-boundary) only.
+- `localized`: required, `true` to locate the crossing inside the step and divide the step
+  there, `false` to check the guard at [boundaries](@ref g-boundary) only.
 """
 struct StateEvent
     # Untyped, since a type per event compiles the constructor for each.
@@ -642,15 +664,14 @@ Return the [component](@ref g-component)'s [events](@ref g-state-event), a
 
 A continuous [primitive](@ref g-primitive) declares its events as named entries,
 `state_events(::Engine) = (start = StateEvent(start_guard, start_handler; localized = false),)`.
-Nothing here is inferred. The default declares no events.
+The default declares no events.
 
 The order of the entries decides which event fires. At a
 [boundary](@ref g-boundary) a component fires at most one event per round, the
 first eligible one in declaration order. The rounds repeat until none fires, so
 the [guards](@ref g-guard) are decided again after each firing.
 
-Events are continuous-only, like [`m_init`](@ref), because the event system is
-continuous-side only. The build refuses a non-empty `state_events` on a discrete
+The build refuses a non-empty `state_events` on a discrete
 primitive as `DeclarationOnWrongTier`. It refuses an entry that is not a
 `StateEvent`, and a value that is neither a `NamedTuple` nor `()`, as
 `EventHalfMissing`.
@@ -668,9 +689,12 @@ Return the continuous state `x` [projected](@ref g-projection) back onto the
 [store](@ref g-store) goes in and the same store comes out. An attitude model
 might declare `x_projection(c::Attitude, x) = (; q = normalize(x.q))`.
 
-It runs after each integration step, after each event handler fires, and at
-`init!` and `overlay!`, so it also reshapes an authored state. Its return
-replaces the whole continuous state, so it carries every state field at the
+It runs at the end of each [step](@ref g-step), at the instant of each
+[localized](@ref g-localized) event inside one, after each of the component's event
+handlers, and at `init!` and `overlay!`, so it also reshapes an authored state. In between,
+the component's functions can receive a state that has drifted off the manifold.
+
+The return replaces the whole continuous state, so it carries every state field at the
 state's type, or for a [bare](@ref g-bare-store) state one value at its type.
 
 The method is optional and continuous-only. The build refuses it on a discrete
@@ -691,32 +715,35 @@ _holding(σ) = σ ≥ 0
     y_state(c, bundle) -> NamedTuple or value
 
 Return the [component](@ref g-component)'s
-[stage-1 outputs](@ref g-stage-function).
+[stage-1 outputs](@ref g-stage-function), the ones that do not depend on its inputs.
 
-`y_state` is the first of a [primitive](@ref g-primitive)'s two output stages,
-defined by a method for the component's type, as in
-`y_state(::Engine, (; x)) = (; ω = x.ω)`. Its [bundle](@ref g-bundle) carries no
-inputs, so a stage-1 [port](@ref g-port) never depends instantly on an input.
-That breaks would-be feedback loops.
+Define it for the [ports](@ref g-port) that follow from the component's own state, as in
+`y_state(::Engine, (; x)) = (; ω = x.ω)`. A component exposes a state or mode field by
+returning it here. A port returned here never depends instantly on an input, so it closes no
+[algebraic loop](@ref g-algebraic-loop).
 
-A primitive sits on one [tier](@ref g-tier). On the continuous tier the bundle
-may carry `x`, `m`, `t` and `ws`, and on the discrete tier `s`, `t`, `Δt` and
-`ws`, each only if the component has it.
+The [bundle](@ref g-bundle) carries no inputs. It may carry these names, each only if the
+component has it.
 
-The stage returns a `NamedTuple` of port values at their [`y_types`](@ref)
-types, or the port's value itself under a [bare](@ref g-bare-contract)
-`y_types`, the port `y`, as in `y_state(::Integrator, (; x)) = x`.
-[`y_feedthrough`](@ref) receives the return as `y_x`, or `y_s` on the discrete
-tier, so a value both stages need, declared as a port, is computed once. A
-component exposes a state or mode field by returning it here.
+- On a continuous [primitive](@ref g-primitive), `x`, `m`, `t` and `ws`.
+- On a discrete one, `s`, `t`, `Δt` and `ws`, where `Δt` is its [tick](@ref g-tick) period.
 
-A discrete primitive's stages run at `init!` and then only at its
-[ticks](@ref g-tick), and its ports hold their values in between.
+The stage returns a `NamedTuple` of port values at their [`y_types`](@ref) types, or the
+value itself under a [bare](@ref g-bare-contract) `y_types`, as in
+`y_state(::Integrator, (; x)) = x`. [`y_feedthrough`](@ref) receives the return as `y_x`, or
+`y_s` on a discrete primitive, so a value both stages need is computed once.
 
-The stage is optional, and a component with no stage-1 ports defines no method.
-The build refuses a read outside the bundle as `BundleFieldError`, a return of
-bare `(;)` under a named `y_types` as `DeadStage`, and a returned name `y_types`
-lacks as `UndeclaredReturnField`.
+Keep the stage free of side effects, since a continuous primitive's runs several times per
+[step](@ref g-step). A discrete primitive's stages run at `init!` and then only at its
+ticks, and its ports hold their values in between.
+
+The stage is optional. The build refuses these.
+
+- `BundleFieldError`: a read of a name the bundle lacks, such as `u`.
+- `ConformanceFailure`: a value of another type than its port's, such as an `Int` at a
+  `Float64` port.
+- `UndeclaredReturnField`: a returned name that `y_types` lacks.
+- `DeadStage`: the return `(;)` under a named `y_types`.
 """
 function y_state end
 
@@ -725,31 +752,36 @@ function y_state end
     y_feedthrough(c, bundle) -> NamedTuple or value
 
 Return the [component](@ref g-component)'s
-[stage-2 outputs](@ref g-stage-function).
+[stage-2 outputs](@ref g-stage-function), the ones that may depend on its inputs.
 
-`y_feedthrough` is the second of a [primitive](@ref g-primitive)'s two output
-stages, as in
-`y_feedthrough(eng::Engine, (; x, m, u)) = (; M_shaft = ..., P = ...)`. Beside
-the state, its [bundle](@ref g-bundle) carries the inputs `u` and the return of
-[`y_state`](@ref) as `y_x`, or `y_s` on the discrete [tier](@ref g-tier). Under
-a [bare](@ref g-bare-contract) [`u_types`](@ref) the bundle's `u` is the value
-of the one input, the [face](@ref g-face) `u`.
+Define it for the [ports](@ref g-port) that need an input at the same instant, as in
+`y_feedthrough(eng::Engine, (; x, m, u)) = (; M_shaft = ..., P = ...)`. The build takes each
+of them to depend on every wired input, whatever the code reads, except those marked
+[`NoFeedthrough`](@ref). It refuses a cycle of such ports as `AlgebraicCycle`, so return a
+port that needs no input from [`y_state`](@ref).
 
-A primitive sits on one tier. On the continuous tier the bundle may carry `x`,
-`m`, `u`, `y_x`, `t` and `ws`, and on the discrete tier `s`, `u`, `y_s`, `t`,
-`Δt` and `ws`, each only if the component has it.
+The [bundle](@ref g-bundle) may carry these names, each only if the component has it.
 
-The build takes every stage-2 [port](@ref g-port) to depend on every wired
-input.
+- On a continuous [primitive](@ref g-primitive), `x`, `m`, `u`, `y_x`, `t` and `ws`.
+- On a discrete one, `s`, `u`, `y_s`, `t`, `Δt` and `ws`, where `Δt` is its
+  [tick](@ref g-tick) period.
 
-The stage returns a `NamedTuple` of port values at their [`y_types`](@ref)
-types, or the port's value itself under a bare `y_types`, the port `y`, as in
-`y_feedthrough(g::Gain, (; u)) = g.k * u`. The two stages together produce each
-declared port exactly once.
+Here `y_x` or `y_s` is what `y_state` returned. Under a [bare](@ref g-bare-contract)
+[`u_types`](@ref), `u` is the value of the one input.
 
-The stage is optional. The build refuses a read outside the bundle as
-`BundleFieldError`, a port that both stages return as `ProducedByTwoStages`,
-and a returned name `y_types` lacks as `UndeclaredReturnField`.
+The stage returns a `NamedTuple` of port values at their [`y_types`](@ref) types, or the
+value itself under a bare `y_types`, as in `y_feedthrough(g::Gain, (; u)) = g.k * u`. Keep
+the stage free of side effects, since a continuous primitive's runs several times per
+[step](@ref g-step).
+
+The stage is optional. The build refuses these.
+
+- `BundleFieldError`: a read of a name the bundle lacks.
+- `ConformanceFailure`: a value of another type than its port's, such as an `Int` at a
+  `Float64` port.
+- `UndeclaredReturnField`: a returned name that `y_types` lacks.
+- `ProducedByTwoStages`: a port that both stages return.
+- `DeadStage`: the return `(;)` under a named `y_types`.
 """
 function y_feedthrough end
 
@@ -760,26 +792,27 @@ function y_feedthrough end
 Return the time derivative of the [component](@ref g-component)'s continuous
 state.
 
-`x_deriv` is the continuous [primitive](@ref g-primitive)'s update law, its
-[flow](@ref g-flow), as in
+Every continuous [primitive](@ref g-primitive) with a state defines it, as in
 `x_deriv(eng::Engine, (; x, y, u)) = (ω = (y.M_shaft - u.M_load) / eng.J,)`. It
 runs after the output [stages](@ref g-stage-function), when every
 [port](@ref g-port) is fresh, so it reads the component's own outputs `y`
 instead of computing them again. Its [bundle](@ref g-bundle) may carry `x`, `m`,
 `y`, `u`, `t` and `ws`, each only if the component has it.
 
-The return has exactly the fields of [`x_init`](@ref), each at the state's type.
-For a [bare](@ref g-bare-store) state, the field `x`, it is one value at the
-state's type, as in `x_deriv(::Integrator, (; u)) = u`. There a
-[bare](@ref g-bare-contract) [`u_types`](@ref) makes `u` the value of the one
-input, the [face](@ref g-face) `u`. A continuous primitive with a non-empty
-state must define it.
+The return has exactly the fields of [`x_init`](@ref), in any order, each at the state's
+type. For a [bare](@ref g-bare-store) state it is one value, as in
+`x_deriv(::Integrator, (; u)) = u`.
 
-The build refuses a non-empty `x_init` with no `x_deriv` as
-`StoreWithoutUpdate`, a return whose fields or types differ from the state's
-as `ConformanceFailure`, and a read outside the bundle as `BundleFieldError`.
-A primitive that also defines [`s_update`](@ref) or [`s_init`](@ref) is refused
-as `DeclarationOnWrongTier`.
+Keep it free of side effects, since it runs several times per [step](@ref g-step).
+
+The build refuses these.
+
+- `StoreWithoutUpdate`: a state with no update law.
+- `ConformanceFailure`: a return whose fields or types differ from the state's, such as an
+  `Int` for a `Float64`.
+- `BundleFieldError`: a read of a name the bundle lacks.
+- `DeclarationOnWrongTier`: a primitive that also defines [`s_update`](@ref) or
+  [`s_init`](@ref).
 """
 function x_deriv end
 
@@ -790,22 +823,24 @@ function x_deriv end
 Return the [component](@ref g-component)'s discrete state after one
 [tick](@ref g-tick).
 
-`s_update` is the discrete [primitive](@ref g-primitive)'s update law, as in
+Every discrete [primitive](@ref g-primitive) with a state defines it, as in
 `s_update(::Counter, (; s)) = (n = s.n + 1,)`. It runs at each of the
 component's ticks, once the [boundary](@ref g-boundary)'s outputs and
-[events](@ref g-state-event) have settled. Its [bundle](@ref g-bundle) may carry
-`s`, `y`, `u`, `t`, `Δt` and `ws`, each only if the component has it. `Δt` is
-the component's own tick period.
+[events](@ref g-state-event) have settled. The outputs therefore show the new state from the
+next tick on. Its [bundle](@ref g-bundle) may carry `s`, `y`, `u`, `t`, `Δt` and `ws`, each
+only if the component has it. `Δt` is the component's own tick period.
 
-The return replaces the whole state, so it has every field of the value
-[`s_init`](@ref) returns, in any order and each of exactly its type. For a
-[bare](@ref g-bare-store) state, the field `s`, it is that one leaf. A discrete primitive with a non-empty state must define it.
+The return replaces the whole state, so it has every field of [`s_init`](@ref), in any order
+and each of exactly its type. For a [bare](@ref g-bare-store) state it is one value, as in
+`s_update(::Counter, (; s)) = s + 1`.
 
-The build refuses a non-empty `s_init` with no `s_update` as
-`StoreWithoutUpdate`, a return of other fields or types as
-`ConformanceFailure`, and a read outside the bundle as `BundleFieldError`. A
-primitive that also defines [`x_deriv`](@ref) or [`x_init`](@ref) is refused as
-`DeclarationOnWrongTier`.
+The build refuses these.
+
+- `StoreWithoutUpdate`: a state with no update law.
+- `ConformanceFailure`: a return whose fields or types differ from the state's.
+- `BundleFieldError`: a read of a name the bundle lacks.
+- `DeclarationOnWrongTier`: a primitive that also defines [`x_deriv`](@ref) or
+  [`x_init`](@ref).
 """
 function s_update end
 

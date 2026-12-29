@@ -119,7 +119,9 @@ with the same arrays as component arrays under those labels. A
   `u`, their rows and columns ordered by the labels.
 - `x_labels`, `u_labels`, `y_labels`: the three label tuples.
 
-Every entry is exact to round-off, and none is a finite difference.
+The Jacobians are exact to round-off, and none is a finite difference. A
+dependence that a [`Pinned`](@ref) output or [`drop_partials`](@ref) hides reads
+as zero in them.
 """
 struct Linearization
     ẋ₀::AbstractVector{Float64}
@@ -147,11 +149,9 @@ Return the linearization with its arrays labeled by the [taps](@ref g-taps).
 The method comes from the ComponentArrays package, loaded beside Redstone with
 `import ComponentArrays`. The vectors become `ComponentVector`s and the matrices
 `ComponentMatrix`es, so `A[:h, :γ]` reads an entry by its labels and
-`A[(:V, :γ), (:V, :γ)]` a block. An empty tap list is the exception. Its vector
-stays a plain `Vector{Float64}`, and a matrix both of whose lists are empty
-stays a plain `Matrix{Float64}`. A matrix with one empty list is a
-`ComponentMatrix` with no rows or no columns. The label tuples are unchanged,
-and a value labeled already is labeled again the same way.
+`A[(:V, :γ), (:V, :γ)]` a block. The label tuples are unchanged. An empty tap list
+gives no labels, so its vector stays plain, and so does a matrix both of whose
+lists are empty.
 
 The arithmetic of component arrays goes by position. A product or a sum of two
 of them never checks that their labels agree. `==` between a component vector
@@ -183,55 +183,51 @@ end
 
 Return the linearization of the model at an operating point.
 
-`linearize` returns the Jacobians `A`, `B`, `C` and `D` of the model about an
-operating point, as a [`Linearization`](@ref). It is a pure query. It works on
-[scratch](@ref g-scratch) [stores](@ref g-store) and commits nothing. It runs no
-[boundary zero](@ref g-boundary-zero) and never writes the model. A model a
-[`Simulation`](@ref) has claimed still answers, since the query only reads it.
-It is not safe to query while that simulation runs. Call the simulation's method
-then, which refuses.
+The [`Linearization`](@ref) returned holds the Jacobians `A`, `B`, `C` and `D` and
+the values at the operating point. The [tap set](@ref g-taps), built by
+[`taps`](@ref), names the states and the [root inputs](@ref g-root-input) to
+differentiate by, and the outputs to read. States and root inputs that no tap names
+stay constant at the operating point, and so do the discrete
+[components](@ref g-component).
 
 By default the operating point is `checkpoint(model)`, the model's state at the
 [boundary](@ref g-boundary) its clock rests on, at that clock's time. `about`, a
-[condition](@ref g-condition), places the operating point anywhere else, at time
-`t0`. The condition is applied over the declared defaults, and one
-[sweep](@ref g-sweep) with every discrete output stage run then sets the
-discrete outputs.
+[condition](@ref g-condition), places it anywhere else, at time `t0`. The condition
+is applied over the declared defaults, not over the model's present state. The
+discrete outputs are then computed from it, and no event fires and no discrete state
+updates.
 
-The [tap set](@ref g-taps), built by [`taps`](@ref), names the axes. `linearize`
-seeds one direction per `x` tap and per `u` tap, and evaluates the model with
-dual numbers. States and [root inputs](@ref g-root-input) that no tap names sit
-constant at the operating point. The discrete [tier](@ref g-tier) is held.
+`linearize` never writes the model. It also reads a model that a
+[`Simulation`](@ref) has claimed, but that is not safe while the simulation runs.
+The simulation's own method refuses the call then.
 
-The evaluations run at [`ServiceDual`](@ref), eight directions in each. A build
-that lists it in `activations` makes no [activation](@ref g-activation) at the
-call, for any tap set. Julia still compiles each new tap set's shape once.
+The model is evaluated with dual numbers, at [`ServiceDual`](@ref).
 
-The default form is legal only while the model is consistent, and is refused as
-`ServiceLifecycle` otherwise, as [`checkpoint`](@ref) is.
+- Every stage must accept a `Dual`. One that throws on it is refused as
+  `UserCodeFraming`.
+- A dependence that a [`Pinned`](@ref) output or [`drop_partials`](@ref) hides
+  reads as zero in the Jacobians, with no warning.
 
-The `about` form is legal whether or not the model is consistent. Under it, a condition that does not
-resolve is refused as `ConditionResolution`, `PathResolution`,
-`DuplicateConditionLeaf` or `ConditionNodeMisuse`, the diagnostics resolution
-raises. A root input it leaves without a value is refused as
-`UninitializedInputs`.
+These calls are refused.
 
-`linearize` resolves the taps in one
-[collecting](@ref g-collect-the-checks-fail-the-evaluations-fast) pass, and
-refuses their faults together as `TapResolution`, beside the
-[selectors](@ref g-selector)' own `ReadResolution` and `PathResolution`
-failures. The faults are a member in the wrong list, a discrete state in `x`, a
-tap that is not one scalar, a root input that cannot be seeded, and a second tap
-on one seeded site.
-
-A `t0` without `about`, a `t0` that is not an exact time as [`init!`](@ref)
-takes one, a second argument that is not a tap set, and a model at a scalar type
-other than `Float64` are refused as `ArgumentInvalid`.
+- The default form on a model that is not consistent, as `ServiceLifecycle`, where
+  [`checkpoint`](@ref) is refused too. The `about` form is legal there.
+- An `about` condition that does not resolve, as `ConditionResolution`,
+  `PathResolution`, `DuplicateConditionLeaf` or `ConditionNodeMisuse`, and one that
+  leaves a root input without a value, as `UninitializedInputs`.
+- A tap in the wrong list, on a discrete state, on anything but one scalar, or on a
+  state or an input that another tap names, as `TapResolution`. So is a `u` tap on
+  an input that a component feeds, or on a root input that cannot carry a
+  derivative, such as one that a discrete component or a `Pinned` input reads.
+- A tap whose address does not resolve, as `ReadResolution` or `PathResolution`. The
+  faults of all the taps come in one throw.
+- A `t0` without `about`, a `t0` that is not an exact time as [`init!`](@ref) takes
+  one, a second argument that is not a tap set, and a model at a scalar type other
+  than `Float64`, as `ArgumentInvalid`.
 
 A throw of model code inside an evaluation, an `InterruptException` included,
-arrives as a `StepError` with host `:linearize`, naming the
-[component](@ref g-component), the function and the round or evaluation where it
-stood. Its `t_entry` is the operating point's time. It leaves the model as it was.
+arrives as a `StepError` with host `:linearize`. It names the component and the
+function, and leaves the model as it was.
 
 # Keywords
 

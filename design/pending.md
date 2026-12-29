@@ -157,6 +157,68 @@ item changes what the spec says, the spec edit is part of the item.
   which slows the method without a warning. The
   clock at a Unix time, which rounds each step too coarsely for a tight tolerance under any
   method.
+  It owes these too, which the docstrings leave out or state in brief.
+  - **Instants of `land_at`** (§10.5, D-579, D-591). They cut a step as `t_end` does, above. One within
+    4 ulps of a step's end adds no step, so `k * 0.1` meets a tick at `k//10`. A sum such as `t += 0.1`
+    drifts past that width, and each of its instants costs a short step. Under a fixed-step method the
+    rest of the cut step follows, and the later ends stay in place.
+  - **Counting steps** (§12.6). A step that an event divides counts once, and a fixed step that a
+    `land_at` instant cuts counts as two. To stand before an event, give `t_until` an earlier instant,
+    or declare one in `land_at`.
+  - **The bounds of an adaptive method** (§9.2, §10.2, §10.7). A higher `h_min` bounds the work of a run
+    at the floor, which loses error control there and warns `StepFloor`. A short `h_max_start` beside a
+    very long `h_max` needs a lower `h_min`, since it must be at least twice the floor.
+  - **Jumps** (§2.3, §3.1). One written into a `Source`, `Fn` or `Junction`, or a `Switch` whose `select`
+    comes from a continuous quantity, lands inside a step. A unit jump at 0.55 s integrated by `RK4` at
+    `h_max = 0.1` was off by 0.033 at 1 s, and to rounding alone with a localized `Step` or a
+    `Comparator`. A kink such as a clamp needs no event, since its error is of second order. A
+    `Comparator` feeds `select` directly, and a `Relay` needs a fold in between.
+  - **When an expression deserves a component** (§13.7). Each costs a build entry, a cell, a gather and a
+    scatter, so a gain belongs in the consumer's stage. `Fn` is for two children one does not want to
+    edit.
+  - **Rates** (§6.3, §8.7). How they compose. A child `Relative(D, Φ)` under a scope that ticks every
+    `D₀(s)` base ticks at phase `Φ₀(s)` ticks every `D·D₀(s)` at phase `Φ₀(s) + Φ·D₀(s)`, and a phase
+    leaves `Δt` alone. A design ratio or an instrument's own rate belongs to the assembly's type, and a
+    preference of the deployment is a field that `sample_times` reads.
+  - **Workspaces** (§7.3, §8.2). In-place work goes in `ws`, and an isbits copy is returned as the state.
+    A random generator lives in `ws`, and the words that fix its next draw in `s`.
+  - **What a hidden dependence costs** (§8.2, §13.7). A pinned output passed through `drop_partials`, or a
+    `Freeze`, removes that coupling from `linearize`, `trim!` and the Jacobian of `Rodas5P`.
+  - **The limited integrators** (§10.4, §13.7, D-566). The default divides the step where the input
+    crosses zero, at about 20 trial evaluations a departure. With `localized = false` the component leaves
+    at the next boundary, with an error of at most about `a h² / 2` a departure, where `a` is the input's
+    slope at the crossing. It lands in `x`, or in `v` for the double one, whose `q` then drifts. A
+    `FiringBudget` warning names their events, `hit_upper`, `hit_lower`, `leave_upper`, `leave_lower` and
+    `reset`, the first four numbered by element over an array.
+  - **Which lag to pick** (§13.7). For a scalar, `FirstOrderLag(τ = τ, x0 = x0)` is
+    `TransferFunction(num = (1,), den = (τ, 1), u0 = x0)`. The lag also takes arrays, and its state is its
+    output.
+  - **Controllers** (§5.4, §8.2, §13.7, D-500, D-515, D-554). The material is in `pid_anti_windup.md` and
+    `lqr_tracker.md`. How to choose `Tt`, with `√(Ti Td)` or `Ti` as the usual start and a short one in
+    standby. Which anti-windup to pick, own limits, `saturation` or `v`, and that `v` alone is always
+    followed. The cascade, with the sign of a code under negative gains. Switching without a bump.
+    `Tt = 0` on the discrete tier. Starting at a trim. Gain schedules, and when to put `Freeze` on one.
+    The tracker's gains from `trim!` and `linearize`.
+  - **Trims that do not converge** (§14.7, §14.8, D-262, D-552). Read `residuals` beside `tolerances`. A
+    decision in `saturated` sits at its bound. A limit inside the model does not show there, nor does a
+    `Pinned` output that hides a decision. A discrete output holds its value for the guess through the
+    search, so derive the controller's state in closed form and write it in the condition. Keep the
+    default `λ₀`, since a larger one makes the solver crawl. A check belongs on a quantity the model
+    measures by itself.
+  - **`condition` across packages** (§14.2). A method written without `import Redstone: condition` works
+    while its parent is in the same package, and is a `MethodError` once a parent elsewhere calls it.
+  - **Long runs and memory** (§9.8, §11.5). A trace grows with no ceiling. A refusal of memory ends the
+    run `errored`, and `trace` still returns the earlier batches.
+  - **Warnings that cross runs** (§11.8, §12.7). A call that opens a run drops the staged batches and
+    keeps the diagnostics, so a write rejected while stopped shows in the next run's first step.
+  - **For device authors** (§9.8, §11.4, §11.6, §12.2 to §12.4, D-541, D-571), beside the note above. A
+    `stage!` of up to 32 pairs, written out or splatted from a tuple, allocates nothing where each face is
+    a `String`, a `SubString{String}` or a `Symbol`. The splat of a `Dict` or a `Vector` allocates. More
+    pairs can go in several calls, but a step may start between two. A device that stages without pause can
+    delay its own inputs. One that must send the final snapshot reads `latest(handle)` once more after its
+    loop. A script that polls `lifecycle` or `latest` holds back every collection by the length of what it
+    runs between two calls. An old task is found by the device's instance, so one of another simulation is
+    not seen, nor hardware that a new instance finds held.
 
 ## Unordered
 

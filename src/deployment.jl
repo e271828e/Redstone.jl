@@ -357,7 +357,8 @@ struct RK4 <: AbstractAlgorithm end
 Heun's second-order method, the explicit trapezoidal rule.
 
 Pass it as the `algorithm` keyword of [`Deployment`](@ref). It steps as
-[`RK4`](@ref) does, in equal steps no longer than the deployment's `h_max`.
+[`RK4`](@ref) does, in equal [steps](@ref g-step) no longer than the deployment's
+[`h_max`](@ref g-h_max).
 """
 struct Heun <: AbstractAlgorithm end
 
@@ -368,39 +369,35 @@ struct Heun <: AbstractAlgorithm end
 The Bogacki–Shampine method of order 3 with an embedded order-2 error
 estimate, an adaptive method.
 
-Pass it as the `algorithm` keyword of [`Deployment`](@ref). Each
-[step](@ref g-step)'s length is proposed by an error controller and shaped by the
-deployment's bounds, [`h_max`](@ref g-h_max) and the [floor](@ref g-floor)
-`h_min`. A step passes when every state component's error estimate is at most
-`abstol + reltol·max(|xₙ|, |xₙ₊₁|)`, over the values alone.
-
-The first step after `init!` has no error to propose from, so it is estimated from
-two evaluations of the model where the run starts. It is no longer than the
-deployment's `h_max_start`, which is `h_max` by default. A start at rest or in trim
-that nothing drives yet gives the estimate nothing to go by, and the first
-[attempt](@ref g-attempt) then takes all that `h_max_start` and the
-[span](@ref g-span) allow. Its stages reach that far ahead, where the model's own code
-may throw. Give such a start a short `h_max_start`.
-
-With nothing discrete, the steps end at no regular instants. For a series at regular
-ones, declare them to [`init!`](@ref), as in `land_at = 0:0.1:10`.
-
-The method does not suit a [paced](@ref g-pacing) run, whose work per second it
-bounds only by `1 / h_min` steps.
+Pass it as the `algorithm` keyword of [`Deployment`](@ref). It chooses each
+[step](@ref g-step)'s length from the error it estimates, between the deployment's
+[floor](@ref g-floor) `h_min` and its [`h_max`](@ref g-h_max). A step passes when
+every state component's error estimate is at most
+`abstol + reltol·max(|xₙ|, |xₙ₊₁|)`.
 
 `abstol` is in the units of the state and has no universal value. A state
 whose meaningful scale is far below `1e-6` integrates with no error control
 under the default, so such a model sets its own `abstol`.
 
-A tolerance that is not a positive finite real is refused as
-`ArgumentInvalid`.
+The first step after [`init!`](@ref) is estimated from the model. It is no longer
+than the deployment's `h_max_start`, which is `h_max` by default. A start at rest
+or in trim that nothing drives yet gives the estimate nothing to go by. The first
+step can then try all that `h_max_start` allows, and the model's own code may throw
+that far ahead. Give such a start a short `h_max_start`.
+
+With nothing discrete, the steps end at no regular instants. For a series at regular
+ones, declare them to `init!`, as in `land_at = 0:0.1:10`.
+
+The method does not suit a [paced](@ref g-pacing) run, whose work per second it
+bounds only by `1 / h_min` steps. A tolerance that is not a positive finite real is
+refused as `ArgumentInvalid`.
 
 # Keywords
 
 - `reltol`: the relative tolerance, dimensionless.
 - `abstol`: the absolute tolerance, in the state's units.
 
-See also [`DP5`](@ref), [`RK4`](@ref), [`Heun`](@ref).
+See also [`DP5`](@ref), [`Rodas5P`](@ref), [`Deployment`](@ref).
 """
 struct BS3 <: AbstractAlgorithm
     reltol::Float64
@@ -421,45 +418,30 @@ estimate, an adaptive method.
 
 Pass it as the `algorithm` keyword of [`Deployment`](@ref). It suits the offline
 study of a smooth model at a tight tolerance. Each
-[attempt](@ref g-attempt) evaluates the model seven times, to four under
+[attempt](@ref g-attempt) at a step evaluates the model seven times, to four under
 [`BS3`](@ref), so it pays where the tolerance sets the [steps](@ref g-step), and
 not where [`h_max`](@ref g-h_max) or the next [due instant](@ref g-due-instant)
 does.
 
-A step's length is proposed, shaped and tested as under [`BS3`](@ref), against the
-same scale `abstol + reltol·max(|xₙ|, |xₙ₊₁|)`. Equal tolerances do not give the
-two methods equal errors, since each tests its own estimate of a step's error.
-
-The first step after `init!` is estimated as `BS3`'s is, under the deployment's
-`h_max_start`. From a start at rest or in trim that nothing drives yet, the first
-attempt takes all that `h_max_start` and the [span](@ref g-span) allow. Its stages
-reach that far ahead, where the model's own code may throw, and they try states much
-farther from the solution than `BS3`'s do. Give such a start a short `h_max_start`,
-and a stiff model too, whose first step the estimate can make too long.
-
-With nothing discrete, the steps end at no regular instants. For a series at regular
-ones, declare them to [`init!`](@ref), as in `land_at = 0:0.1:10`.
+The step lengths, the tolerances and `land_at` work as `BS3`'s docstring explains,
+the first step's length included. Equal tolerances do not give the two methods
+equal errors. Give a stiff model a short `h_max_start` too, since the estimate can
+make its first step too long.
 
 A [localized](@ref g-localized) event adds an error of its own, which the
 tolerance does not control. Under a tight one, set the deployment's
 `localization_abstol` too.
 
-The method does not suit a [paced](@ref g-pacing) run, whose work per second it
-bounds only by `1 / h_min` steps.
-
-`abstol` is in the units of the state and has no universal value. A state
-whose meaningful scale is far below `1e-6` integrates with no error control
-under the default, so such a model sets its own `abstol`.
-
-A tolerance that is not a positive finite real is refused as
-`ArgumentInvalid`.
+The method does not suit a [paced](@ref g-pacing) run. `abstol` is in the units of
+the state, so set it for a state whose scale is far below `1e-6`. A tolerance that
+is not a positive finite real is refused as `ArgumentInvalid`.
 
 # Keywords
 
 - `reltol`: the relative tolerance, dimensionless.
 - `abstol`: the absolute tolerance, in the state's units.
 
-See also [`BS3`](@ref), [`RK4`](@ref), [`Heun`](@ref).
+See also [`BS3`](@ref), [`Rodas5P`](@ref), [`Deployment`](@ref).
 """
 struct DP5 <: AbstractAlgorithm
     reltol::Float64
@@ -573,106 +555,90 @@ Base.show(io::IO, algorithm::Union{BS3,DP5,Rodas5P}) =
                localization_abstol = nothing, localization_budget = 8,
                attempt_budget = 7) -> Deployment
 
-The build fixed to its time quantities, an algorithm and event parameters,
-with no scalar type.
+A build with the time quantities, the integration method and the event
+parameters of its runs.
 
-`Deployment(root; kw...)` calls [`build`](@ref) first.
+`Deployment(root; kw...)` calls [`build`](@ref) first. [`Model`](@ref) and
+[`Simulation`](@ref) take a deployment, or a build or a root with these same
+keywords. One deployment backs many models. It carries the [`Schedule`](@ref) of
+the discrete [components](@ref g-component) and the [`warnings`](@ref) that its
+construction raised.
 
-The time quantities are a [step](@ref g-step) bound, a [base tick](@ref g-tick)
-and, for an adaptive method, a step [floor](@ref g-floor) and a bound on a run's
-first step.
+Most runs set `h_max`, `Δt_base` and `algorithm` alone.
 
-A deployment carries the build, the grid it settled, the [`Schedule`](@ref) and
-the warnings its construction raised, read with [`warnings`](@ref).
-[`Model`](@ref) materializes it at a scalar type, and one deployment backs many
-models.
+[`h_max`](@ref g-h_max) is the longest [step](@ref g-step) under every method, and
+has no default. No input lands and no stop is read until a step ends, so it also
+bounds how long either waits, in simulated time.
 
-Two deployments compare equal when their step bound, base tick, step floor,
-first step's bound, algorithm, event parameters, [attempt](@ref g-attempt)
-budget and schedule agree, whatever their builds.
-[`replay!`](@ref) checks this before re-driving a recording. The time
-quantities are held and compared exact, as `Rational{Int}`, so two that round
-to one `Float64` are different deployments.
+[`Δt_base`](@ref g-dt_base) is the [base tick](@ref g-tick). A tree with a discrete
+component that no [`Absolute`](@ref) [entry](@ref g-entry)
+[anchors](@ref g-anchor) needs the keyword. Otherwise its default is the coarsest
+base tick that the anchors' periods and offsets admit, or `nothing` in a tree with
+no anchor. It never comes from `h_max`, and the two stand in no required ratio.
 
-[`h_max`](@ref g-h_max) is the longest step under every method. No input lands
-and no stop is read until a step ends, so it also bounds how long either waits,
-in simulated time.
+The default `algorithm`, [`RK4`](@ref), takes equal steps and estimates no error. An
+adaptive method chooses each step's length to meet a tolerance. [`BS3`](@ref) is one,
+[`DP5`](@ref) suits a smooth model at a tight tolerance, and [`Rodas5P`](@ref) a
+stiff model. Such a method alone uses `h_max_start`, `h_min` and `attempt_budget`,
+whose defaults suit most runs.
 
-[`Δt_base`](@ref g-dt_base) comes from the keyword or from the tree's sample
-times, never from `h_max`. A tree with a discrete [component](@ref g-component)
-that no [`Absolute`](@ref) [entry](@ref g-entry) [anchors](@ref g-anchor) needs
-the keyword, and is refused as `DeploymentInvalid` without it. Where every
-discrete component is anchored, an absent `Δt_base` is the coarsest base tick
-the anchors' periods and offsets admit. A tree with no discrete component and no
-anchor binds no base tick, and the deployment's `Δt_base` is `nothing`. A given
-`Δt_base` is checked against the anchors and kept as given, whatever the tree
-holds.
+- `h_max_start` bounds the first step after [`init!`](@ref). Give a short one beside
+  a long `h_max` to a run that starts at rest or in trim, since the method cannot
+  judge such a start. Each step can be ten times the last, so only `h_max` guards
+  against a load that comes later.
+- `h_min` is the [floor](@ref g-floor), the shortest step the method may choose. A
+  step at the floor is taken even where it fails its error test, and the run warns
+  `StepFloor`. Give a lower one to a model stable only under shorter steps. The
+  warning can also mark a jump in a derivative that no [localized](@ref g-localized)
+  event declares.
 
-`h_min`, the floor of an adaptive method's steps, is a safeguard that few runs meet.
-When absent under such a method, as [`BS3`](@ref), it is `h_max / 10^6`, rounded to
-`1//n` with `n` whole, and the deployment holds that value. Give a lower one to a
-model stable only under shorter steps, and a higher one to bound the work of a run
-that stays at the floor. A distance to a [due instant](@ref g-due-instant) shorter
-than `h_min` is one step. A `StepFloor` warning can mark a jump in a derivative that
-no [localized](@ref g-localized) event declares.
+A localized event fires up to the width `localization_reltol` or
+`localization_abstol` past its crossing. The error this leaves in the state grows
+with the delay, and the method's tolerance does not control it. Give
+`localization_abstol` where that tolerance is tight.
 
-`h_max_start` bounds the first step after `init!` under an adaptive method, so that a
-long `h_max` does not expose the start of a run. When absent it is `h_max`, and the
-deployment holds that value. The method estimates its first step from the model, and a
-start at rest or in trim that nothing drives yet gives it nothing to go by. Give a
-short bound there. A rough one serves, since each step can be up to ten times the last.
-For the same reason it does not hold for a whole start, nor for a load that comes after
-a quiet stretch, which only `h_max` guards against. Nothing brings the bound back
-within a run. A model with no continuous state leaves `h_max_start` unused, and a
-fixed-step method leaves both it and `h_min` unused.
+Two deployments compare equal when the values they hold and their schedules agree,
+whatever their builds. [`replay!`](@ref) requires it of a recording. The time
+quantities compare exact, so `1//3` and `Rational(1/3)` differ.
 
-Event localization stops once its bracket on the crossing is as narrow as
-`localization_reltol` or `localization_abstol` asks. Giving both is refused as
-`DeploymentInvalid`. The relative width takes a fixed step whole where a
-`land_at` instant or `t_end` cuts it. An event fires up to the bracket's width
-past its crossing, and the error it leaves in the state grows with that delay.
-Give `localization_abstol` where the method's tolerance is tighter than that
-error.
+The constructor refuses these faults as `DeploymentInvalid`, and one throw reports
+those found together.
 
-A keyword outside its range is refused as `DeploymentInvalid`, and so is a
-`Δt_base` that does not divide an anchor's period or offset. `Δt_base` and
-`h_max` stand in no required ratio. A `Δt_base` on which the clock's integers
-cannot count the schedule is refused as well, and so is an `h_max` whose steps
-between two [due](@ref g-due) instants they cannot count, under a fixed-step
-method. An `h_min` above half of `h_max` is refused under every method, since a
-step at the floor can be up to just under twice `h_min` long. An `h_max_start` below
-twice `h_min` is refused for the same reason, and one above `h_max` is refused too. A
-short one beside a long `h_max` can therefore need an `h_min` below the default.
-One throw reports the faults found together. Exhausting `firing_budget` warns
-`FiringBudget`, and a substep taken at the floor against its error test, or after
-`attempt_budget` rejected attempts, warns `StepFloor`.
+- An absent `h_max`, or an absent `Δt_base` where the tree needs it.
+- A keyword outside the range that its bullet below gives, also where the method
+  leaves it unused.
+- `localization_reltol` and `localization_abstol` given together.
+- A `Δt_base` that does not divide every anchor's period and offset.
+- A `Δt_base` or an `h_max` too fine for the clock's integers to count the schedule
+  or its steps.
 
 # Keywords
 
-- `h_max`: the longest step in seconds, a `Rational` or an integer, required and
-  refused as `DeploymentInvalid` when absent, given as a float, or past what
-  `Rational{Int}` holds.
-- `Δt_base`: the base tick period in seconds, taking the values `h_max` takes,
-  required where a discrete component is unanchored.
-- `h_min`: the floor of an adaptive method's steps in seconds, taking the
-  values `h_max` takes, about a millionth of `h_max` when absent.
+- `h_max`: the longest step in seconds, a positive integer or `Rational` that
+  `Rational{Int}` can hold, and never a float.
+- `Δt_base`: the base tick in seconds, taking the values `h_max` takes.
+- `h_min`: the shortest step an adaptive method may choose in seconds, taking the
+  values `h_max` takes, at most half of `h_max` and about a millionth of it when
+  absent.
 - `h_max_start`: the longest first step of an adaptive method's run in seconds,
   taking the values `h_max` takes, from twice `h_min` to `h_max`, and `h_max` when
   absent.
-- `algorithm`: the integration method, [`RK4`](@ref), [`Heun`](@ref),
-  [`BS3`](@ref), [`DP5`](@ref) or [`Rodas5P`](@ref), bound to the state
-  [buffer](@ref g-buffer) when the `Model` is built.
+- `algorithm`: the integration method, an instance of [`RK4`](@ref),
+  [`Heun`](@ref), [`BS3`](@ref), [`DP5`](@ref) or [`Rodas5P`](@ref).
 - `firing_budget`: how many times one event may fire at one
-  [boundary](@ref g-boundary), an integer of at least 1.
-- `localization_reltol`: the bracket width at which event localization stops, a
+  [boundary](@ref g-boundary), an integer of at least 1, past which its further
+  firings there are lost and the run warns `FiringBudget`.
+- `localization_reltol`: the width in time at which event localization stops, a
   positive finite fraction of the length of the step the crossing lies in,
   `1e-6` where neither tolerance is given.
-- `localization_abstol`: the same width in seconds, positive and finite, which
-  replaces the relative one.
+- `localization_abstol`: the same width in seconds, positive and finite, given in
+  place of the relative one.
 - `localization_budget`: how many event localizations one step admits, an
+  integer of at least 1, past which an event fires at the step's end and the run
+  warns `ChatteringBudget`.
+- `attempt_budget`: how many [attempts](@ref g-attempt) an adaptive method may make
+  at one substep before its next is at the floor and the run warns `StepFloor`, an
   integer of at least 1.
-- `attempt_budget`: how many attempts an adaptive method may make at one substep
-  before its next attempt is at the floor, an integer of at least 1.
 
 See also [`build`](@ref), [`Model`](@ref), [`Simulation`](@ref).
 """

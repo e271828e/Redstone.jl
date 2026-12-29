@@ -111,10 +111,8 @@ A component type ships its condition as a method of this function,
 
 A model package extends `condition` through `import Redstone: condition`, as it
 extends the declaration functions. There is no fallback method, so a child type
-without one fails at its parent's call as a `MethodError` naming it. A parent in
-another package calling a method written to a package-local `condition` fails
-the same way, and no earlier check catches it. Within one package the local
-function works.
+without one fails at its parent's call as a `MethodError` naming it. A child from
+another package that left out that `import` fails the same way.
 """
 function condition end
 

@@ -10,9 +10,15 @@
 The shipped data-driven [binding](@ref g-binding), a table from channel names to
 the [root-input](@ref g-root-input) [faces](@ref g-face) they write.
 
-Build one binding per pairing of [device](@ref g-device) and deployment, where
-configurations are made. Each keyword is a channel, the name a device's datum
-uses. Its value is a `NamedTuple` entry with these fields.
+Each keyword is a channel, the name a [device](@ref g-device)'s datum uses, and
+its value is a `NamedTuple` entry.
+
+```julia
+TableBinding(stick_y  = (face = "elevator", deadzone = 0.05, expo = 0.6),
+             throttle = (face = "throttle",))
+```
+
+An entry has these fields.
 
 - `face`: the root input the channel writes, a required string or symbol.
 - `deadzone`: the band around zero that reads as zero, in `[0, 1)`, with the
@@ -24,10 +30,10 @@ A channel that declares `deadzone` or `expo` has its value clamped to `[-1, 1]`
 and conditioned. A channel that declares neither passes its value through
 untouched.
 
-The binding declares the input side ([`is_input`](@ref)). Its
-[claim](@ref g-claim) is the table's face set, which [`claims`](@ref) derives.
-The binding may write exactly what its entries name. Its [`map_input`](@ref)
-maps a datum through the table.
+The binding declares the input side alone, and its [claim](@ref g-claim) is the
+faces its entries name. The device's loop maps each datum through the table with
+[`map_input`](@ref). To use the same device on another model, build another
+table.
 
 An entry that is not a `NamedTuple`, has no `face`, names its face by anything
 but a string or a symbol, carries any other field, or sets a numeric `deadzone`
@@ -82,29 +88,27 @@ claims(b::TableBinding) = String[String(e.face) for e in values(b.table)]
 Return the `"face" => value` writes a datum maps to through the table, one per
 datum field.
 
-The datum is whatever the [device](@ref g-device)'s loop assembled, one field
-per channel it touched. `map_input` returns a pair for exactly those, as a tuple
-in the datum's field order, each value conditioned by its channel's `deadzone`
-and `expo`. A sparse datum therefore stages a sparse [batch](@ref g-batch),
-which [merges](@ref g-coalescing) with what is already pending.
+A [device](@ref g-device)'s loop calls it on its own task and stages the result,
+as in `stage!(handle, map_input(datum, binding(handle))...)`. The framework never
+calls it. A [binding](@ref g-binding) of your own defines its own method.
 
-A value under `deadzone` or `expo` takes the type `float` gives its datum
-field, so an integer becomes a `Float64` and a `Float32` stays one. A value
-under neither keeps its field's type. [`stage!`](@ref) discards a value of
-another type than its [face](@ref g-face)'s, so the loop builds the datum at the
-faces' declared types, as in `(roll = Float64(axis),)`.
+The datum has one field per channel, as in `(stick_y = 0.3,)`. `map_input`
+returns a pair for exactly the fields present, in their order, each value
+conditioned by its channel's `deadzone` and `expo`. A datum may leave channels
+out, and nothing is staged for them.
 
-The loop idiom is `stage!(handle, map_input(datum, binding(handle))...)`, on the
-device's own task. Building the tuple allocates nothing when the table's faces
-are `String`s, however many fields the datum carries.
+[`stage!`](@ref) discards a value of another type than its [face](@ref g-face)'s,
+so build the datum at the faces' declared types, as in
+`(roll = Float64(axis),)`. A value under `deadzone` or `expo` takes the type
+`float` gives its datum field, so an integer becomes a `Float64` and a `Float32`
+stays one. A value under neither keeps its field's type.
 
-Staged values are [levels](@ref g-levels-doctrine), never deltas. The device
-struct holds state across data, such as press counters or edge detection. The
-loop maintains that state and passes it inside the datum, so `map_input` stays
-pure.
+Staged values are [levels](@ref g-levels-doctrine), never deltas. State across
+data, such as a press counter or edge detection, belongs in the device struct.
+The loop maintains it and passes the level inside the datum.
 
-A datum field naming no channel of the table throws an `ErrorException`, which
-reaches the framework from the device's loop as the `DeviceCrash` it is.
+A datum field naming no channel of the table throws an `ErrorException`, a
+`DeviceCrash` if it escapes the device's loop.
 """
 @generated map_input(datum::NamedTuple{K}, b::TableBinding) where {K} =
     _unrolled_tuple(i -> :(_map_channel(datum, b, $(QuoteNode(K[i])))), length(K))

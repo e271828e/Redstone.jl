@@ -37,9 +37,10 @@ value or an input [port](@ref g-port) as every other parameter is.
 - `engaged` tells whether the controller is in command, `true` by default.
 - `v` is the reference to follow, `nothing` by default for none.
 
-Each controller's law moves its integral term through two slots. `ε` is its
-integrator's input `e` as the conditions pass it, and `ref` is the correction's
-reference. This table fills them channel by channel, by the channel's case.
+Each controller's law moves its integral term through two slots. `ε` is the
+error `e` as the conditions pass it, `r - y` in a PID and `K_int (z_ref - z)` in
+a tracker. `ref` is the correction's reference. This table fills them channel by
+channel, by the channel's case.
 
 | case        | `ε`       | `ref` without `v` | `ref` with `v` |
 |:----------- |:--------- |:----------------- |:-------------- |
@@ -141,90 +142,79 @@ shape_type(given) = typeof(shape_zero(filter(value -> !(value isa Union{AsPort, 
 A continuous [primitive](@ref g-primitive) that runs a PID controller with
 anti-windup.
 
-The inputs are `r` and `y`, with the error `e = r - y`. Two outputs come from
-[stage 2](@ref g-stage-function), `u_raw` and `u`, its clamp to
-`[u_min, u_max]`:
+The inputs are the reference `r` and the measurement `y`, with the error
+`e = r - y`. The outputs are `u_raw` and `u`, its clamp to `[u_min, u_max]`:
 
     u_raw = Kp (b r - y) + u_int - Kd (w - yf) / τd
 
 The [library component](@ref g-library-component) holds two continuous states.
-`u_int` is the integral term. `yf` is the weighted measurement `w = y - c r`
-through a lag, `ẏf = (w - yf) / τd`. One law moves the integral term:
+`u_int` is the integral term, in the units of `u`, so a change of `Ki` makes no
+jump in the command. `yf` is the weighted measurement `w = y - c r` through a
+lag, `ẏf = (w - yf) / τd`. Both start at zero. To start at a trim, set them in the
+[condition](@ref g-condition).
+
+The defaults give a P controller without limits. The setpoint weights `b` and `c`
+multiply `r` alone. With the default `c = 0` a step in `r` makes no kick in the
+derivative, and `c = 1` puts the derivative on the error.
+
+Give a finite `Tt` with the limits. While `u` is clamped, the integral term is then
+pulled back with that time constant. The default `Tt = Inf` switches the correction
+off, and the integral term winds up. One law moves it:
 
     u̇_int = Ki ε + (ref - u_raw) / Tt
 
-Three keywords, `saturation`, `engaged` and `v`, fill the slots `ε` and `ref`
-over the error `e` by the table of [`AbstractAntiWindupController`](@ref). Each
-is a value or, given as [`AsPort()`](@ref Redstone.Library.AsPort), an input.
+By default `ε` is `e` and `ref` is `u`. Three keywords change them, and
+[`AbstractAntiWindupController`](@ref) has the table of the cases.
 
-`saturation` is an `Int8` code such as a [`LimitedIntegrator`](@ref) publishes
-for the path downstream. It gates the error by sign. `engaged` is a `Bool` that
-reads true while the component is in command. Not engaged, the error is gated to
-zero whatever the code. Without `v`, a component not engaged freezes. `u_int`
-then holds while the own clamp is free and back-calculates against it otherwise.
+- `saturation` is the code of the path downstream. It must read `1` where a larger
+  `u` has no more effect, `-1` where a smaller one has none, and `0` otherwise. A
+  [`LimitedIntegrator`](@ref) and the discrete controllers publish such a code.
+  While the code has the sign of `e`, `ε` is zero. This suits a positive `Ki`, so
+  negate the code under a negative one.
+- `engaged` is `true` while the controller is in command. While it is `false`, `ε`
+  is zero whatever the code. Without `v`, the integral term then holds, and only the
+  correction against `u_min` and `u_max` moves it.
+- `v` is a value to follow, which `ref` takes in place of `u`. If `saturation` or
+  `engaged` is an input, `ref` is `v` only while the code is nonzero or `engaged` is
+  `false`. If neither is, `ref` is `v` always.
 
-`v` is a value the path delivered or the selected command. It takes the place of
-the own `u` as the correction's reference. If `saturation` or `engaged` is an
-input, `v` is the reference only while the component is limited or not engaged,
-and `u` while it is free. If neither is, `v` is the reference always. A component
-not in command therefore follows the selected command at rate `1/Tt` and engages
-without a bump. It chases a moving `v` with lag `Tt`, so a component out of
-command wants a short `Tt`.
+To engage the controller without a bump, give `engaged` and `v` as
+[`AsPort()`](@ref Redstone.Library.AsPort) and a short `Tt`. Wire to `v` the
+command in force, such as the output of a [`Switch`](@ref) between this controller
+and another. While not engaged, `u_raw` follows `v` with lag `Tt`, so it is already
+there when the controller takes over.
 
-The default `Tt = Inf` follows nothing. A `v` with a `Tt` given as a value and
-infinite in any channel is therefore refused as an `ArgumentError`. Following `v`
-needs `Tt` spelled, or given as `AsPort()`, which leaves it to the component tree
-to keep finite.
+Any parameter may be an input [port](@ref g-port) in place of a value. A gain
+schedule wires the port `Kp` that `Kp = AsPort()` adds.
+[`linearize`](@ref Redstone.linearize) sees the coupling through such a port, unless
+a [`Freeze`](@ref) on the wire drops it. No port's value is checked, so keep a wired
+`Tt` positive, and finite beside a `v`.
 
-A `u_min` above `u_max`, both given as values, is refused as an `ArgumentError`.
-So is a `τd` or a `Tt` given as a value and not positive in every channel. The
-default `Tt = Inf` passes.
+The ports `saturation`, `engaged`, `v`, `Ki` and `Tt` act on the integral term
+alone, so each may be computed from the controller's own `u`. Any other input
+computed from `u` with no state between closes an
+[algebraic loop](@ref g-algebraic-loop) and is refused as an `AlgebraicCycle`.
 
-`u_int` holds the integral term in output units, with `Ki` inside the integral,
-so a change in `Ki` alters only future accumulation.
+The signals, the states and every parameter but `saturation` and `engaged` share one
+type, the parameter `V`, `Float64` or an `SArray` of `Float64`. It is the broadcast
+of the keywords given as values, so a scalar pairs with a vector and integer values
+qualify. A vector controller therefore spells at least one value as a vector, as in
+`Kp = @SVector fill(2.0, 3)`. Over an `SArray` the law is componentwise, with one
+`Int8` code and one `Bool` flag per channel.
 
-The setpoint weights `b` and `c` multiply `r` alone, and the integral's error
-stays `e`. `b` acts in the proportional term and `c` in the derivative's
-weighted measurement. Their defaults, `b = 1` and `c = 0`, put the derivative on
-the measurement, so a step in `r` makes no kick. `c = 1` puts it on the error.
-
-The defaults make the plain spelling a P controller, with `Ki = Kd = 0` and
-infinite limits. They also set `Tt = Inf`, which switches the correction off.
-
-The parameters, the inputs `r`, `y` and `v`, the outputs `u` and `u_raw` and
-the states share one type, the parameter `V`, `Float64` or an `SArray` of
-`Float64`, the broadcast of the keywords given as values. Over an `SArray`
-the law is componentwise, and `saturation` is an `SArray` of `Int8` of `V`'s
-shape and `engaged` one of `Bool`.
-
-The keywords given as values broadcast to one `V`, so a scalar pairs with a
-vector and integer values qualify. A vector PID with uniform gains spells at
-least one keyword as a vector, `Kp = @SVector fill(2.0, 3)`.
-
-Any parameter may be an input [port](@ref g-port) in place of a field, spelled
-`Kp = AsPort()`. The port is named for the parameter and typed as the field would
-be. It takes no part in the shape, so with no vector among the values, `V` is
-`Float64`. Under a `Dual`
-[activation](@ref g-activation), a parameter given as a port carries partials,
-so a linearization sees the coupling through the port. A component tree that
-wants it frozen at its plain `Float64` value routes the port through
-[`Freeze`](@ref).
-
-The ports only the integral term reads, `saturation`, `engaged`, `v`, `Ki` and
-`Tt`, are declared [`NoFeedthrough`](@ref). They make no
-[feedthrough](@ref g-feedthrough) edge, so `v` may be wired from a memoryless
-function of the component's own `u`, such as a switch that selects it. Every
-other input makes one. A port among `Kp`, `Kd`, `τd`, `u_min`,
-`u_max`, `b` and `c` computed memorylessly from `u` is refused as an
-`AlgebraicCycle`. One read from a state is fine.
+A `u_min` above `u_max`, a `τd` or a `Tt` that is not positive, and a `v` with an
+infinite `Tt`, the default included, are each refused as an `ArgumentError`, in any
+channel.
 
 # Keywords
 
-- `Kp`: the proportional gain.
-- `Ki`: the integral gain, inside the integral.
-- `Kd`: the derivative gain.
-- `τd`: the time constant of the derivative's lag, positive.
-- `Tt`: the time constant of the correction, `Inf` to switch it off.
+- `Kp`: the proportional gain, negative with `Ki` and `Kd` where a larger `u` lowers
+  `y`.
+- `Ki`: the integral gain, in the units of `Kp` per second.
+- `Kd`: the derivative gain, in the units of `Kp` times seconds.
+- `τd`: the time constant of the derivative's lag, in seconds, positive.
+- `Tt`: the time constant of the correction, in seconds, positive, `Inf` to switch
+  it off.
 - `u_min`: the lower limit of `u`.
 - `u_max`: the upper limit of `u`.
 - `b`: the setpoint weight in the proportional term.
@@ -270,90 +260,62 @@ end
 A discrete [primitive](@ref g-primitive) that runs a PID controller with
 anti-windup.
 
-The [library component](@ref g-library-component) takes the parameters,
-defaults, [ports](@ref g-port) and law of [`PID`](@ref) to the discrete
-[tier](@ref g-tier). Two [store](@ref g-store) fields stand in for its
-continuous states. `u_int` is the integral term, and `yf` is the weighted
-measurement `w = y - c r` through a lag. `Δt` is the
-[component](@ref g-component)'s own period.
+This is [`PID`](@ref) on the discrete [tier](@ref g-tier), with the same inputs,
+parameters and defaults. See `PID` for the anti-windup keywords, for how to engage
+without a bump, and for parameters given as [ports](@ref g-port) by
+[`AsPort`](@ref).
 
-The inputs are `r` and `y`, with the error `e = r - y`. Two outputs come from
-[stage 2](@ref g-stage-function), `u_raw` and `u`, its clamp to
-`[u_min, u_max]`:
+The inputs are the reference `r` and the measurement `y`, with the error
+`e = r - y`. The outputs are `u_raw`, `u`, its clamp to `[u_min, u_max]`, and
+`saturated`, the code of that clamp:
 
     u_raw = Kp (b r - y) + u_int - Kd (w - yf) / (τd + Δt)
 
-Each [tick](@ref g-tick) moves the lag by backward Euler,
-`yf⁺ = yf + Δt (w - yf) / (τd + Δt)`. It moves the integral term by forward
-Euler and the correction's exact step:
+`Δt` is the [component](@ref g-component)'s own period. The discrete state has two
+fields, the integral term `u_int` and `yf`, the weighted measurement `w = y - c r`
+through a lag. Both start at zero, and a [condition](@ref g-condition) can set them.
+Each [tick](@ref g-tick) moves them:
 
     u_int⁺ = u_int + Δt Ki ε + β (ref - u_raw),    β = 1 - exp(-Δt / Tt)
+    yf⁺    = yf + Δt (w - yf) / (τd + Δt)
 
-`saturation`, `engaged` and `v`, each a value or an input, fill the slots `ε` and
-`ref` by the table of [`AbstractAntiWindupController`](@ref).
+`ε` is `e` and `ref` is `u`, unless `saturation`, `engaged` or `v` changes them as
+in `PID`. Give a finite `Tt` with the limits, since the default `Tt = Inf` switches
+the correction off and the integral term winds up.
 
-A component not engaged freezes without `v` and follows it otherwise. If
-`saturation` or `engaged` is an input, the reference falls back to `u` while the
-component is free. If neither is, `v` is the reference always. All of this is as
-in `PID`. The setpoint weights `b` and `c` multiply `r` alone, as in `PID`, and the
-integral's error stays `e`.
+The lag and the correction are stable at every period. Unlike in `PID`, `τd` and `Tt`
+may be zero. `τd = 0` makes the derivative the backward difference, and `Tt = 0`
+makes the whole correction in one tick.
 
-A `v` with a `Tt` given infinite in any channel is refused as an
-`ArgumentError`, as in `PID`. So is a `u_min` above `u_max`, both given as
-values, and so is a `τd` or a `Tt` given as a value and negative in any channel.
-Either may be zero.
+`saturated` is an `Int8`, `1` with `u_raw` at or above `u_max`, `-1` at or below
+`u_min` and `0` between. In a cascade, wire it to the input `saturation` of the
+outer controller, whose integral term then stops pushing this one further into its
+limit. At a tick the two share, the outer controller takes the code of that same
+tick. Negate the code where this controller's gains are negative, since a larger `r`
+then lowers `u`.
 
-The parameters, the inputs `r`, `y` and `v`, the outputs `u` and `u_raw` and the
-store fields `u_int` and `yf` share one type, the parameter `V`, `Float64` or an
-`SArray` of `Float64`. Over an `SArray` the law is componentwise, as in `PID`.
-The keywords given as values broadcast to one `V` by the rule of `PID`. A
-scalar therefore pairs with a vector, and a uniform vector gain spells one
-keyword as a vector, `Kp = @SVector fill(2.0, 3)`.
+An input computed from `u`, `u_raw` or `saturated` with no state between closes an
+[algebraic loop](@ref g-algebraic-loop) and is refused as an `AlgebraicCycle`. The
+ports `saturation`, `engaged`, `v`, `Ki` and `Tt` are exempt, as in `PID`. A
+[`UnitDelay`](@ref) on the wire breaks such a loop, at one tick of delay.
 
-Any parameter may be an input port, spelled `Kp = AsPort()` with
-[`AsPort`](@ref), typed as the field would be and outside the shape. Under a `Dual`
-[activation](@ref g-activation) the discrete tier does not run and holds its
-`Float64` values, so a linearization sees no coupling through the port and a
-[`Freeze`](@ref) on it changes nothing.
+The keywords given as values broadcast to one type as in `PID`, `Float64` or an
+`SArray` of `Float64`. Over an `SArray` the law is componentwise, and `saturated`
+holds one code per channel.
 
-The backward Euler lag is stable at every period, and `τd = 0` is legal. `yf` is
-then the previous weighted measurement, and the D term the backward difference
-`(w - yf) / Δt`.
-
-`β` is the exact step of the correction's relaxation over one period, so every
-`Tt` is stable. `Tt = Inf` switches the correction off. `Tt = 0` is legal and
-brings `u_raw` to the reference plus the tick's integral step `Δt Ki ε` by the
-next tick, the clamping scheme as the limit of tracking. Not engaged with a `v`,
-`Tt = 0` lands `u_raw` on the tick's `v` one tick later, exact for a
-constant `v` while `r` and `y` hold.
-
-A third output, `saturated`, publishes the `Int8` code of the component's own
-clamp, an `SArray` of `Int8` of `V`'s shape over an array. The code is `1` with
-`u_raw` at or above `u_max`, `-1` at or below `u_min` and `0` between. It comes
-from stage 2 with `u_raw`, so it is the code of the tick's own command, and it
-flips only on a tick [boundary](@ref g-boundary).
-
-The code serves an outer controller in a cascade, wired to its input
-`saturation`. At a tick the two share, the outer controller's update reads the
-code of that tick's command. That input is `NoFeedthrough`, so the wire closes
-no cycle through the outer controller's `u`.
-
-The ports only the integral term reads are declared
-[`NoFeedthrough`](@ref), as in `PID`, so `v` may be wired
-from a memoryless function of the component's own `u`. A port the direct law
-reads, computed memorylessly from `u`, `u_raw` or `saturated`, is refused as an
-`AlgebraicCycle`. A [`UnitDelay`](@ref) on the code's wire breaks such a loop,
-at one tick of delay.
+A `u_min` above `u_max`, a negative `τd` or `Tt`, and a `v` with an infinite `Tt`,
+the default included, are each refused as an `ArgumentError`, in any channel.
 
 # Keywords
 
-- `Kp`: the proportional gain.
-- `Ki`: the integral gain, inside the integral.
-- `Kd`: the derivative gain.
-- `τd`: the time constant of the derivative's lag, `0` for the backward
+- `Kp`: the proportional gain, negative with `Ki` and `Kd` where a larger `u` lowers
+  `y`.
+- `Ki`: the integral gain, in the units of `Kp` per second.
+- `Kd`: the derivative gain, in the units of `Kp` times seconds.
+- `τd`: the time constant of the derivative's lag, in seconds, `0` for the backward
   difference.
-- `Tt`: the time constant of the correction, `Inf` to switch it off and `0` to
-  correct within one tick.
+- `Tt`: the time constant of the correction, in seconds, `Inf` to switch it off and
+  `0` to correct within one tick.
 - `u_min`: the lower limit of `u`.
 - `u_max`: the upper limit of `u`.
 - `b`: the setpoint weight in the proportional term.
@@ -470,91 +432,76 @@ A continuous [primitive](@ref g-primitive) that runs an LQR tracker about a trim
 point, with anti-windup.
 
 The inputs are `x`, the plant state, `z`, the command variables, and `z_ref`,
-their reference. Two outputs come from [stage 2](@ref g-stage-function), `u_raw`
-and `u`, its clamp to `[u_min, u_max]` per channel:
+their reference. The outputs are `u_raw` and `u`, its clamp to `[u_min, u_max]`
+per channel:
 
     u_raw = u_trim + K_fwd (z_ref - z_trim) - K_fbk (x - x_trim) + u_int
 
-The [library component](@ref g-library-component) holds one continuous state,
-the field `x`, written `u_int` below. It is the integral term in output units,
-one channel per control input. One law moves it:
+Design the gains outside, from [`trim!`](@ref Redstone.trim!) and
+[`linearize`](@ref Redstone.linearize).
+
+The [library component](@ref g-library-component) holds one continuous state, the
+integral term `u_int`, stored as the field `x`. It is in the units of `u`, with
+one channel per control input, and starts at zero. One law moves it:
 
     u̇_int = ε + (ref - u_raw) / Tt
 
-Three keywords, `saturation`, `engaged` and `v`, fill the slots `ε` and `ref`
-over the integrator input `e = K_int (z_ref - z)`. They fill them channel by
-channel, by the table of [`AbstractAntiWindupController`](@ref). Each is a value
-or, given as [`AsPort()`](@ref Redstone.Library.AsPort), an input, as in [`PID`](@ref).
+By default `ε` is `e = K_int (z_ref - z)` and `ref` is `u`. Give a finite `Tt` with
+the limits, so that the correction pulls the integral term back while `u` is clamped.
+The default `Tt = Inf` switches it off, and the integral term winds up.
 
-`saturation`, a code per channel from the path downstream, gates each channel
-whose code agrees with the sign of its integrator input. `engaged`, a flag per
-channel that reads true in command, zeroes the integrator input of a channel not
-engaged whatever its code. Without `v`, a channel not engaged freezes, its own
-clamp's correction alone moving it.
+Three keywords change `ε` and `ref` in each channel, as [`PID`](@ref) explains. A
+channel whose `saturation` code has the sign of its `e` takes a zero `ε`, and so does
+one not `engaged`. `v` is a value for `ref` to take in place of `u`. If `saturation`
+or `engaged` is an input, `ref` is `v` only in a channel limited or not engaged. If
+neither is, `ref` is `v` always.
 
-`v` is the correction's reference in place of the own `u`. If `saturation` or
-`engaged` is an input, `v` is the reference in a channel only while it is limited
-or not engaged. If neither is, `v` is the reference always. A channel not engaged
-therefore converges to `v` at rate `1/Tt` and engagement is bumpless. The own
-clamp is the correction's, and `Tt = Inf` switches it off.
+To engage the tracker without a bump, give `engaged` and `v` as
+[`AsPort()`](@ref Redstone.Library.AsPort) and a short `Tt`, and wire to `v` the
+command in force. While not engaged, `u_raw` follows `v` with lag `Tt`.
 
-A `v` with a `Tt` given as a value and infinite in any channel is refused as
-an `ArgumentError`, as for `PID`. A `u_min` above `u_max`, both given as values,
-is refused as an `ArgumentError`, and so is a `Tt` given as a value and not
-positive in every channel. The default `Tt = Inf` passes.
+Any parameter may be an input [port](@ref g-port) in place of a value, as a gain
+schedule needs. `K_fbk = AsPort()` adds the input `K_fbk`, an
+`SMatrix{NU, NX, Float64, NU * NX}`. `linearize` sees the coupling through such a
+port, unless a [`Freeze`](@ref) on the wire drops it. No port's value is checked, so
+keep a wired `Tt` positive, and finite beside a `v`.
 
-The [ports](@ref g-port) are each an `SVector` at every size. `x` is an
-`SVector{NX, Float64}`, `z` and `z_ref` are `SVector{NZ, Float64}`, and `u`,
-`u_raw` and `v` are `SVector{NU, Float64}`. `saturation` is an
-`SVector{NU, Int8}` and `engaged` an `SVector{NU, Bool}`.
+Every signal is an `SVector`, one of length 1 included. `x` has length `NX`, `z` and
+`z_ref` have `NZ`, and `u`, `u_raw`, `v`, `saturation` and `engaged` have `NU`. The
+codes are `Int8`, the flags `Bool` and the rest `Float64`.
 
-Any parameter may be an input port in place of a field, spelled
-`K_fbk = AsPort()` and typed as the field would be, an
-`SMatrix{NU, NX, Float64, NU * NX}` for `K_fbk`. That is how a gain schedule
-reaches the component. Under a `Dual` [activation](@ref g-activation), the port
-carries partials. A component tree that wants it frozen at its plain `Float64`
-value routes it through [`Freeze`](@ref).
+The first form reads the three sizes off the matrices and the trims given as values.
+Where none carries a size, as when the gains are ports, use the second form. The
+first is refused there as an `ArgumentError`.
 
-The first form reads `NX`, `NU` and `NZ` off the values given, `K_fbk` first,
-then `K_fwd`, `K_int` and the trims. The second, the explicit spelling, takes
-the sizes and the same keywords. A matrix or a vector that does not fit the
-sizes read is refused as an `ArgumentError`. A size no value carries, every
-carrier a port or left at its default, is refused likewise, naming the explicit
-spelling.
+The input `z` and the ports `saturation`, `engaged`, `v`, `K_int` and `Tt` act on the
+integral term alone, so each may be computed from the tracker's own `u`. Any other
+input computed from `u` with no state between closes an
+[algebraic loop](@ref g-algebraic-loop) and is refused as an `AlgebraicCycle`.
 
-The inputs only the integral term reads, `z` and the ports `saturation`,
-`engaged`, `v`, `K_int` and `Tt`, are declared
-[`NoFeedthrough`](@ref). They make no
-[feedthrough](@ref g-feedthrough) edge, so `v` may be wired from a memoryless
-function of the component's own `u`. Every other input makes one. An `x`
-assembled from what the plant publishes from state closes no loop. A `z_ref`,
-or a port the direct law reads, computed memorylessly from `u` is refused as an
-`AlgebraicCycle`.
+A matrix or a vector of the wrong size, a `u_min` above `u_max`, a `Tt` that is not
+positive, and a `v` with an infinite `Tt`, the default included, are each refused as
+an `ArgumentError`, in any channel.
 
-The component publishes no saturation code. The gains are designed outside, from
-[`trim!`](@ref Redstone.trim!) and [`linearize`](@ref Redstone.linearize).
-
-`K_int` and the trims default to zero. `saturation`, `engaged`, `v`, `Tt`,
-`u_min` and `u_max` are each a real broadcast to the `NU` channels, or a vector
-of length `NU`. Integer entries qualify.
+This tracker publishes no code of its own clamp, and [`DiscreteLQRTracker`](@ref)
+does.
 
 # Keywords
 
-- `K_fbk`: the `NU × NX` feedback gain, any `AbstractMatrix` of reals stored as
-  an `SMatrix{NU, NX, Float64}`.
-- `K_fwd`: the `NU × NZ` feedforward gain, stored likewise.
-- `K_int`: the `NU × NZ` integral gain, stored likewise, zero for the tracker
-  without integral action.
+- `K_fbk`: the `NU × NX` feedback gain, any `AbstractMatrix` of reals.
+- `K_fwd`: the `NU × NZ` feedforward gain, likewise.
+- `K_int`: the `NU × NZ` integral gain, likewise, zero for no integral action.
 - `x_trim`: the plant state at trim, a vector of length `NX`.
 - `u_trim`: the control input at trim, a vector of length `NU`.
 - `z_trim`: the command variables at trim, a vector of length `NZ`.
-- `Tt`: the time constant of the correction per channel, `Inf` to switch it off.
-- `u_min`: the lower limit of `u` per channel.
-- `u_max`: the upper limit of `u` per channel.
-- `saturation`: the code of the path downstream per channel, `1` at its
-  upper limit, `-1` at its lower one and `0` free.
-- `engaged`: `true` while the component is in command, per channel.
-- `v`: the reference to follow per channel, `nothing` for none.
+- `Tt`: the time constant of the correction, in seconds, positive, `Inf` to switch it
+  off, a real or one per channel.
+- `u_min`: the lower limit of `u`, a real or one per channel.
+- `u_max`: the upper limit of `u`, a real or one per channel.
+- `saturation`: the code of the path downstream, `1` at its upper limit, `-1` at its
+  lower one and `0` free, a real or one per channel.
+- `engaged`: `true` while the component is in command, one `Bool` or one per channel.
+- `v`: the reference to follow, a real or one per channel, `nothing` for none.
 
 See also [`DiscreteLQRTracker`](@ref), [`AbstractLQRTracker`](@ref).
 """
@@ -601,74 +548,55 @@ end
 A discrete [primitive](@ref g-primitive) that runs an LQR tracker about a trim
 point, with anti-windup.
 
-The [library component](@ref g-library-component) takes the parameters,
-defaults, [ports](@ref g-port), outputs and law of [`LQRTracker`](@ref) to the
-discrete [tier](@ref g-tier). One [store](@ref g-store) value, the field `s`,
-stands in for its continuous state and is written `u_int` below. `Δt` is the
-[component](@ref g-component)'s own period.
+This is [`LQRTracker`](@ref) on the discrete [tier](@ref g-tier), with the same
+inputs, parameters, defaults and two forms. See `LQRTracker` for the types and the
+sizes, for how to engage without a bump, and for parameters given as
+[ports](@ref g-port) by [`AsPort`](@ref).
 
-The inputs are `x`, `z` and `z_ref`. Two outputs come from
-[stage 2](@ref g-stage-function), `u_raw` and `u`, its clamp to
-`[u_min, u_max]` per channel:
+The inputs are `x`, the plant state, `z`, the command variables, and `z_ref`,
+their reference. The outputs are `u_raw`, `u`, its clamp to `[u_min, u_max]` per
+channel, and `saturated`, the code of that clamp:
 
     u_raw = u_trim + K_fwd (z_ref - z_trim) - K_fbk (x - x_trim) + u_int
 
-Each [tick](@ref g-tick) moves the integral term by forward Euler and the
-correction's exact step:
+The discrete state is the integral term `u_int`, stored as the field `s`. It has
+one channel per control input and starts at zero. Each [tick](@ref g-tick) moves it,
+with `Δt` the [component](@ref g-component)'s own period:
 
     u_int⁺ = u_int + Δt ε + β (ref - u_raw),    β = 1 - exp(-Δt / Tt)
 
-`saturation`, `engaged` and `v`, each a value or an input, fill the slots `ε`
-and `ref` over the integrator input `e = K_int (z_ref - z)`. They fill them
-channel by channel, by the table of [`AbstractAntiWindupController`](@ref).
+`ε` is `e = K_int (z_ref - z)` and `ref` is `u`, unless `saturation`, `engaged` or
+`v` changes them in a channel, as in `LQRTracker`. Give a finite `Tt` with the
+limits, since the default `Tt = Inf` switches the correction off and the integral
+term winds up. The correction is stable at every period. Unlike in `LQRTracker`, `Tt`
+may be zero, which makes the whole correction in one tick.
 
-A channel not engaged freezes without `v` and follows it otherwise. If
-`saturation` or `engaged` is an input, the reference falls back to `u` in each
-channel that is free. If neither is, `v` is the reference always. All of this is
-as in `LQRTracker`.
+`saturated` is an `SVector{NU, Int8}`. Its code is `1` with `u_raw` at or above
+`u_max`, `-1` at or below `u_min` and `0` between. In a cascade, wire it to the input
+`saturation` of the outer controller, whose integral term then stops pushing this one
+further into its limit. A scalar controller takes its channel through
+[`Unpack`](@ref)`{Int8, NU}`. At a tick the two share, the outer controller takes the
+code of that same tick. Negate the code of a channel whose `u` falls as the outer
+controller's command rises.
 
-A `v` with a `Tt` given infinite in any channel is refused as an
-`ArgumentError`, as in `LQRTracker`. So is a `u_min` above `u_max`, both given
-as values, and so is a `Tt` given as a value and negative in any channel.
+An input computed from `u`, `u_raw` or `saturated` with no state between closes an
+[algebraic loop](@ref g-algebraic-loop) and is refused as an `AlgebraicCycle`. The
+input `z` and the ports `saturation`, `engaged`, `v`, `K_int` and `Tt` are exempt, as
+in `LQRTracker`. A [`UnitDelay`](@ref) on the wire breaks such a loop, at one tick of
+delay.
 
-Every `Tt` is stable. `Tt = Inf` switches the correction off. `Tt = 0` is legal
-and brings `u_raw` to the reference plus the tick's integral step `Δt ε` by the
-next tick. A channel not engaged with a `v` lands `u_raw` on the tick's `v`
-one tick later, exact for a constant `v` while the direct terms hold.
-
-The ports, the parameters and their types, the [`AsPort`](@ref) spelling,
-the size inference and the explicit spelling, the second form, are those of
-`LQRTracker`, and so are the refusals.
-
-A third output, `saturated`, publishes the `Int8` code of the component's own
-clamp per channel at `SVector{NU, Int8}`. The code is `1` with `u_raw` at or
-above `u_max`, `-1` at or below `u_min` and `0` between. It comes from stage 2
-with `u_raw`, so it is the code of the tick's own command, and it flips only on
-a tick [boundary](@ref g-boundary).
-
-The code serves an outer controller in a cascade, wired to its input
-`saturation`, each channel reaching a scalar consumer through
-[`Unpack`](@ref)`{Int8, NU}`. At a tick the two share, the outer controller's
-update reads the code of that tick's command. That input is `NoFeedthrough`, so
-the wire closes no cycle through the outer component's `u`.
-
-The inputs only the integral term reads are declared
-[`NoFeedthrough`](@ref), as in `LQRTracker`. A `z_ref`,
-or a port the direct law reads, computed memorylessly from the component's own
-`u`, `u_raw` or `saturated` is refused as an `AlgebraicCycle`, and `v` so wired
-is not. A [`UnitDelay`](@ref) on the code's wire breaks such a loop, at one tick
-of delay.
+The refusals are those of `LQRTracker`, save that `Tt` is refused only when negative.
 
 # Keywords
 
 - `K_fbk`: the `NU × NX` feedback gain.
 - `K_fwd`: the `NU × NZ` feedforward gain.
-- `K_int`: the `NU × NZ` integral gain.
+- `K_int`: the `NU × NZ` integral gain, zero for no integral action.
 - `x_trim`: the plant state at trim.
 - `u_trim`: the control input at trim.
 - `z_trim`: the command variables at trim.
-- `Tt`: the time constant of the correction per channel, `Inf` to switch it off
-  and `0` to correct within one tick.
+- `Tt`: the time constant of the correction per channel, in seconds, `Inf` to switch
+  it off and `0` to correct within one tick.
 - `u_min`: the lower limit of `u` per channel.
 - `u_max`: the upper limit of `u` per channel.
 - `saturation`: the code of the path downstream per channel, `1` at its

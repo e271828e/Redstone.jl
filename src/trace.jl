@@ -43,24 +43,16 @@ holds these fields.
   `nothing` where no step ran.
 - `last_boundary`: the time of the last published [boundary](@ref g-boundary).
 
-The call that opens the run builds `schemas`, one pair per writer of the run,
-and nothing changes the list after. A trace that `replay!` recorded lists the
-writers of the recording first. A writer is named as in a
-[`WriterStatus`](@ref), and the [harness writer](@ref g-harness-writer) is
-`"harness"`.
+A writer is named as in a [`WriterStatus`](@ref), and the
+[harness writer](@ref g-harness-writer) is `"harness"`. A trace that `replay!`
+recorded lists the writers of the recording first.
 
 Each `batches` record holds the time of its drain, its writer's index into
 `schemas` and its entries by position, so it reads only through its own schema
-entry. In a trace that [`trace`](@ref) returns, each value has its
-[root input](@ref g-root-input)'s declared type.
+entry.
 
 `end_times` leaves out an end time that repeats the last, a first `Inf`, and that
-of an advance that took no step. A replaying advance records the earlier of its
-own end time and the recording's in force there.
-
-The run reserves the trace's storage as it fills. A page of it that the system
-refuses ends the run `errored`, and `trace` still returns every batch recorded
-before the refusal.
+of an advance that took no step.
 """
 struct Trace
     header::Checkpoint

@@ -87,42 +87,36 @@ state_events(::Relay{V}) where {V} = hysteresis_events(V, true)
 A continuous [primitive](@ref g-primitive) that publishes whether its input has
 risen past a threshold, with optional hysteresis.
 
-Its input is `u`, and its one output, `y`, is a `Bool` published from
-[stage 1](@ref g-stage-function) by the mode, the field `m`. The mode is an
-`Int8` code, `0` below and `1` above. Two [state events](@ref g-state-event)
-move it. `switch_on` fires when `u` rises to `upper` while below, and
-`switch_off` when `u` falls strictly below `lower` while above. At
-`lower == upper` the [library component](@ref g-library-component) is a plain
-threshold and publishes `u ≥ threshold`. Between them it holds its last value,
-which is the hysteresis.
+Its input is `u`, and its one output, `y`, is a `Bool`. A plain comparator takes
+`threshold` alone and publishes `u ≥ threshold`. Hysteresis takes `lower` and
+`upper` together instead. `y` then turns `true` when `u` rises to `upper` and
+`false` when `u` falls strictly below `lower`. Between the two it holds its last
+value.
 
-The output is [pinned](@ref g-walked) at `Bool`, and it changes only when an
-event fires, so only on a [boundary](@ref g-boundary). It is the declared way to
-feed a [`Switch`](@ref)'s `select` from a continuous quantity, and the switch's
-jump then lands where the comparator's event lands. `y` reads no input, so the
-component has no [feedthrough](@ref g-feedthrough).
+`y` changes only on a [boundary](@ref g-boundary). It is the declared way to feed a
+[`Switch`](@ref)'s `select` from a continuous quantity, and the switch's jump then
+lands where `y` changes. `localized` picks the boundary.
+[Localized](@ref g-localized), each change divides the [step](@ref g-step) at the
+crossing. [Non-localized](@ref g-non-localized), it lands on the first boundary that
+observes the crossing.
 
-`localized` picks the detection policy.
-[Localized](@ref g-localized), each switch divides the [step](@ref g-step) at
-the crossing.
-[Non-localized](@ref g-non-localized), each switch lands on the first
-boundary that observes it.
+`y` is published from the mode, the field `m`, an `Int8` code that is `0` below and
+`1` above. It reads no input, so the [library component](@ref g-library-component)
+has no [feedthrough](@ref g-feedthrough). The mode starts below. An input already at
+or above `upper` at `t₀` turns `y` to `true` at
+[boundary zero](@ref g-boundary-zero).
 
-Over an `SArray`, the thresholds and the codes are componentwise, and `y` is an
-`SArray` of `Bool` of the same shape. The comparator declares `N` copies of the
-two events, one per component, named `switch_on_1` to `switch_on_N`, then
-`switch_off_i`. Each copy acts on its own component.
-
-The component starts below. An input already at or above `upper` at `t₀`
-switches the component on at [boundary zero](@ref g-boundary-zero).
-
-A plain comparator takes `threshold` alone. Hysteresis takes `lower` and `upper`
-together and without `threshold`. Any other combination of the three keywords,
-or a `lower` above `upper`, is refused as an `ArgumentError`.
+Two [state events](@ref g-state-event) move the mode, `switch_on` and `switch_off`.
+Over an `SArray` the thresholds and the codes are componentwise, and `y` is an
+`SArray` of `Bool` of the same shape. Each component then has its own two events,
+named `switch_on_1` to `switch_on_N`, then `switch_off_i`.
 
 `lower` and `upper` broadcast to one shape and type, the parameter `V`, which
 the input `u` shares, `Float64` or an `SArray` of `Float64`, so a scalar pairs
 with a vector and integer values qualify.
+
+Any other combination of `threshold`, `lower` and `upper`, or a `lower` above
+`upper`, is refused as an `ArgumentError`.
 
 # Keywords
 

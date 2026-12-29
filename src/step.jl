@@ -12,48 +12,38 @@
 Advance the model by one [step](@ref g-step), and settle every
 [boundary](@ref g-boundary) in it.
 
-A step starts with `step_start!(hooks)`, before the model touches any state, and
-then integrates. A fixed-step method takes the distance from one
-[due](@ref g-due) instant to the next in the fewest equal steps the deployment's
-[`h_max`](@ref g-h_max) allows. An adaptive method, such as [`BS3`](@ref), takes
-the step its error controller proposes, between the deployment's `h_min` and
-`h_max`, the distance to the next due instant divided equally. A run's first step
-is estimated from the model instead, and is no longer than `h_max_start`. With no
-discrete [component](@ref g-component) a fixed step is `h_max` long and an
-adaptive one is the proposal. At a due instant the discrete components due there
-run their stages and updates.
+The model must be consistent, as [`init!`](@ref), [`restore!`](@ref) or an earlier
+step leaves it. How far a step goes depends on the deployment's method.
 
-A step that would end more than 4 ulps past `land_at` is cut there. An adaptive
-method can reject the cut length, and the step can then end short of the instant.
-An instant the clock has reached, to 4 ulps, has no effect. `NaN` is refused as
-`ArgumentInvalid`.
+- A fixed-step method, such as [`RK4`](@ref), takes the distance from one
+  [due instant](@ref g-due-instant) to the next in the fewest equal steps that
+  [`h_max`](@ref g-h_max) allows. With no discrete [component](@ref g-component),
+  every step is `h_max` long.
+- An adaptive method, such as [`BS3`](@ref), chooses each step's length from its
+  error estimate, up to `h_max` and no farther than the next due instant.
 
-A [localized](@ref g-localized) event adds a boundary at its time
-[`t*`](@ref g-t), which divides the step and never ends it. The step closes at
-the first boundary that is not a `t*`, no later than the end of the length it
-opened with. `settled!(hooks)` follows every boundary.
+The discrete components due at the step's end run there. A
+[localized](@ref g-localized) event inside the step adds a boundary at its time
+[`t*`](@ref g-t), and the step goes on from it.
 
-A `Model` at a `Dual` has no events and freezes its discrete components, and it
-takes the same steps as at `Float64`.
+A step that would cross `land_at` is cut there. An adaptive method can still end
+the step short of the instant, so give the same `land_at` again until the clock
+reaches it. One the clock has reached has no effect.
 
-`step!` returns whether `settled!` asked to end the run. A `true` at a `t*`
-leaves the rest of the step unrun, with the clock and the
-[stores](@ref g-store) at that boundary, and the next call opens a new step
-there. See [`StepHooks`](@ref) for the hooks, and [`NoHooks`](@ref) for a model
-stepped on its own.
+`step!` calls the hooks at its start and at every boundary, as [`StepHooks`](@ref)
+says. It returns `true` where [`settled!`](@ref) asked to end the run, and `false`
+otherwise. A `true` at a `t*` leaves the rest of the step unrun, and the next call
+opens a new step there.
 
-A model claimed by a [`Simulation`](@ref) is refused as `ArgumentInvalid`. A
-throw inside the step leaves the model not consistent and arrives as a
-`StepError` with host `:loop`, an `InterruptException` included. Its `t_entry` is
-the time the step started from.
+A model that is not consistent is refused as `ServiceLifecycle`. One claimed by a
+[`Simulation`](@ref) is refused as `ArgumentInvalid`, and so is a `land_at` of
+`NaN`.
 
-The clock limits how far a run goes, and only the step that meets the limit
-throws, with a `ClockLimit` as its cause. One reason is `:resolution`, a step so
-short at the clock's magnitude that its end would read the same `Float64` as its
-start. The other is `:range`, a step toward an instant past the last one that the
-clock's exact integers can count from the origin, refused before
-`step_start!(hooks)`. That instant is the next due one, or a fixed step's end
-where nothing is discrete.
+A throw inside the step, an `InterruptException` included, arrives as a `StepError`
+with host `:loop`, and leaves the model not consistent. Its `t_entry` is the time
+the step started from. A `ClockLimit` as its cause means that the step is too short
+for a `Float64` clock to resolve at that time, or that its end is too far from the
+origin to count.
 
 # Keywords
 

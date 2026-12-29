@@ -70,33 +70,25 @@ end
 """
     Structure
 
-The [structure step](@ref g-structure)'s product, the declared facts the
-[component](@ref g-component) tree alone fixes, held as rows.
+What the declarations of a [component](@ref g-component) tree state, before any of its
+[stages](@ref g-stage-function) runs.
 
-Read it off a [`Build`](@ref) as `build.structure`. Nothing in it depends on a
-scalar type. Its rows hold the component instances, and paths, names and
-rationals the REPL prints as they are.
-
-A `Structure` holds these fields.
+Read it off a [`Build`](@ref) as `build.structure`. The REPL prints it as tables. It holds
+these fields.
 
 - `components`: one entry per [primitive](@ref g-primitive), in the order the
   build walks the tree.
 - `levels`: one entry per [assembly](@ref g-assembly), in pre-order with the
   root first, holding its children, its input and output [faces](@ref g-face)
-  and the wires it declares.
+  and the wires it declares. A primitive root has an entry too, which holds none of them.
 - `anchors`: one entry per [`Absolute`](@ref) declaration, the exact `(Δt, τ)`
   pair (period and offset in rational seconds) with the declaring
   [scope](@ref g-rate-scope) and key.
-- `scopes`: one entry per assembly a `sample_times` key names, with its path,
+- `scopes`: one entry per assembly a [`sample_times`](@ref) key names, with its path,
   the key, the `sample_times` entries met on the way down to it and the timing
   the build derived for it.
 - `root_inputs`: the [root inputs](@ref g-root-input), in order.
 - `root_types`: the types the wire check fixed for the root inputs, in order.
-
-A primitive root's `levels` entry has no children, no faces and no wires.
-
-Its other fields index these rows, the components and the assemblies by path and
-the wires by the face each one feeds.
 """
 struct Structure
     components::Vector{ComponentEntry}     # in walk order; the index is `ci` everywhere

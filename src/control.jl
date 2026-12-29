@@ -120,24 +120,22 @@ end
 
 The termination source of a run aborted by a failure inside the loop.
 
-`LoopError` is the abnormal source. A run ends with it when the loop fails. A
-throw inside a [step](@ref g-step), whatever it throws, leaves the simulation
-`errored`, and the previous [snapshot](@ref g-snapshot) is the run's final one.
-The `ClockLimit` that [`step!`](@ref) names is such a throw. A fault outside
-the step leaves the simulation `stopped` at its last settled
-[boundary](@ref g-boundary). A single Ctrl-C never lands inside a step, so it
-ends the run as a stop. The throw Julia forces after repeated Ctrl-C can cut a
-step, and that step ends the run with a `LoopError` that wraps the
-`InterruptException`.
+Its one field, `exception`, holds the failure as the loop caught it. The failure
+is of one of two kinds.
 
-`exception` holds the failure as the loop caught it. From inside a step it is a
-wrapper whose `cause` is the raw error or the failed check's diagnostic, beside
-the time and the place in the step where it was thrown. From outside the step
-it is the raw exception.
+- A throw inside a [step](@ref g-step), whatever it throws. `exception` is a
+  wrapper whose `cause` is the raw error or the failed check's diagnostic, beside
+  the time and the place in the step where it was thrown. The simulation is left
+  `errored`, and the previous [snapshot](@ref g-snapshot) is the run's final one.
+- A fault in the loop outside a step. `exception` is the raw exception. The
+  simulation is left `stopped` at its last settled [boundary](@ref g-boundary).
 
-By the time a caller can read the source, the [tail](@ref g-tail) has already
-run. [`run!`](@ref) says how a failed run ends, and [`termination`](@ref) how
-its record is read.
+A single Ctrl-C never lands inside a step, so it ends the run as a stop. The
+throw Julia forces after repeated Ctrl-C can cut a step. That step ends the run
+with a `LoopError` whose `cause` is the `InterruptException`.
+
+[`run!`](@ref) says when it rethrows the failure and when it logs it. Read the
+record with [`termination`](@ref).
 """
 struct LoopError <: TerminationSource
     exception::Any

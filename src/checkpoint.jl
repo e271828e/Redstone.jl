@@ -10,41 +10,30 @@
 A `Model{T}`'s state at a settled [boundary](@ref g-boundary) as one value.
 
 [`checkpoint`](@ref) takes it from a [`Model`](@ref), and [`restore!`](@ref)
-puts it back, into a model or, at `Float64`, into a [`Simulation`](@ref). Its
-fields hold the state.
+puts it back, into a model or, at `Float64`, into a [`Simulation`](@ref). To write
+a [condition](@ref g-condition) onto a model instead, use [`overlay!`](@ref). A
+state is not a condition and cannot be combined with one.
+
+`==` on two states compares identity, so two equal states taken apart are not
+`==`. Compare the fields `x`, `s`, `m`, `prior` and `stepper`, and the table block
+by block.
+
+A state holds these fields.
 
 - `x`: the flat state [buffer](@ref g-buffer).
 - `s` and `m`: each [component](@ref g-component)'s discrete state and modes,
   `nothing` where the component has none.
-- `table`: the whole [signal table](@ref g-signal-table), every
-  [cell](@ref g-cell) buffer copied.
+- `table`: the whole [signal table](@ref g-signal-table), the
+  [root inputs](@ref g-root-input) included.
 - `prior`: the event [priors](@ref g-prior).
 - `stepper`: what the integration method carries from one [step](@ref g-step) to
   the next, such as its next step's length, and `nothing` for a method that
   carries nothing, `RK4()` and `Heun()` among them.
 - `t` and `t₀`: the clock's time and origin, the origin exact.
-- `deployment`: the [`Deployment`](@ref), compared as a value on restore, and
-  through it the build, whose [fingerprint](@ref g-fingerprint) is compared with
-  the target's.
+- `deployment`: the [`Deployment`](@ref), which a restore compares with the
+  target's.
 
-The boundary ordinal, the `land_at` instants and the time of the last
-[drain](@ref g-drain) belong to a run, so a [`Checkpoint`](@ref) carries them
-beside the state.
-
-Under [`BS3`](@ref), [`DP5`](@ref) and [`Rodas5P`](@ref), `stepper` is the
-proposal and the controller's memory, two `Float64`s.
-
-`t` is as the clock writes it. A [due](@ref g-due) instant and a fixed-step
-method's step end are the floats nearest their exact instants, so a typed
-decimal matches them from an exact origin.
-
-A model's state is not a [condition](@ref g-condition). It holds the
-[root inputs](@ref g-root-input) as values, never as the condition that set
-them. It enters no condition expression and yields none. To write a condition
-onto a model at rest, use [`overlay!`](@ref).
-
-`==` compares identity, on a state and on its `table` field, so compare `x`,
-`s`, `m`, `prior` and `stepper` by value and the table block by block.
+A [`Checkpoint`](@ref) holds a state beside what belongs to a simulation's run.
 """
 struct ModelState{T}
     x::Vector{T}                     # the flat buffer

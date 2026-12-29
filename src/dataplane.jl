@@ -105,35 +105,31 @@ The status record of one writer, as one [snapshot](@ref g-snapshot) publishes
 it.
 
 A snapshot's [framework status](@ref g-framework-status) holds one record per
-writer. The writers are each [rostered](@ref g-roster) [device](@ref g-device)
-in attachment order, then the [harness writer](@ref g-harness-writer), then the
-loop.
+writer, in `snapshot.status.writers`. The writers are each
+[rostered](@ref g-roster) [device](@ref g-device) in attachment order, then the
+[harness writer](@ref g-harness-writer), then the loop.
 [`incumbent_status`](@ref) returns the record of the writer behind a
 [`PortView`](@ref), and [`orphaned`](@ref) and [`stale`](@ref) read it. A record
 holds these fields.
 
-- `who`: the writer's name, as a port view's `incumbent` holds it.
+- `who`: the writer's name, a device's roster label such as `"device 1 (Pad)"`,
+  `"harness"` or `"loop"`.
 - `recent`: the diagnostics kept of those the writer reported since the previous
   [step](@ref g-step)'s start, carried by this snapshot alone.
 - `suppressed`: the counts by [kind](@ref g-kind) of those that were not kept.
-- `totals`: the counts by kind since the run opened, which never decrease within
-  it.
-- `heartbeat`: a rostered device's [heartbeat](@ref g-heartbeat), in seconds as
-  `time()` gives them.
-- `task_state`: the state of a rostered device's task, `:none`, `:running` or
-  `:done`.
+- `totals`: the counts by kind since the run opened.
+- `heartbeat`: a device's [heartbeat](@ref g-heartbeat), in seconds as `time()`
+  gives them, and `nothing` for the harness writer and the loop.
+- `task_state`: `:none` for a device outside `run!`, `:running` inside it while
+  the device's task lives, `:done` inside it once that task has ended or where
+  the device has none, and `nothing` for the harness writer and the loop.
+
+The counts are `NamedTuple`s, as in `record.totals.crash` for `DeviceCrash`, and
+`keys(record.totals)` lists their names.
 
 A [diagnostic cell](@ref g-diagnostic-cell) keeps the first 16 diagnostics of a
-step, then only the first of each kind it lacks. The loop's record folds two
-cells.
-
-A rostered device's `who` is its roster label, such as `"device 1 (Pad)"`. The
-harness writer's is `"harness"`, and the loop's is `"loop"`.
-
-`task_state` is `:none` outside `run!`. Inside one it is `:running` while the
-task lives, and `:done` once it has ended or when the device has no live task of
-its own. The harness writer and the loop have no task
-of their own, so their records hold `nothing` in `heartbeat` and `task_state`.
+step, then only the first of each kind it lacks. The loop's record covers two
+cells, its own and the model's.
 """
 struct WriterStatus
     who::String
@@ -181,13 +177,12 @@ const STALE_S = 2.0
 Return `true` when the record's [device](@ref g-device)
 [heartbeat](@ref g-heartbeat) lags the wall clock by more than two seconds.
 
-The threshold is deliberately loose, so a device that returns to its handle
-within two seconds between blocking reads is not stale. A device parked longer
-reads stale, which is advisory and stops nothing. A device that has not beaten
-since attach reads stale at any wall-clock `now`, since its heartbeat holds
-`0.0`. The records of the
-[harness writer](@ref g-harness-writer) and of the loop have no heartbeat to
-judge, and return `false`.
+A device refreshes its heartbeat by its calls on the handle, as
+[`running`](@ref) lists. One that waits longer than two seconds in a call of its
+own therefore reads stale while nothing is wrong. The reading is advisory and
+stops nothing. A device that has made no such call since [`attach!`](@ref) reads
+stale too. The records of the [harness writer](@ref g-harness-writer) and of the
+loop have no heartbeat, and return `false`.
 
 See [`orphaned`](@ref) for a device whose task has ended, and
 [`incumbent_status`](@ref) for the record a GUI device reads.
@@ -465,19 +460,17 @@ The publication of one settled [boundary](@ref g-boundary), with its
 [signal table](@ref g-signal-table), its time and its counters.
 
 A [snapshot](@ref g-snapshot) holds the whole signal table at its boundary,
-[root inputs](@ref g-root-input) included, and no state.
+[root inputs](@ref g-root-input) included, and no state. Read a root input or an
+output with `signal(snapshot, path, leaf)`, a method of [`signal`](@ref)
+addressed exactly as the live table. Evaluate a [selector](@ref g-selector), a
+[read set](@ref g-read-set) or a [tap set](@ref g-taps) on it with
+[`gather`](@ref).
 
-A [device](@ref g-device)'s handle owns one snapshot. Its [`latest`](@ref) and
-[`wait_next_snapshot`](@ref) copy the newest publication into it and return it,
-so the snapshot a device holds is the same object at every call and changes at
-the handle's next one. A snapshot from `latest(sim)` or from `copy(snapshot)` is
-never written again, and a reader on any task may hold it for as long as it
-likes.
-
-Read a root input or an output off a snapshot with `signal(snapshot, path, leaf)`,
-a method of [`signal`](@ref) addressed exactly as the live table. Evaluate a
-[selector](@ref g-selector), a [read set](@ref g-read-set) or a
-[tap set](@ref g-taps) on it with [`gather`](@ref).
+`latest(sim)` returns a snapshot that nothing writes again, so a reader on any
+task may hold it for as long as it likes. A [device](@ref g-device)'s handle
+returns the same object from every [`latest`](@ref) and
+[`wait_next_snapshot`](@ref), and rewrites it at the next such call. To keep a
+boundary past that call, or to read it on another task, take `copy(snapshot)`.
 
 A snapshot holds these fields, beside the table that `signal` reads. User code
 reads them and never assigns them.
@@ -538,29 +531,18 @@ Return a [signal](@ref g-signal)'s value in the [snapshot](@ref g-snapshot)'s
 [signal table](@ref g-signal-table), as published at its
 [boundary](@ref g-boundary).
 
-A snapshot carries the whole signal table, [root inputs](@ref g-root-input)
-included. Address a signal exactly as in the live table, by its
-[component](@ref g-component)'s path and a [leaf address](@ref g-leaf-address)
-that starts with the name of an output or an input there. The name of an input
-reads the [cell](@ref g-cell) that feeds it, a root input or the feeding
-component's [port](@ref g-port). Leave the name out to read a
-[bare](@ref g-bare-contract) port, the port `y`. An [assembly](@ref g-assembly)'s
-own path addresses its output and input [faces](@ref g-face). The empty path
-addresses the root inputs and the outputs the root exports, or a
-[primitive](@ref g-primitive) root's own ports. For several values in one call,
-see [`gather`](@ref).
+This is the read for a running simulation, as in
+`signal(latest(sim), "plant", "pose.q[2]")`. The address means what it means in
+`signal(sim, path, leaf)`. A snapshot carries every output and input of the
+model, [root inputs](@ref g-root-input) included, and no state. For several
+values in one call, see [`gather`](@ref).
 
-The read is safe from any task, a running simulation's included, on a snapshot
-from [`latest`](@ref) on the simulation or from `copy`. A
-[device](@ref g-device)'s own snapshot is read on the task that takes it, since
-the handle's next take rewrites it.
+The read is safe from any task on a snapshot from [`latest`](@ref) on the
+simulation or from `copy`. A [device](@ref g-device)'s own snapshot is read on
+the task that takes it, since the handle's next take rewrites it.
 
-A path naming no component is refused as `PathResolution`, and any other
-miss as `ReadResolution`, as on the live table.
-
-A snapshot carries no state, only ports. For a signal's live value, see
-`signal(sim, path, leaf)` and `signal(model, path, leaf)`, and for snapshots
-themselves, [`latest`](@ref).
+A path naming no [component](@ref g-component) is refused as `PathResolution`,
+and any other miss as `ReadResolution`.
 """
 function signal(snapshot::Snapshot, path::AbstractString, leaf::Union{Symbol,AbstractString} = "")
     addr = _port_addr(snapshot.build, String(path), Symbol(leaf))
@@ -583,28 +565,27 @@ end
 # Design: §11.2, §14.4, §14.10, D-406, D-488, D-490, D-540.
 # The `Taps` method lives in linearize.jl, where `Taps` is defined.
 """
-    gather(snapshot::Snapshot, selector) -> Any
+    gather(snapshot::Snapshot, selector::ReadSelector) -> Any
     gather(snapshot::Snapshot, read_set::Reads) -> NamedTuple
     gather(snapshot::Snapshot, tap_set::Taps) -> NamedTuple
 
-Evaluate a [selector](@ref g-selector), or each selector of a
-[read set](@ref g-read-set), on the [snapshot](@ref g-snapshot)'s
+Evaluate a [selector](@ref g-selector), a [read set](@ref g-read-set) or a
+[tap set](@ref g-taps) on the [snapshot](@ref g-snapshot)'s
 [signal table](@ref g-signal-table).
 
-A selector returns its value, and a read set a `NamedTuple` labeled as
-[`reads`](@ref) labels it, a read set mounted with [`at`](@ref) resolving below
-its prefix. The addresses mean what they mean on a live model. The read is safe
-from any task on a snapshot nothing writes again, as [`signal`](@ref) says.
+It takes the addresses and returns the labels that `gather(sim, …)` does, and it
+serves a running simulation too, as in `gather(latest(sim), selector)`. The read
+is safe from any task on a snapshot nothing writes again, as [`signal`](@ref)
+says. For one value by path, use `signal`.
 
 A snapshot carries no [stores](@ref g-store), so [`get_state`](@ref),
-[`get_deriv`](@ref) and [`get_mode`](@ref) are refused as `ReadResolution`, as
-is any other selector that does not resolve. A mode reaches the log only
-through an output port that returns it. A
-path naming no [component](@ref g-component) is refused as `PathResolution`. A
-lone selector's refusal is thrown alone, and a read set's are collected into one
-throw. A [tap set](@ref g-taps) is evaluated list by list as on a model, so
-the `get_state` selectors of its `x` list are refused. For one value by path,
-use [`signal`](@ref).
+[`get_deriv`](@ref) and [`get_mode`](@ref) are refused as `ReadResolution`, those
+in a tap set's `x` list included. To read a mode off a snapshot or the log,
+return it from an output port.
+
+Any other selector that does not resolve is refused as `ReadResolution` too, and
+a path naming no [component](@ref g-component) as `PathResolution`. A bare
+`NamedTuple` of selectors in place of a read set is refused as `ReadSetMisuse`.
 """
 gather(snapshot::Snapshot, selector::ReadSelector) =
     gather_selector(selector, snapshot.build, Float64, :table, snapshot.table)
