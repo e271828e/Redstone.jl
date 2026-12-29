@@ -417,7 +417,7 @@ end
 
 # --- deployment binding, and the gate at run time (§6.3, §9.1, §9.2) ----------
 
-function discrete_deployment()
+function discrete_artifact()
     # The artifact deployment binding produces (§9.1, §9.2, D-254): the build plus
     # the grid parameters, scalar-free, carrying the typed `Schedule`. A
     # `Model` materializes it, and the two convenience forms compose the two.
@@ -573,7 +573,9 @@ function discrete_deployment()
         @test warnings(sim.model.deployment.build) == Diagnostic[] &&
               warnings(deployment) == Diagnostic[]
     end
+end
 
+function discrete_base_tick()
     @testset "one Build backs many Simulations; Δt_base comes from the keyword or the anchors, never `h_max` (§9.1, §9.2, D-484, D-578)" begin
         multirate_build = build(MultiRate())
 
@@ -814,7 +816,9 @@ function discrete_deployment()
         @test driver.kind === :offset && driver.factor == 2
         @test driver.alternatives == [0//1]
     end
+end
 
+function discrete_grid_attribution()
     @testset "the grid attribution is exact, and derivation prints nothing (§9.2, D-187, D-484)" begin
         # The companion's worked case: a 500 Hz anchor and a 10 Hz one offset by
         # 1//150 s. The offset's denominator brings the prime 3 the rest of the pool
@@ -909,7 +913,9 @@ function discrete_deployment()
         powers = Deployment(anchored((; a = Absolute(1//4), b = Absolute(1//2))); h_max = 1)
         @test primes_of(powers) == [(prime = 2, power = 2, suppliers = [1])]
     end
+end
 
+function discrete_overflow_refusals()
     # --- the build's trial binding (§9.1, §9.2, D-465) -----------------------------
     # The build binds once at `Δt_base = gcd(pool)`, where every count is
     # least, and refuses a count past `Int` there on the entry that composed it.
@@ -1082,7 +1088,9 @@ function discrete_deployment()
                    if e.kind === :offset) ==
               [6004799505956864 // 8589934597, 6004799507005440 // 8589934597]
     end
+end
 
+function discrete_sampled_loop()
     # --- multi-rate: the gate at run time (§6.3) ------------------------------------
 
     @testset "boundary zero admits Φ₀ = 0 for updates, and publishes every output stage" begin
@@ -1214,5 +1222,9 @@ function test_discrete()
     discrete_frozen_activation()
     discrete_frozen_init()
     discrete_rate_fold()
-    discrete_deployment()
+    discrete_artifact()
+    discrete_base_tick()
+    discrete_grid_attribution()
+    discrete_overflow_refusals()
+    discrete_sampled_loop()
 end
