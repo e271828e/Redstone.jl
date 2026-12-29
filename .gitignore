@@ -1,4 +1,5 @@
 Manifest.toml
+Manifest-v*.toml
 docs/build/
 docs/build_pages/
 docs/src/index.md

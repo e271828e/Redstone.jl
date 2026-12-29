@@ -58,10 +58,9 @@ pipeline, which the rest of this file describes.
 4. **The cold review.** An independent high-tier agent reviews the whole
    increment, with an open mind, its probe scripts outside the tree, and
    "empty is acceptable". It checks what the increment changes against the
-   notes, and the rest against the spec. It runs the gate on the Julia floor
-   that `Project.toml` declares, and the mutants of its own, in a second set
-   for the same tool. It reads the prototyper's set and its verdicts, and does
-   not run it again.
+   notes, and the rest against the spec. It runs the gate, and the mutants
+   of its own, in a second set for the same tool. It reads the prototyper's
+   set and its verdicts, and does not run it again.
 5. **The fixes.** The coordinator adjudicates the findings, and the
    prototyper, resumed, lands the fixes as one "Fix the <name> increment's
    review findings" commit. A fresh agent does it where the prototyper is
@@ -132,8 +131,8 @@ coordinator alone.
 - The worktree is a `git worktree` of the increment's branch under
   `../Redstone.jl-worktrees/`, beside the repository, with the probes and the
   prototyper's notes beside it there, never in a session's temporary
-  directory, which does not last. The root `Manifest.toml` is copied in,
-  since a worktree lacks that untracked file, and the `examples/test`
+  directory, which does not last. The root's two manifests are copied in,
+  since a worktree lacks those untracked files, and the `examples/test`
   environment needs one `Pkg.instantiate()`. The gate runs there unchanged,
   and every pin and figure in the notes comes from there. A prototype that
   needs an increment not yet merged branches from that increment's branch.
