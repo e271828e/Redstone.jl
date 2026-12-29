@@ -354,7 +354,7 @@ end
 @enum WingMode CLEAN FLAPS
 Base.string(mode::WingMode) = SubString(mode === CLEAN ? "clean wing" : "flaps out", 1, 5)
 
-function test_descriptor()
+function descriptor_round_trip()
     @testset "every fixture's descriptor validates after the round trip and mirrors the artifacts (§13.9)" begin
         for model in (Plant(), fed(PinnedGain(), "e"), Vehicle(), FannedLoops(2), MultiRate(),
                       routed_pair(), TerrainRig(), KeyedGains(), GreekGains(), single(LateDoc()),
@@ -428,7 +428,9 @@ function test_descriptor()
         round_trip(deployed)
         @test deployed.deployment.build.warnings == value.build.warnings
     end
+end
 
+function descriptor_failures()
     @testset "a structure-step failure is a failure descriptor with the list alone (§13.9, D-434)" begin
         err = failure(() -> build(merged_failures()))
         value = descriptor(err)
@@ -549,7 +551,9 @@ function test_descriptor()
         @test !haskey(value.failure, :structure)
         @test [row.kind for row in value.failure.diagnostics] == ["DeploymentInvalid"]
     end
+end
 
+function descriptor_nodes_and_faces()
     @testset "the deployment envelope embeds the build body whole, its parameters flat after it (§13.9, D-467)" begin
         built = build(MultiRate())
         value = descriptor(Deployment(built; h_max = 1//1000, Δt_base = 1//500))
@@ -695,6 +699,9 @@ function test_descriptor()
         parsed["name"] = "aliases"
         @test JSONSchema.validate(DESCRIPTOR_SCHEMA, parsed) === nothing
     end
+end
+
+function descriptor_types()
     @testset "a type is described once, with its docstring and locations, and an instance by its summary (§13.9)" begin
         body = descriptor(build(Vehicle())).build
         rows = body.structure.types
@@ -777,6 +784,9 @@ function test_descriptor()
         @test !any(startswith(row.name, "children") for row in node_at(body, "").parameters)
         round_trip(descriptor(build(Discretized(lag))))
     end
+end
+
+function descriptor_bodies()
     @testset "a bare face's name and a bare endpoint's port are `u` or `y`, from version two (§13.9, D-437)" begin
         value = descriptor(build(bare_ports_world()))
         round_trip(value)
@@ -979,7 +989,9 @@ function test_descriptor()
               [(scope = "", key = "gnss", dt = (num = 1, den = 50), tau = (num = 0, den = 1))]
         @test node_at(multirate, "src").rates == []
     end
+end
 
+function descriptor_links_and_show()
     @testset "a bare `@ref` link resolving to an exported binding gains its owner as target (§13.9, D-467)" begin
         row = only(row for row in descriptor(build(single(RefUser.Linked()))).build.structure.types
                    if row.name == "Main.RedstoneTests.RefUser.Linked")
@@ -1048,4 +1060,13 @@ function test_descriptor()
             end
         end
     end
+end
+
+function test_descriptor()
+    descriptor_round_trip()
+    descriptor_failures()
+    descriptor_nodes_and_faces()
+    descriptor_types()
+    descriptor_bodies()
+    descriptor_links_and_show()
 end
