@@ -1,4 +1,4 @@
-# --- the state Jacobian in mid-run (§10.2, §14.10) --------------------------------
+# --- the flow's derivatives in mid-run (§10.2, §14.10) ----------------------------
 # A backend's Jacobian is `linearize`'s `A`, from a scratch that the run keeps in step.
 # The oracle builds its scratch anew at each call, and so shares none of the copies.
 
@@ -19,7 +19,7 @@ s_update(::Sampler, (; u)) = (last = u.r,)
 
 # A flow whose Jacobian has one entry for each value that a boundary can change, so a
 # stale one shows in its own entry: `x[1]`'s row reads the six inputs, one a column, and
-# `x[2]`'s the two modes, the clock and the state. Ten states take two seeded passes.
+# `x[2]`'s the two modes, the clock and the state. Ten states and the time take two passes.
 # The event toggles both modes where `x[1]` rises through 0.5.
 struct Everything <: AbstractComponent end
 x_init(::Everything) = SVector(0.0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0)
@@ -81,65 +81,79 @@ y_state(::Brink, (; x)) = x
 x_deriv(::Brink, (; x)) = x > 0 ? -x : throw(DomainError(ForwardDiff.value(x), "below the brink"))
 
 function test_jacobian()
-    @testset "the Jacobian equals `linearize`'s `A` to the bit from boundary zero through ticks, a drain, an event, an overlay and a restore (§10.2, §14.10, D-595)" begin
+    @testset "the Jacobian equals `linearize`'s `A` to the bit, and the derivative by the time the one by hand, from boundary zero through ticks, a drain, an event, an overlay and a restore (§10.2, §14.10, D-595, D-600)" begin
         sim = Simulation(everything_deployment())
         (; deployment, executor) = sim.model
-        jacobian = StateJacobian(deployment, executor)      # one plan, for the whole run
-        in_step() = copy(state_jacobian!(jacobian, executor)) == linearize(sim, everything_taps()).A
+        jacobian = FlowJacobian(deployment, executor)      # one plan, for the whole run
+        # by the time, the sine alone
+        in_step() = (flow_jacobian!(jacobian, executor);
+                     jacobian.by_state == linearize(sim, everything_taps()).A &&
+                     jacobian.by_time == [0.0; cos(executor.clock.t) * executor.xbuf[10]; zeros(8)])
         init!(sim, start_values())
         @test in_step()
-        start = copy(jacobian.matrix)
+        start = copy(jacobian.by_state)
         @test start[1, 2:7] == [0.7, 0.4, 0.0, 3.0, 0.0, 4.0]
         step!(sim; steps = 2)
         @test in_step() && sim.model.executor.clock.t == 0.1
-        @test jacobian.matrix[1, 4:7] == [0.3, 2.0, 1.0, 5.0]       # the tick's four cells
+        @test jacobian.by_state[1, 4:7] == [0.3, 2.0, 1.0, 5.0]       # the tick's four cells
         # off the boundary a tick wrote, at a clock and a state of its own
         step!(sim)
         @test in_step()
         # a drain writes both kinds of root input
         stage!(sim, "drive" => -1.5); stage!(sim, "frozen" => 2.5)
         step!(sim)
-        @test in_step() && jacobian.matrix[1, 2:3] == [-1.5, 2.5]
+        @test in_step() && jacobian.by_state[1, 2:3] == [-1.5, 2.5]
         # the event toggles the modes
         step!(sim; t_until = 0.6)
         @test modes(sim, "c") == (gain = 2.0, open = true)
-        @test in_step() && jacobian.matrix[2, 8:9] == [2.0, 1.5]
+        @test in_step() && jacobian.by_state[2, 8:9] == [2.0, 1.5]
         cp = checkpoint(sim)
         overlay!(sim, at("c", set(m = (gain = 7.0,), x = SVector{10}(range(0.1, 0.4; length = 10)...))))
-        @test in_step() && jacobian.matrix[2, 8] == 7.0
+        @test in_step() && jacobian.by_state[2, 8] == 7.0
         restore!(sim, cp)
-        @test in_step() && jacobian.matrix[2, 8] == 2.0
+        @test in_step() && jacobian.by_state[2, 8] == 2.0
     end
 
     @testset "the Jacobian follows every leaf of a vector and of a mixed cell, and every component that shares a mode type (§9.4, §10.2, D-595)" begin
-        model = Model(blend_rig(); h_max = 1//20, Δt_base = 1//10)
-        jacobian = StateJacobian(model.deployment, model.executor)
-        init!(model, combine(set(u = (aim = SVector(8.0, 9.0),)),
-                             at("a", set(m = (gear = 2.0,))), at("b", set(m = (gear = 3.0,)))))
-        # the two flows' first two rows, over their own six states
-        rows() = (state_jacobian!(jacobian, model.executor); (jacobian.matrix[1:2, 1:6], jacobian.matrix[7:8, 7:12]))
         expected(first_row, gear) = [first_row'; 8.0 9.0 gear 0.0 0.0 0.0]
-        @test rows() == (expected([1.0, 2.0, 3.0, 4.0, 7.0, 5.0], 2.0), expected([1.0, 2.0, 3.0, 4.0, 7.0, 5.0], 3.0))
+        # the two flows' first two rows, over their own six states
+        rows(model, jacobian) = (flow_jacobian!(jacobian, model.executor);
+                                 (jacobian.by_state[1:2, 1:6], jacobian.by_state[7:8, 7:12]))
+        function opened(T)
+            model = Model(blend_rig(), T; h_max = 1//20, Δt_base = 1//10)
+            jacobian = FlowJacobian(model.deployment, model.executor)
+            init!(model, combine(set(u = (aim = SVector(8.0, 9.0),)),
+                                 at("a", set(m = (gear = 2.0,))), at("b", set(m = (gear = 3.0,)))))
+            @test rows(model, jacobian) == (expected([1.0, 2.0, 3.0, 4.0, 7.0, 5.0], 2.0), expected([1.0, 2.0, 3.0, 4.0, 7.0, 5.0], 3.0))
+            model, jacobian
+        end
+        opened(ServiceDual)
+        model, jacobian = opened(Float64)
         steps!(model, 2)
-        @test rows() == (expected([11.0, 12.0, 13.0, 14.0, 6.0, 15.0], 2.0), expected([11.0, 12.0, 13.0, 14.0, 6.0, 15.0], 3.0))
+        @test rows(model, jacobian) == (expected([11.0, 12.0, 13.0, 14.0, 6.0, 15.0], 2.0), expected([11.0, 12.0, 13.0, 14.0, 6.0, 15.0], 3.0))
     end
 
-    @testset "a model at a `Dual`, the service's or another, has the Jacobian of its values (§9.4, §14.10, D-595, D-598)" begin
+    @testset "a model at a `Dual`, the service's or another, has the Jacobian of its values to the bit, and the partials of it (§9.4, §14.10, D-595, D-598)" begin
         deployment = everything_deployment()
         nominal = Model(deployment)
         init!(nominal, start_values())
-        reference = state_jacobian!(StateJacobian(deployment, nominal.executor), nominal.executor)
+        nominal.executor.clock.t = 0.25
+        reference = flow_jacobian!(FlowJacobian(deployment, nominal.executor), nominal.executor)
         for T in (ServiceDual, D8, ForwardDiff.Dual{Nothing,D8,2})
             model = Model(deployment, T)
-            init!(model, start_values(T))
-            jacobian = StateJacobian(deployment, model.executor)
-            @test state_jacobian!(jacobian, model.executor) == reference
-            # partials on the state and a root input change nothing
-            seed(value) = T(value) + ForwardDiff.Dual{ForwardDiff.tagtype(T)}(zero(ForwardDiff.valtype(T)),
-                ntuple(_ -> one(ForwardDiff.valtype(T)), ForwardDiff.npartials(T))...)
-            init!(model, start_values(seed))
-            map!(seed, model.executor.xbuf, model.executor.xbuf)
-            @test state_jacobian!(jacobian, model.executor) == reference
+            # `slope` on every partial
+            seed(value, slope) = T(value) + ForwardDiff.Dual{ForwardDiff.tagtype(T)}(zero(ForwardDiff.valtype(T)),
+                ntuple(_ -> ForwardDiff.valtype(T)(slope), ForwardDiff.npartials(T))...)
+            init!(model, set(u = (drive = seed(0.7, 5.0), frozen = 0.4)))
+            (; xbuf, clock) = model.executor
+            xbuf[2], xbuf[10], clock.t = seed(xbuf[2], 2.0), seed(xbuf[10], 3.0), seed(0.25, 4.0)
+            (; by_state, by_time) = flow_jacobian!(FlowJacobian(deployment, model.executor), model.executor)
+            @test _seconds.(by_state) == reference.by_state && _seconds.(by_time) == reference.by_time
+            slope(value) = _seconds(ForwardDiff.partials(value, 1))
+            @test slope(by_state[1, 2]) == 5.0                          # the drive
+            @test slope(by_state[2, 2]) ≈ -6 * 0.2 * 2.0                # `-3x[2]^2`
+            @test slope(by_state[2, 10]) ≈ cos(0.25) * 4.0              # `sin(t)`
+            @test slope(by_time[2]) ≈ cos(0.25) * 3.0 - sin(0.25) * 4.0 # `cos(t) * x[10]`
         end
     end
 
@@ -150,11 +164,11 @@ function test_jacobian()
             init!(model, start_values(T))
             steps!(model, 3)
             (; executor) = model
-            jacobian = StateJacobian(deployment, executor)
-            state_jacobian!(jacobian, executor)
+            jacobian = FlowJacobian(deployment, executor)
+            flow_jacobian!(jacobian, executor)
             before = checkpoint(model)
             ẋ = copy(executor.ẋbuf)
-            @test allocated_bytes(state_jacobian!, jacobian, executor) == 0
+            @test allocated_bytes(flow_jacobian!, jacobian, executor) == 0
             after = checkpoint(model)
             @test after.x == before.x && after.m == before.m && after.t === before.t && executor.ẋbuf == ẋ
             @test all(isequal(a, b) for (a, b) in zip(after.table.blocks, before.table.blocks))
@@ -164,9 +178,9 @@ function test_jacobian()
     @testset "a throw in the scratch is framed at its component by the model's cursor (§13.4, D-595)" begin
         rig = Group((; a = Expo(-1.0), b = Brink()))
         model = Model(rig; h_max = 1//10)
-        jacobian = StateJacobian(model.deployment, model.executor)
+        jacobian = FlowJacobian(model.deployment, model.executor)
         model.executor.xbuf[2] = -1.0
-        @test_throws DomainError state_jacobian!(jacobian, model.executor)
+        @test_throws DomainError flow_jacobian!(jacobian, model.executor)
         (; cursor) = model.executor
         @test (cursor.comp, Redstone._fn_name(cursor.fn)) == (2, :x_deriv)
     end

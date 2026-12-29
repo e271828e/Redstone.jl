@@ -79,13 +79,13 @@ function test_library_sources()
         end
     end
 
-    @testset "the source publishes `f` at the grid time, pinned, and walks nothing (§13.7, §7.2, D-312, D-313)" begin
+    @testset "the source publishes `f` at the grid time, and its output walks with the clock (§13.7, §7.2, D-312, D-313, D-600)" begin
         sim = Simulation(fed_by(Source(sin), Integrator()); h_max = 1//100)
         init!(sim, set())
         step!(sim; t_plus = 1)
         @test state(sim, "c") ≈ 1 - cos(1) atol = 1e-10
         @test signal(sim, "k") == sin(1.0)    # a stamp of the grid time at a step's end
-        @test y_types(Source(sin)) == Pinned{Float64}
+        @test y_types(Source(sin)) == Float64
         @test typeof(Source(sin)) === Source{Float64, typeof(sin)}
         @test build(fed_by(Source(sin), Integrator()); activations = (Float64, ServiceDual)) isa Build
         vector_sim = Simulation(vector_source_model(); h_max = 1//100)
@@ -96,9 +96,20 @@ function test_library_sources()
         start_sim = Simulation(single(Source(t -> 2t)); h_max = 1//10)
         init!(start_sim, set(); t0 = 1.0)
         @test signal(start_sim, "c") == 2.0
-        # The pinned source feeds a pinned entry, which a walking `out` could not.
-        model = Group((; s = Source(sin), e = PinnedEntry()); local_wires = ("s/y" => "e/u",))
-        @test build(model; activations = (Float64, ServiceDual)) isa Build
+        # It feeds a pinned entry through a `Freeze` alone.
+        feeding(source) = Group((; s = source, e = PinnedEntry()); local_wires = ("s/y" => "e/u",))
+        @test only(diagnostics(failure(() -> build(feeding(Source(sin)))))) isa WalkingFaceAtFrozenEntry
+        held = Group((; s = Source(sin), h = Freeze{Float64}()); local_wires = ("s/y" => "h/u",), output_wires = ("h/y" => "y",))
+        @test build(feeding(held); activations = (Float64, ServiceDual)) isa Build
+        # The partial of the clock reaches the output, and `drop_partials` stops it.
+        for (f, slope) in ((sin, cos(0.5)), (t -> SVector(sin(t), t)[1], cos(0.5)), (t -> oftype(t, sin(drop_partials(t))), 0.0))
+            model = Model(single(Source(f)), ServiceDual; h_max = 1//10)
+            init!(model)
+            model.executor.clock.t = _seed(0.5, 1, 1:8)
+            evaluate!(model.executor)
+            published = signal(model, "c")
+            @test ForwardDiff.value(published) == sin(0.5) && ForwardDiff.partials(published, 1) == slope
+        end
         integer_sim = Simulation(single(Source{Int}(t -> 1)); h_max = 1//10)
         init!(integer_sim, set())
         @test signal(integer_sim, "c") === 1

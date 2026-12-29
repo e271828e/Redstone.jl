@@ -2,10 +2,9 @@ module Library
 
 import ..Redstone: AbstractComponent, NoFeedthrough, Pinned, StateEvent, StopFlag, NO_STOP, STOP_REQUESTED,
     x_init, s_init, m_init, u_types, y_types, y_feedthrough, y_state, x_deriv, s_update,
-    state_events, stop_reason
+    state_events, stop_reason, drop_partials
 using StaticArrays: StaticArray, SArray, SMatrix, SVector, SOneTo, SUnitRange, similar_type
 using LinearAlgebra: I
-import ForwardDiff
 
 # The standard component library (§8.2, §13.5, §13.7, D-313, D-437, D-438),
 # written as a user's component file is. The import list above is its whole

@@ -283,8 +283,9 @@ function test_executor()
     end
 
     @testset "a door compiles every chunk the loop calls, so no step of the first run compiles, a first event's included (§9.7, D-556)" begin
-        for G in (Bool, Float64)
-            sim = Simulation(Group((; late = LateTrip{G}(), sampler = CompileSampler())); h_max = 1//10)
+        # `Rodas5P` walks chunks of its own, at `ServiceDual`.
+        for G in (Bool, Float64), algorithm in (RK4(), Rodas5P())
+            sim = Simulation(Group((; late = LateTrip{G}(), sampler = CompileSampler())); h_max = 1//10, algorithm)
             Base.cumulative_compile_timing(true)
             init!(sim)
             counts = specialization_counts((_run_chunk,))

@@ -373,7 +373,7 @@ y_feedthrough(::Select{V, K}, (; u)) where {V, K} = selected_input(u, u.select, 
 
 # --- the stop-gradient (§13.7, D-312) ------------------------------------------
 
-# Design: §13.7, D-437.
+# Design: §13.7, D-437, D-598.
 """
     Freeze{V}() -> Freeze{V}
 
@@ -388,15 +388,13 @@ Its output `y` is its input `u` with its partials dropped,
 identity. Every Jacobian along the path then reads a zero coupling, which is the
 modelling decision the component states.
 
-Any other `V` is refused as a `TypeError` where `Freeze{V}` is written. The
-component drops one `Dual` layer, so at a nested `Dual` an input that carries
-partials is refused at build as `ConformanceFailure`.
+Any other `V` is refused as a `TypeError` where `Freeze{V}` is written.
 """
 struct Freeze{V <: Union{Float64, SArray{<:Tuple, Float64}}} <: AbstractComponent end
 x_init(::Freeze) = nothing
 u_types(::Freeze{V}) where {V} = V
 y_types(::Freeze{V}) where {V} = Pinned{V}
-y_feedthrough(::Freeze, (; u)) = ForwardDiff.value.(u)
+y_feedthrough(::Freeze, (; u)) = drop_partials.(u)
 
 # --- the stop request (§13.5, §13.7, D-316) -------------------------------------
 

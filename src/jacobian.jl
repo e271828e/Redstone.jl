@@ -1,143 +1,111 @@
-# The state Jacobian `∂ẋ/∂x` of a model in mid-run (§10.2, §14.10), for a backend that
-# solves with it. It holds the scratch executor at `ServiceDual`, the copies that keep the
-# scratch in step with the model, and the seeded pass. The backends are `stepper.jl`'s
-# and `rosenbrock.jl`'s.
+# The derivatives of a model's flow by its state and by the time, in mid-run (§10.2,
+# §14.10), for a backend that solves with them. It holds the scratch executor at a `Dual`,
+# the copies that keep the scratch in step with the model, and the seeded passes. The
+# backends are `stepper.jl`'s and `rosenbrock.jl`'s.
 
-"""The leaves at `slots`, pairs of places in `target` and `source`, copied as values."""
-struct LeafCopy{D,S}
-    target::Vector{D}
-    source::Vector{S}
-    slots::Vector{Tuple{Int,Int}}
-end
-@inline function _copy_held!((; target, source, slots)::LeafCopy{D}) where {D}
-    @inbounds for (i, j) in slots
-        target[i] = D(_drop_partials(source[j]))
-    end
-    nothing
-end
+# Design: §10.2, §14.10, D-595, D-598.
+# A model at a `Dual` nests, and a tag of its own keeps these partials apart from those
+# of the model's scalar.
+"""The tag of the partials that seed the Jacobian of a model at a `Dual`."""
+struct JacobianTag end
+"""The scalar whose partials give the Jacobian of a model at `T`."""
+_jacobian_scalar(::Type{Float64}) = ServiceDual
+_jacobian_scalar(::Type{T}) where {T} = ForwardDiff.Dual{JacobianTag,T,SERVICE_WIDTH}
 
-"""The copy of a block of the table whose leaves are no scalar of the model's."""
-struct BlockCopy{L}
-    target::Vector{L}
+# A type above the leaves' would compile once per model, so the copies go by leaf.
+"""The leaves of one type that a table takes from another's, `source[from[k]]` to `target[to[k]]`."""
+struct LeafCopies{L,M}
     source::Vector{L}
+    target::Vector{M}
+    from::Vector{Int}
+    to::Vector{Int}
 end
-_copy_held!((; target, source)::BlockCopy) = (copyto!(target, source); nothing)
-
-"""The copy of every mode store of type `M`."""
-struct ModeCopy{M}
-    targets::Vector{Base.RefValue{M}}
-    sources::Vector{Base.RefValue{M}}
-end
-function _copy_held!((; targets, sources)::ModeCopy)
-    @inbounds for i in eachindex(targets)
-        targets[i][] = sources[i][]
+function _copy_leaves!((; source, target, from, to)::LeafCopies)
+    @inbounds for k in eachindex(from, to)
+        target[to[k]] = source[from[k]]
     end
     nothing
 end
 
-# Design: §9.4, §10.2, §14.10, D-595.
-# `others` is untyped, so no type here names a model's modes, and a stepper compiles once
-# for all models.
-"""
-The Jacobian `matrix` of the flow over the state, with the `scratch` that computes it and
-what copies into the scratch each value that a boundary can change.
-"""
-struct StateJacobian{T,E<:Executor{ServiceDual}}
-    matrix::Matrix{Float64}
-    scratch::E
-    pinned::LeafCopy{Float64,Float64}
-    walking::LeafCopy{ServiceDual,T}
-    others::Vector{Any}
+"""The key of the block and the place in it of each leaf of a cell, in the leaves' order."""
+function _leaf_slots(@nospecialize(addr::CellAddr))
+    port_type = _port_type(addr)
+    last_slot = Dict{Type,Int}(zip(leaf_eltypes(port_type), addr.offsets))
+    [(_cell_key(L), last_slot[L] += 1) for L in cell_types(port_type)]
 end
 
-# The scratch shares the model's cursor, so a throw in it is framed at its component.
-"""The Jacobian of the model that `executor` runs, made from its `deployment`."""
-function StateJacobian(deployment::Deployment, executor::Executor{T}) where {T}
-    (; build, schedule) = deployment
-    scratch = compile(build, activation(build, ServiceDual), schedule;
-                      chunk_size = executor.chunk_size, cursor = executor.cursor)
-    pinned, walking = Tuple{Int,Int}[], Tuple{Int,Int}[]
-    for key in _held_cells(build)
-        targets = _leaf_slots(scratch.act.layout.addr[key])
-        sources = _leaf_slots(executor.act.layout.addr[key])
-        for ((leaf_type, i), (_, j)) in zip(targets, sources)
-            leaf_type === Float64 && push!(pinned, (i, j))
-            leaf_type === ServiceDual && push!(walking, (i, j))
-        end
-    end
-    n_x = length(executor.xbuf)
-    StateJacobian(zeros(n_x, n_x), scratch,
-                  LeafCopy(_block(scratch, Float64), _block(executor, Float64), pinned),
-                  LeafCopy(_block(scratch, ServiceDual), _block(executor, T), walking),
-                  Any[_block_copies(scratch, executor)..., _mode_copies(scratch, executor)...])
-end
-
-"""The block of leaves `L`, or an empty one where no cell of the model holds any."""
-_block(executor::Executor, ::Type{L}) where {L} =
-    get(executor.table.blocks, _cell_key(L), L[])::Vector{L}
-
-# Design: §9.4, D-213.
-"""The keys of the cells that a continuous sweep reads and does not write."""
-function _held_cells(build::Build)
+# Design: §9.4, §10.2, D-213, D-595.
+"""
+The copies that give `target` the cells that its continuous sweep reads and does not write,
+the root inputs and the discrete components' outputs, from the model's `source`.
+"""
+function _held_copies(target::Executor, source::Executor, build::Build)
     held = Tuple{String,Symbol}[("", face) for face in build.structure.root_inputs]
     for (entry, ports) in zip(build.structure.components, build.outputs.components)
         entry.tier === DISCRETE && append!(held, [(entry.path, name) for name in _ports(ports)])
     end
-    held
-end
-
-"""The leaf type and the place in its block of each leaf of a cell, in the leaves' order."""
-function _leaf_slots(addr::CellAddr)
-    port_type = _port_type(addr)
-    last_slot = Dict{Type,Int}(zip(leaf_eltypes(port_type), addr.offsets))
-    [(L, last_slot[L] += 1) for L in cell_types(port_type)]
-end
-
-# A leaf that follows no scalar has one place at every activation, so these blocks agree whole.
-function _block_copies(scratch::Executor, executor::Executor{T}) where {T}
-    scalar_keys = map(_cell_key, (Float64, ServiceDual, T))
-    [BlockCopy(getfield(scratch.table.blocks, key), block)
-     for (key, block) in pairs(executor.table.blocks) if key ∉ scalar_keys && !isempty(block)]
-end
-
-function _mode_copies(scratch::Executor, executor::Executor)
-    copies = Dict{Type,ModeCopy}()
-    for (target, source) in zip(scratch.mstores, executor.mstores)
-        source === nothing && continue
-        M = eltype(source)
-        (; targets, sources) = get!(() -> ModeCopy{M}([], []), copies, M)
-        push!(targets, target); push!(sources, source)
+    copies = Dict{Tuple{Symbol,Symbol},LeafCopies}()
+    for key in held
+        slots = zip(_leaf_slots(source.act.layout.addr[key]), _leaf_slots(target.act.layout.addr[key]))
+        for ((from_block, from), (to_block, to)) in slots
+            group = get!(copies, (from_block, to_block)) do
+                LeafCopies(source.table.blocks[from_block], target.table.blocks[to_block], Int[], Int[])
+            end
+            push!(group.from, from); push!(group.to, to)
+        end
     end
-    values(copies)
+    collect(LeafCopies, values(copies))
 end
 
-# Design: §9.4, §10.2, §14.10, D-595, D-598.
+# Design: §9.4, §10.2, §14.10, D-595.
+"""
+The derivatives of a model's flow by its state, `by_state`, and by the time, `by_time`,
+with the `scratch` that computes them and the copies into it of what a boundary can change.
+"""
+struct FlowJacobian{T,E<:Executor}
+    by_state::Matrix{T}
+    by_time::Vector{T}
+    scratch::E
+    held::Vector{LeafCopies}
+end
+
+# The scratch holds the model's own mode stores and cursor, so no mode is copied and a
+# throw in it is framed at its component.
+"""The derivatives of the flow that `executor` runs, their scratch made from its `deployment`."""
+function FlowJacobian(deployment::Deployment, executor::Executor{T}) where {T}
+    (; build, schedule) = deployment
+    scratch = compile(build, activation(build, _jacobian_scalar(T)), schedule;
+                      executor.chunk_size, executor.mstores, executor.cursor)
+    n_x = length(executor.xbuf)
+    FlowJacobian(zeros(T, n_x, n_x), zeros(T, n_x), scratch, _held_copies(scratch, executor, build))
+end
+
+"""`value` with a unit partial in `slot`, or with none where `slot` is outside the width."""
+@inline _seed_slot(::Type{D}, value::T, slot::Int) where {Tag,T,W,D<:ForwardDiff.Dual{Tag,T,W}} =
+    D(value, ForwardDiff.Partials(ntuple(j -> j == slot ? one(T) : zero(T), Val(W))))
+
+# Design: §9.4, §10.2, §14.10, D-595, D-598, D-600.
 # It evaluates the scratch alone, and so leaves the model's buffers and table as they are.
 # The caller sets the cursor's phase, and `evaluate!` counts the passes in it.
-"""Write into `jacobian.matrix` the partials of the flow at `executor`'s state and clock."""
-function state_jacobian!(jacobian::StateJacobian, executor::Executor)
-    (; matrix, scratch) = jacobian
-    _copy_held!(jacobian.pinned)
-    _copy_held!(jacobian.walking)
-    for held in jacobian.others
-        _copy_held!(held)::Nothing
-    end
-    x, ẋ = scratch.xbuf, scratch.ẋbuf
-    @inbounds for i in eachindex(x)
-        x[i] = ServiceDual(_drop_partials(executor.xbuf[i]))
-    end
-    scratch.clock.t = ServiceDual(_drop_partials(executor.clock.t))
-    for group in Iterators.partition(eachindex(x), SERVICE_WIDTH)
-        @inbounds for k in group
-            x[k] = _seed(ForwardDiff.value(x[k]), k, group)
+"""Write into `jacobian` the derivatives of the flow at `executor`'s state and clock."""
+function flow_jacobian!(jacobian::FlowJacobian{T,<:Executor{D}}, executor::Executor{T}) where {T,D}
+    (; by_state, by_time, scratch, held) = jacobian
+    (; xbuf, clock) = executor
+    foreach(_copy_leaves!, held)
+    n_x = length(xbuf)
+    for before in 0:SERVICE_WIDTH:n_x      # the time is the direction after the states
+        @inbounds for i in eachindex(xbuf)
+            scratch.xbuf[i] = _seed_slot(D, xbuf[i], i - before)
         end
+        scratch.clock.t = _seed_slot(D, clock.t, n_x + 1 - before)
         evaluate!(scratch)
-        @inbounds for i in eachindex(ẋ)
-            _readback!(matrix, i, ẋ[i], group)
-        end
-        @inbounds for k in group
-            x[k] = ServiceDual(ForwardDiff.value(x[k]))
+        for slot in 1:min(SERVICE_WIDTH, n_x + 1 - before)
+            column = before + slot
+            @inbounds for i in eachindex(xbuf)
+                partial = ForwardDiff.partials(scratch.ẋbuf[i], slot)
+                column > n_x ? (by_time[i] = partial) : (by_state[i, column] = partial)
+            end
         end
     end
-    matrix
+    jacobian
 end

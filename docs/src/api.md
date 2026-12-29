@@ -35,6 +35,7 @@ Absolute
 stop_reason
 Pinned
 NoFeedthrough
+drop_partials
 ```
 
 ## Build

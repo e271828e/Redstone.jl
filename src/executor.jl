@@ -316,7 +316,10 @@ end
 function _compile_chunks!(executor)
     (; guards, handlers, projections) = executor.events
     bodies = Iterators.flatten((body.interior, body.boundary) for body in executor.bodies)
-    for chunks in Iterators.flatten((bodies, (guards, handlers, projections))), chunk in chunks
+    _compile_walks!(Iterators.flatten((bodies, (guards, handlers, projections))))
+end
+function _compile_walks!(walks)
+    for chunks in walks, chunk in chunks
         precompile(_run_chunk, (typeof(chunk),))
     end
     nothing

@@ -314,6 +314,25 @@ so is a `NoFeedthrough` entry of [`y_types`](@ref).
 """
 NoFeedthrough
 
+# Design: §8.2, §9.5, D-598.
+"""
+    drop_partials(x) -> Any
+
+Return the number `x` without its partials, whatever the depth of its `Dual`.
+
+Anything but a `ForwardDiff.Dual` is returned as it is, an array included, so an array
+takes the broadcast `drop_partials.(v)`.
+
+A [stage](@ref g-stage-function) that calls code which accepts a `Float64` alone passes it
+`drop_partials(x)`, and writes the result to a [`Pinned`](@ref) output.
+`ForwardDiff.value` drops one layer. That is too few where a model at a `Dual` runs under
+[`Rodas5P`](@ref), whose Jacobian nests a second `Dual` in the first. No derivative
+passes through such a value. Between two components, the block
+[`Freeze`](@ref Redstone.Library.Freeze) does the same.
+"""
+drop_partials(x) = x
+drop_partials(x::ForwardDiff.Dual) = drop_partials(ForwardDiff.value(x))
+
 # --- what an assembly declares (§8.6) -----------------------------------------
 
 # Design: §8.5, §8.6, D-170, D-477.

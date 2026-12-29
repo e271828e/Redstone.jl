@@ -470,7 +470,7 @@ struct DP5 <: AbstractAlgorithm
 end
 DP5(; reltol::Real = 1e-3, abstol::Real = 1e-6) = DP5(reltol, abstol)
 
-# Design: §10.2, §10.4, §13.4, §14.10, D-461, D-590, D-594, D-597, D-598.
+# Design: §10.2, §10.4, §13.4, §14.10, D-461, D-590, D-594, D-595, D-596, D-597, D-598, D-600.
 """
     Rodas5P(; reltol = 1e-3, abstol = 1e-6) -> Rodas5P
 
@@ -486,19 +486,20 @@ between [ticks](@ref g-tick). On models cheap to evaluate, the method pays again
 is lower where the model is dear to evaluate, and at least three times higher at
 `reltol = 1e-6`.
 
-Each [attempt](@ref g-attempt) evaluates the model nine times, and once more at
-[`ServiceDual`](@ref) for every eight states, to take the Jacobian of the state's
-derivative. It then solves a dense linear system eight times. A stage that calls BLAS on a
+Each [attempt](@ref g-attempt) evaluates the model eight times and solves a dense linear
+system eight times. The first attempt of a step also takes the Jacobian of the state's
+derivative, by one evaluation at [`ServiceDual`](@ref) for every eight of the states and
+the time. A stage that calls BLAS on a
 workspace takes Julia's generic fallback in the Jacobian, which is slower. A model that
 cannot be evaluated at a `Dual` is refused when its [`Model`](@ref) is constructed, with
 the diagnostics that [`linearize`](@ref) gives it.
 
 The Jacobian must be right for the method to be accurate. An output declared
-[`Pinned`](@ref) carries no partials, so a dependence on the state through it is missing
-there. The deployment warns `FrozenOutput` for each such output of a stage that takes the
-state or an input that can carry partials. It does not see a `ForwardDiff.value` inside a
-component. The steps can then shorten, or the error can pass the tolerance, without a
-warning.
+[`Pinned`](@ref) carries no partials, so a dependence on the state or on the time through
+it is missing there. The deployment warns `FrozenOutput` for each such output of a stage
+that takes the state or an input that can carry partials. It says nothing of one that
+follows the time, nor of a [`drop_partials`](@ref) inside a component. The steps can then
+shorten, or the error can pass the tolerance, without a warning.
 
 A function with no finite slope at a point gives partials there that are not finite, as
 `norm(v)` does at rest, or the square root of an input or of the clock at zero. They are
@@ -524,6 +525,11 @@ and the `[extras]` line stays. The function's own partials can stay not finite, 
 then still warns. Where the steps stay short, write a function that is smooth there, as
 `sqrt(v⋅v + ε²)` is for `norm(v)`.
 
+Close to such a point the partials are finite but very large, and nothing warns. A first
+step from there can pass the tolerance. The angle `atan(w, u)` of a body that starts at
+`1e-10` to `1e-14` of its speed did so by up to 15,000 times, where `BS3` kept it. Start
+the model at the point itself or well away from it, or smooth the function.
+
 A step's length is proposed, shaped and tested as under [`BS3`](@ref), against the same
 scale `abstol + reltol·max(|xₙ|, |xₙ₊₁|)`, and the first step after `init!` is estimated
 as `BS3`'s is. Equal tolerances do not give two methods equal errors.
@@ -540,9 +546,9 @@ compares `t` with the instant reads the wrong side of it on one of the two steps
 there.
 
 A `Model` at a `Dual` takes the steps of its `Float64` twin, since the error test reads the
-values alone. Its partials are approximate. They are not the derivative of the computed run,
-as they are under an explicit method, and their error is of second order in the step. A
-shorter `h_max` reduces it.
+values alone. Its partials are the derivative of the computed run, as under an explicit
+method. The Jacobian nests a second `Dual` in the model's scalar there, so a stage that
+writes a pinned output drops both with [`drop_partials`](@ref).
 
 The method does not suit a [paced](@ref g-pacing) run, whose work per second it
 bounds only by `1 / h_min` steps.

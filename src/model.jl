@@ -170,12 +170,12 @@ const SERVICE_WIDTH = 8
 """
     ServiceDual
 
-The scalar that [`trim!`](@ref) and [`linearize`](@ref) evaluate a model at, the
-concrete `ForwardDiff.Dual{ServiceTag,Float64,8}`.
+The scalar that [`trim!`](@ref) and [`linearize`](@ref) evaluate a model at, and
+[`Rodas5P`](@ref) its Jacobian, the concrete `ForwardDiff.Dual{ServiceTag,Float64,8}`.
 
 Its eight partials carry the derivatives along eight directions, the decisions
-of a trim or the taps of a linearization. A call with more directions evaluates
-once per eight. A build that lists it, as in
+of a trim, the taps of a linearization or the states of a step. A call with more
+directions evaluates once per eight. A build that lists it, as in
 `build(root; activations = (Float64, ServiceDual))`, holds the
 [activation](@ref g-activation) of both services, which neither then makes at
 its first call.
@@ -270,12 +270,12 @@ function _establish_frozen!(model::Model{T}, origin::Rational{Int}) where {T}
     executor = model.executor
     nominal = _scratch(model, Float64)
     nominal_executor = nominal.executor
-    map!(_drop_partials, nominal_executor.xbuf, executor.xbuf)
+    map!(drop_partials, nominal_executor.xbuf, executor.xbuf)
     _write_stores!(nominal_executor, _held_values(executor))
     for face in build.structure.root_inputs
         addr = nominal_executor.act.layout.addr[("", face)]
         value = gather_cell(executor.table, executor.act.layout.addr[("", face)])
-        scatter_cell!(nominal_executor.table, addr, _embed(_port_type(addr), value, _drop_partials))
+        scatter_cell!(nominal_executor.table, addr, _embed(_port_type(addr), value, drop_partials))
     end
     _set_origin!(nominal_executor.clock, origin, model.deployment)
     _hosted(nominal, :boundary_zero) do nominal
@@ -286,9 +286,6 @@ function _establish_frozen!(model::Model{T}, origin::Rational{Int}) where {T}
     end
     _establish_frozen!(executor, nominal_executor, build)
 end
-
-_drop_partials(leaf::ForwardDiff.Dual) = _drop_partials(ForwardDiff.value(leaf))
-_drop_partials(leaf) = leaf
 
 # Design: §10.2, §10.3, §10.4, §11.2, D-317, D-445, D-447, D-452, D-577.
 # Nothing enforces that `settled!` writes nothing into the model, and the fresh

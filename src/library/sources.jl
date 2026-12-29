@@ -36,7 +36,7 @@ y_state(c::Constant, _) = c.value
 
 # --- the time source (§13.7, D-313) ---------------------------------------------
 
-# Design: §11.3, D-312, D-437.
+# Design: §11.3, D-312, D-437, D-600.
 """
     Source{V}(f) -> Source{V}
     Source(f) -> Source{Float64}
@@ -45,16 +45,17 @@ A continuous [primitive](@ref g-primitive) that publishes a function of time,
 with no inputs and no state.
 
 Its one output, `y`, publishes `f(t)` from [stage 1](@ref g-stage-function).
-`Source(f)` is `Source{Float64}(f)`. `f` receives the plain `Float64` time under
-`Float64` and a one-layer `Dual` [activation](@ref g-activation), so it need not
-be generic there. It returns a `V`. Nothing converts, so a value of another type
-is refused as `ConformanceFailure`, at build for the value the build reads and
-as a `StepError` carrying it on a later step.
+`Source(f)` is `Source{Float64}(f)`. `f` returns a `V` for a `Float64` time. Nothing
+converts, so a value of another type is refused as `ConformanceFailure`, at build for the
+value the build reads and as a `StepError` carrying it on a later step.
 
-The output is [pinned](@ref g-walked) at `V` and carries zero partials under
-every activation. The time loses one `Dual` layer before `f` sees it. At a
-nested `Dual`, an `f` that returns the inner `Dual` is refused at build as
-`ConformanceFailure`.
+The output [walks](@ref g-walked), so it carries the partials of the time. Under a `Dual`
+[activation](@ref g-activation), `f` receives a `Dual` time and returns a `V` at that
+scalar. [`linearize`](@ref Redstone.linearize), [`trim!`](@ref Redstone.trim!) and the
+method [`Rodas5P`](@ref Redstone.Rodas5P) run the model at one. An `f` that accepts a
+`Float64` alone, such as a table of another package, drops the partials first, as
+`t -> table(drop_partials(t))` with [`drop_partials`](@ref). A walking output does not
+feed a [`Pinned`](@ref) input, which takes it through a [`Freeze`](@ref).
 
 A source set from outside is a [root input](@ref g-root-input).
 
@@ -66,8 +67,8 @@ end
 (::Type{Source{V}})(f) where {V} = Source{V, typeof(f)}(f)
 Source(f) = Source{Float64}(f)
 x_init(::Source) = nothing
-y_types(::Source{V}) where {V} = Pinned{V}
-y_state(c::Source, (; t)) = c.f(ForwardDiff.value(t))
+y_types(::Source{V}) where {V} = V
+y_state(c::Source, (; t)) = c.f(t)
 
 # --- the step (§2.3, §10.4, D-313) ----------------------------------------------
 

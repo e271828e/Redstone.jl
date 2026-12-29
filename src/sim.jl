@@ -638,6 +638,7 @@ function _open!(@nospecialize(settle), sim::Simulation, op::Symbol, recording::R
                 inherited = NO_SCHEMAS, feed = nothing)
     plane, table = sim.data_plane, sim.model.executor.table
     _compile_chunks!(sim.model.executor)
+    _compile_chunks!(sim.model.stepper)
     @lock plane.claimedby.lock begin
         run_log = _reserve_log(sim, op, recording)
         run_trace = _reserve_trace(sim, op, recording, inherited)

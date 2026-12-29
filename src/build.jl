@@ -1070,8 +1070,10 @@ _event_names(build::Build) =
                          for name in keys(row.policies)]
 
 # Design: §9.2, §12.7, D-261, D-534.
-# `schedule` is untyped because `deployment.jl` is included after this file.
+# `schedule` is untyped because `deployment.jl` is included after this file. The declared
+# modes are written into the `mstores` given.
 function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 16,
+                 mstores::Vector{Any} = _mstores(build.structure),
                  cursor::ExecutionCursor = ExecutionCursor()) where {T}
     structure, outputs, decls, layout = build.structure, build.outputs, act.decls, act.layout
     components = structure.components
@@ -1080,7 +1082,6 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
     # Three homes for state, and no store mirrors another (§5.2).
     sstores = Any[entry.tier === DISCRETE && decl.s !== nothing ? Ref(decl.s) : nothing
                   for (decl, entry) in zip(decls, components)]
-    mstores = _mstores(structure)
     workspaces = _workspaces(structure, T)
 
     table = SignalTable(initial_blocks(layout.sizes))

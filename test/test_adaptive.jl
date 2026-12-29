@@ -1081,7 +1081,7 @@ function test_first_step()
     end
 
     @testset "a run from boundary zero starts alike however it is opened: from its checkpoint, a replay, under a `Dual`, and cut anywhere (§2.4, §12.6, §12.7, §14.10, D-274, D-579, D-590)" begin
-        for method in (BS3, DP5), kw in ((;), (; h_max_start = 1//500))
+        for method in (BS3, DP5, Rodas5P), kw in ((;), (; h_max_start = 1//500))
             deployed(; algorithm = Watched(method())) =
                 Simulation(feedback_model(); h_max = 10, algorithm, kw...)
             sim = deployed()

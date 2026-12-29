@@ -73,6 +73,10 @@ writes back.
 function checkpoint_stepper end
 function restore_stepper! end
 
+# Design: §9.7, D-556, D-595.
+"""Compile the chunks that the backend walks beside the model's, for a door."""
+_compile_chunks!(::AbstractStepper) = nothing
+
 # Design: §10.2, D-452.
 # A default would let a forgotten method carry one run's proposal into the next.
 """Put the backend's carried state back as it was bound."""
