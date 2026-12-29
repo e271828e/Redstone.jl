@@ -656,7 +656,7 @@ so the fault of `OrdinaryDiffEqSDIRK` does not touch it.
 |---|---|
 | The method: `ROS23`, or `Rodas5P` | R1 stands. On the older report's own plant `Rodas5P` is 1.5 to 13 times cheaper in wall time at the default tolerance from a rate times period of 100 on, and takes 5.2 attempts a tick against 12.4 or more |
 | The partials at a `Dual` | the older report is right on the principle. R11 is reworded |
-| The break-even | "about 30" holds at a few states alone. Counted in evaluations, against `BS3` at the default tolerance, the product is near 10 at 4 states, a little above 10 at 12 and near 100 at 48 (`counts.out`). In wall time on a very cheap model it is 16, 108 and 227, taken on a loaded machine (`a_breakeven.out`). The linear algebra makes the difference. The docstring says about 20 at a few states and 100 to 200 at fifty, and it is timed again on a quiet machine before the close |
+| The break-even | "about 30" holds at a few states alone. On a quiet machine and a very cheap model, against `BS3` at the default tolerance, the product is about 38 at 4 states, 105 at 12 and 220 at 48. At `1e-6` it is about 120 and 330, and past 320 at 48 (`studies/comparison/breakeven.out`). Counted in evaluations it is lower, near 10, 10 and 100 (`counts.out`), since the linear algebra makes the difference. The docstring takes the quiet figures |
 | Each tick restarts the transient and the error control resolves it | true of order 2. `Rodas5P` passes over a small kick in one step, and at `1e-6` it resolves it again |
 | The Jacobian kept across a rejection | R3 stands. Reading the attempt's ordinal would need no flag, so the hazard was overstated, but the saving stays at 6% |
 
@@ -685,6 +685,22 @@ What the older report saw and this unit had missed:
 `15433390` writes the spec, the log and the companions, with D-594 to D-599.
 `24f69a0e` retires the `pending.md` item and opens what the unit left. The numbers
 are taken on a branch, so the merge renumbers them where master or the other
-sandbox has taken them since. Owed after the code settles: the sentences of §10.2
-and D-599 on a stage of pinned inputs, a row for `jacobian` and `rosenbrock` in the
-routes of `code_rules.md`, and the break-even timed on a quiet machine.
+sandbox has taken them since. `c841006b` brings §10.2 and D-599 to the
+code on a stage of pinned inputs, and adds the route of `jacobian` and `rosenbrock` to
+`code_rules.md`.
+
+## 10. The fixes, the merge of master and what stands
+
+- `199c2dc5`, `31d44eb4` and `0395fd43` land the fixes of the review and of the
+  comparison. The suite passes 16888 of 16888 and the examples 350 of 350 on
+  `0395fd43`. Under `nansafe_mode` the suite passes 16880 of 16880 on the first.
+- 13 mutants of `mutants_review.py` are caught, four of them new. Its accepted
+  survivors are those of section 7.
+- `nansafe_mode` keeps the partials beside a bad one, which gives back the speed.
+  It does not silence the warning for `norm(v)` of a static vector or `atan(0, 0)`,
+  whose own slopes stay `NaN`.
+- A jump delivered by a discrete component at a tick stays under 0.002 tolerances
+  and never meets the floor, where `t <= t_s` reaches 2 and `t < t_s` reaches 30.
+- `c9b27d47` merges master at `b8fe2673`.
+- The user said on 2026-12-29 that a conference with the other sandbox comes next,
+  through a third session, `implicit-sandbox-fable-3`.

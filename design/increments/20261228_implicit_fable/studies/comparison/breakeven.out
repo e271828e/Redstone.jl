@@ -1,0 +1,28 @@
+µs per simulated second [attempts a tick], and Rodas5P's gain over each
+tol=1e-03 n= 4 λT= 10  RK4     54.3 [  4.0]  BS3    114.8 [  6.6]  Rodas5P    135.8 [  1.9]  over RK4  0.40  over BS3  0.85
+tol=1e-03 n= 4 λT= 20  RK4    102.6 [  8.0]  BS3    173.6 [ 10.3]  Rodas5P    236.0 [  3.5]  over RK4  0.43  over BS3  0.74
+tol=1e-03 n= 4 λT= 40  RK4    201.0 [ 16.0]  BS3    303.3 [ 18.1]  Rodas5P    295.2 [  4.4]  over RK4  0.68  over BS3  1.03
+tol=1e-03 n= 4 λT= 80  RK4    395.6 [ 32.0]  BS3    576.1 [ 33.9]  Rodas5P    346.5 [  5.1]  over RK4  1.14  over BS3  1.66
+tol=1e-03 n= 4 λT=160  RK4    797.2 [ 64.0]  BS3   1085.0 [ 65.5]  Rodas5P    268.6 [  3.9]  over RK4  2.97  over BS3  4.04
+tol=1e-03 n= 4 λT=320  RK4   1590.0 [128.0]  BS3   2157.8 [129.1]  Rodas5P    230.4 [  3.4]  over RK4  6.90  over BS3  9.36
+tol=1e-03 n=12 λT= 10  RK4     74.4 [  4.0]  BS3    153.0 [  6.6]  Rodas5P    390.2 [  1.9]  over RK4  0.19  over BS3  0.39
+tol=1e-03 n=12 λT= 20  RK4    151.5 [  8.0]  BS3    235.3 [ 10.3]  Rodas5P    750.5 [  3.8]  over RK4  0.20  over BS3  0.31
+tol=1e-03 n=12 λT= 40  RK4    297.8 [ 16.0]  BS3    412.1 [ 18.1]  Rodas5P    895.0 [  4.5]  over RK4  0.33  over BS3  0.46
+tol=1e-03 n=12 λT= 80  RK4    592.7 [ 32.0]  BS3    775.8 [ 33.9]  Rodas5P   1039.5 [  5.2]  over RK4  0.57  over BS3  0.75
+tol=1e-03 n=12 λT=160  RK4   1176.0 [ 64.0]  BS3   1501.4 [ 65.6]  Rodas5P    779.7 [  4.0]  over RK4  1.51  over BS3  1.93
+tol=1e-03 n=12 λT=320  RK4   2355.0 [128.0]  BS3   2945.2 [129.1]  Rodas5P    679.1 [  3.4]  over RK4  3.47  over BS3  4.34
+tol=1e-03 n=48 λT= 10  RK4    214.1 [  4.0]  BS3    403.5 [  6.7]  Rodas5P   2980.1 [  1.9]  over RK4  0.07  over BS3  0.14
+tol=1e-03 n=48 λT= 20  RK4    424.4 [  8.0]  BS3    627.2 [ 10.3]  Rodas5P   5448.0 [  3.6]  over RK4  0.08  over BS3  0.12
+tol=1e-03 n=48 λT= 40  RK4    854.9 [ 16.0]  BS3   1104.6 [ 18.1]  Rodas5P   6831.2 [  4.5]  over RK4  0.13  over BS3  0.16
+tol=1e-03 n=48 λT= 80  RK4   1704.9 [ 32.0]  BS3   2052.9 [ 33.8]  Rodas5P   8118.0 [  5.2]  over RK4  0.21  over BS3  0.25
+tol=1e-03 n=48 λT=160  RK4   3411.5 [ 64.0]  BS3   4031.7 [ 65.5]  Rodas5P   6040.1 [  4.0]  over RK4  0.56  over BS3  0.67
+tol=1e-03 n=48 λT=320  RK4   6859.5 [128.0]  BS3   7899.7 [129.1]  Rodas5P   5094.9 [  3.4]  over RK4  1.35  over BS3  1.55
+tol=1e-06 n= 4 λT= 40  RK4    219.9 [ 16.0]  BS3    712.1 [ 40.6]  Rodas5P   1192.8 [ 17.2]  over RK4  0.18  over BS3  0.60
+tol=1e-06 n= 4 λT=160  RK4    870.4 [ 64.0]  BS3   1598.6 [ 88.0]  Rodas5P   1325.3 [ 19.2]  over RK4  0.66  over BS3  1.21
+tol=1e-06 n= 4 λT=320  RK4   1774.5 [128.0]  BS3   2685.8 [151.5]  Rodas5P   1292.4 [ 18.8]  over RK4  1.37  over BS3  2.08
+tol=1e-06 n=12 λT= 40  RK4    301.5 [ 16.0]  BS3    962.7 [ 40.8]  Rodas5P   3609.4 [ 17.3]  over RK4  0.08  over BS3  0.27
+tol=1e-06 n=12 λT=160  RK4   1145.2 [ 64.0]  BS3   2097.5 [ 88.1]  Rodas5P   3897.9 [ 19.3]  over RK4  0.29  over BS3  0.54
+tol=1e-06 n=12 λT=320  RK4   2276.5 [128.0]  BS3   3748.0 [151.7]  Rodas5P   3875.8 [ 18.9]  over RK4  0.59  over BS3  0.97
+tol=1e-06 n=48 λT= 40  RK4    886.4 [ 16.0]  BS3   2632.2 [ 40.8]  Rodas5P  26426.2 [ 17.3]  over RK4  0.03  over BS3  0.10
+tol=1e-06 n=48 λT=160  RK4   3521.0 [ 64.0]  BS3   5690.8 [ 88.2]  Rodas5P  29208.4 [ 19.2]  over RK4  0.12  over BS3  0.19
+tol=1e-06 n=48 λT=320  RK4   7032.6 [128.0]  BS3   9437.1 [151.6]  Rodas5P  28717.8 [ 18.8]  over RK4  0.24  over BS3  0.33

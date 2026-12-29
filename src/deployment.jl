@@ -481,9 +481,10 @@ Pass it as the `algorithm` keyword of [`Deployment`](@ref). It suits a model wit
 much faster than the rest, whose explicit steps stability holds short. Where the transient
 of that state does not matter, first try to replace the state by its steady value, and keep
 an explicit method. Otherwise take the product of the fastest state's rate and the period
-between [ticks](@ref g-tick). The method pays against [`BS3`](@ref) from a product of about
-20 at a few states, and of 100 to 200 at fifty. The figure is lower where the model is dear
-to evaluate, and higher at a tight tolerance.
+between [ticks](@ref g-tick). On models cheap to evaluate, the method pays against
+[`BS3`](@ref) from a product of about 40 at 4 states, 100 at 12 and 200 at 50. The figure
+is lower where the model is dear to evaluate, and about three times higher at
+`reltol = 1e-6`.
 
 Each [attempt](@ref g-attempt) evaluates the model nine times, and once more at
 [`ServiceDual`](@ref) for every eight states, to take the Jacobian of the state's
