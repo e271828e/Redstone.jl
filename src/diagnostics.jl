@@ -2050,8 +2050,9 @@ function message(d::ReadResolution)
     d.reason === :deriv_at_rest &&
         return _read_message(d, "it is `get_deriv` on a model or a simulation at rest, which holds " *
                            "no derivative of its state — the `ẋ` buffer holds what the last " *
-                           "integrator stage left, or zeros after `init!`; `trim!` and " *
-                           "`linearize` evaluate the model before they read one", "§14.4, D-488")
+                           "integrator stage left, or zeros after `init!`; only a `TrimProblem`'s `reads` " *
+                           "resolves one, and `linearize` returns the derivative at its operating " *
+                           "point as `ẋ₀`", "§14.4, D-488")
     d.reason === :input_not_output &&
         return _read_message(d, "`$(d.field)` is an *input* of $(_at_path(d.path)), which " *
                            "`get_output` does not read — read it with `$(_other_side_read(d))`",

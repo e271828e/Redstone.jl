@@ -1392,6 +1392,8 @@ function diagnostics_kind_set()
                                               path = "p", declares = :input_port, candidates = [:a, :b])))
         @test startswith(message(ReadResolution(selector = "get_deriv(\"p\", :q)", reason = :deriv_at_rest)),
                          "the read is get_deriv(\"p\", :q), and it is `get_deriv` on a model or a simulation at rest")
+        @test occursin("only a `TrimProblem`'s `reads` resolves one",
+                       message(ReadResolution(selector = "get_deriv(\"p\", :q)", reason = :deriv_at_rest)))
         @test message(ReadResolution(label = :a, selector = "get_output(\"p\")", reason = :port_shape,
                                      path = "p", declares = :output_port, candidates = [:y, :power])) ==
               "the read labeled `a` is get_output(\"p\"), and the address names no output port, " *

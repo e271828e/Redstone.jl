@@ -15510,8 +15510,9 @@ a store selector on it is refused as `:store_selector`. A simulation or a
 discrete component's derivative keeps its own reason, `:discrete_deriv`.
 Outside a service evaluation the `ẋ` buffer holds what the
 last integrator stage left, or zeros after `init!`, and never the derivative
-of the state in hand. Trim and linearization evaluate before they read, so
-the derivative stays a read of theirs ([§14.7][s14-7], [§14.10][s14-10]).
+of the state in hand. Trim evaluates before it reads, so its `reads` resolve
+the derivative ([§14.7][s14-7]). Linearization returns the derivative of its
+tapped states as `ẋ₀`, and takes no `get_deriv` as a tap ([§14.10][s14-10], [D-272][d-272]).
 
 **A value read returns what one home holds** ([D-488][d-488]). `signal(source, path, leaf)`
 returns one signal of the
