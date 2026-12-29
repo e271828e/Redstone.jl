@@ -74,13 +74,6 @@ item changes what the spec says, the spec edit is part of the item.
     what waits on it.
   - The signature-and-link pass follows the audit's renames, since a rename
     costs a signature line and the Documenter build catches a stale link.
-- **A tool that counts what other packages discard** (§9.7, D-289). It loads
-  each package of a fixed list beside Redstone in a fresh process and counts the
-  compiled functions that Redstone loses. It lives in `design/tools` and runs
-  before each release, since packages change and the suite's stand-ins cover only
-  the kinds of loss already seen. The probes `real.jl` and `final_count.sh` of
-  `design/increments/20261225_precompile_invalidation/` do it today, tied to
-  scratch folders. The item picks the list. Not started.
 - **The first release.** Registration in General, the tag, the inspector's
   registration, and the announcement, in that order. Registration is quiet and the announcement
   is the public moment, so the announcement waits for everything above.
