@@ -1112,20 +1112,28 @@ function _test_trim_2()
         @test all(id -> report.solution[id] ≈ PEND_G_L * sin(θs[id]), ids)
     end
 
-    @testset "a problem of other names and another baseline compiles none of the service again (§9.7, D-289)" begin
+    @testset "a problem of other names, another baseline and a root of another type compile none of the service again (§9.7, D-289)" begin
         # Each problem has names, functions and a condition no other test's has.
         problem(decision, equation) = TrimProblem(
             guess = (; decision => 0.0), lower = (; decision => -Inf), upper = (; decision => Inf),
             condition = d -> combine(at("c", set(x = (θ = 0.5, ω = 0.0))), set(u = (in = d[decision],))),
             reads = reads(; equation => get_deriv("c", :ω)),
             residuals = (r, d) -> (; equation => r[equation]), tolerances = (; equation => 1e-9))
+        layered = override(combine(pend_base()), at("c", set(x = (ω = 1.0,))))
         sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         layer = (_trim!, _search, _verdict!, _established, _lifted, _establish_condition!,
-                 resolve_condition, _flat, _resolve_reads)
+                 resolve_condition, _flat, _resolve_reads, _resolve_read, _rebase,
+                 Redstone._walked_address, Redstone.resolve_authored)
         @test trim!(sim, problem(:first_torque, :first_balance); baseline = pend_base()).converged
         counts = specialization_counts(layer)
         @test trim!(sim, problem(:other_torque, :other_balance);
-                    baseline = override(combine(pend_base()), at("c", set(x = (ω = 1.0,))))).converged
+                    baseline = layered).converged
+        @test specialization_counts(layer) == counts
+        # The root's type is new to the process, and the baseline takes it through
+        # every kind of node. A second `fed` would add none, since every `Group` is one type.
+        bank = build_opaque(FreshBank((; c = Pendulum()), ("in" => "c/u",), ()))
+        @test trim!(Simulation(bank; h_max = 1//10), problem(:other_torque, :other_balance);
+                    baseline = layered).converged
         @test specialization_counts(layer) == counts
     end
 
