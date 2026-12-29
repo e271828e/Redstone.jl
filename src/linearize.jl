@@ -289,7 +289,10 @@ function _linearize(model::Model{Float64}, tap_set::Taps, operating_point, about
     seeded_executor = seeded.executor
 
     # One Jacobian of `[ẋ; y]` by `[x; u]`, whose blocks are `A` to `D`.
-    sites, entries = Any[first.(x_entries); u_entries], Any[last.(x_entries); y_entries]
+    # Asserted, since the lists are untyped (see `_as_type`).
+    slots = Int[first(entry::Tuple{Int,BufferRead}) for entry in x_entries]
+    derivatives = Any[last(entry::Tuple{Int,BufferRead}) for entry in x_entries]
+    sites, entries = Any[slots; u_entries], Any[derivatives; y_entries]
     site_values = Float64[_site_value(seeded_executor, site) for site in sites]
     readings, J = zeros(length(entries)), zeros(length(entries), length(sites))
     _phase!(seeded_executor.cursor, :evaluation)   # `evaluate!` counts the passes from 1
