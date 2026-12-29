@@ -217,7 +217,7 @@ servo_loop(localized) =
                          "actuator/y" => "plant/u"),
           output_wires = ("plant/y" => "out",))
 
-function test_library_continuous()
+function library_continuous_allocations()
     @testset "the reset model's phase bodies, at Float64 and at ServiceDual, and its quiet boundary allocate nothing (§9.8)" begin
         vector_limits = (lower = SVector(0, 0), upper = SVector(1, 1), x0 = SVector(0.5, 0.5))
         for localized in (true, false),
@@ -256,7 +256,9 @@ function test_library_continuous()
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
+end
 
+function library_integrator_and_lag()
     @testset "the integrator integrates its input, scalar or vector, and linearizes to A = 0, B = 1 (§13.7, §7.2)" begin
         sim = Simulation(integrator_model(1.0, 2.0); h_max = 1//100)
         init!(sim, set())
@@ -405,7 +407,9 @@ function test_library_continuous()
         # The time constant is made `Float64` whatever the keyword's type.
         @test FirstOrderLag(τ = 1) isa FirstOrderLag{Float64}
     end
+end
 
+function library_limited_integrator()
     @testset "the limited integrator saturates exactly, frees on its input's sign, and linearizes by its mode (§10.4, §10.6, D-313)" begin
         @test y_types(LimitedIntegrator(lower = -1.0, upper = 0.5)) == (out = Float64, saturation = Int8)
         # The step's jump carries its own boundary, so the non-localized
@@ -597,7 +601,9 @@ function test_library_continuous()
         @test state(non_localized_sim, "li") ≈ -1.5 atol = 1e-12    # RK4 is exact on the quadratic
         @test 0 < state(non_localized_sim, "li") - state(localized_sim, "li") ≤ 0.1^2 / 2
     end
+end
 
+function library_limited_double_integrator()
     @testset "the limited double integrator stops exactly, at rest, frees on its input's sign, and linearizes by its mode (§10.4, §10.6)" begin
         @test y_types(LimitedDoubleIntegrator(lower = -1.0, upper = 0.5)) ==
               (out = Float64, velocity = Float64, saturation = Int8)
@@ -827,7 +833,9 @@ function test_library_continuous()
         @test state(non_localized_sim, "li").q ≈ 0.15 - 1.95^3 / 6 + δ^2 * τ / 2 - δ^3 / 3 atol = 1e-12
         @test state(non_localized_sim, "li").v - state(localized_sim, "li").v ≈ δ^2 / 2 atol = bracket_width
     end
+end
 
+function library_servo_loop()
     @testset "the servo loop saturates its controller, leaves the limit and settles on its reference (§13.7)" begin
         @test build(servo_loop(true); activations = (Float64, ServiceDual)) isa Build
         sim = Simulation(servo_loop(true); h_max = 1//100)
@@ -847,4 +855,12 @@ function test_library_continuous()
         step!(non_localized_sim; t_plus = 40.0)
         @test signal(non_localized_sim, "plant") ≈ 1.0 atol = 1e-3
     end
+end
+
+function test_library_continuous()
+    library_continuous_allocations()
+    library_integrator_and_lag()
+    library_limited_integrator()
+    library_limited_double_integrator()
+    library_servo_loop()
 end
