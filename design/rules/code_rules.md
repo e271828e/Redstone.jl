@@ -558,6 +558,9 @@ folder before the repeat, since one compiled copy can be slow by itself
 Before a release, all three are compared against the previous release too, since
 small losses that no increment shows add up.
 
+Before a release, `design/tools/count_discards.jl` also counts the compiled
+functions that other packages discard. A package it marks is looked into first.
+
 **A change that adds something a user calls in a first session is timed with
 `design/tools/bench/first_session.jl`**, on a row it adds there. The script times
 each call on two models. What the first compiles and the second does not is code
