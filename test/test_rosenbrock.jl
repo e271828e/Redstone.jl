@@ -231,7 +231,7 @@ end
 coupled_pair(t, x) = [x[1] * x[2] * cos(t) - x[1]^2, sin(3t) * x[1] - 2x[2]^2]
 coupled_pair(t, x::SVector) = SVector(x[1] * x[2] * cos(t) - x[1]^2, sin(3t) * x[1] - 2x[2]^2)
 
-function test_rosenbrock()
+function rosenbrock_accuracy()
     @testset "a `Rodas5P` attempt's end, its error estimate and the controller's three factors are the published method's, against its classical form in `BigFloat` (§10.2, D-461, D-594, D-600)" begin
         h, t₀ = 0.25, 0.5
         # The state whose error decides falls from the first start and grows from the
@@ -309,7 +309,9 @@ function test_rosenbrock()
             @test end_error(rig, t_end, exact, Rodas5P(reltol = tol, abstol = 1e-3tol); kw...) < 30
         end
     end
+end
 
+function rosenbrock_duals_and_restores()
     @testset "the attempt loop, the Jacobian and the dense output allocate nothing, rejections included, at Float64 and at ServiceDual (§9.8, §10.2, D-594, D-595)" begin
         for T in (Float64, ServiceDual)
             deployed() = Model(everything_rig(), T; h_max = 1//20, Δt_base = 1//10,
@@ -436,7 +438,9 @@ function test_rosenbrock()
         end
         @test same_snapshots(logged_cells(cut), cells)
     end
+end
 
+function rosenbrock_step_control()
     @testset "a tick that kicks a fast state sends no step to the floor and fires no guard past the state's range, whatever `h_max` (§10.2, §10.4, D-594)" begin
         for rate in (1e3, 1e4, 1e5), kick in (0.01, 0.1, 1.0), h_max in (1//100, 10)
             # The default floor is `h_max/10^6`, which must be shorter than `1/rate`.
@@ -509,7 +513,9 @@ function test_rosenbrock()
         @test 0.2 < clocks[2] < 0.25
         @test clocks[1] ≈ clocks[2] atol = 1e-6
     end
+end
 
+function rosenbrock_jacobian()
     @testset "a `Source` into a fast lag keeps the order, since its output carries the partial of the clock (§10.2, §13.7, D-594, D-600)" begin
         exact(τ, t) = (sin(t) - τ * cos(t)) / (1 + τ^2)
         lagged(τ) = Group((; src = Source(sin), lag = FirstOrderLag(; τ, x0 = exact(τ, 0.0))); local_wires = ("src/y" => "lag/u",))
@@ -570,7 +576,9 @@ function test_rosenbrock()
         d = diagnostic(failure(() -> integrate!(model, 0.5)))
         @test d isa NonfiniteState && model.executor.cursor.attempt > 1 && passes[] == 0
     end
+end
 
+function rosenbrock_nonfinite_partials()
     partials_reported(sim) = [d for status in status_series(sim).status
                               for d in writer_status(status, "loop").recent if d isa NonfinitePartial]
     partial_episodes(sim) = writer_status(latest(sim), "loop").totals.nonfinite_partial
@@ -676,7 +684,9 @@ function test_rosenbrock()
         err = @test_logs (:warn, r"^StepFloor") failure(() -> step!(sim))
         @test err isa StepError{NonfiniteState} && err.cause.path == err.cursor.path == "b"
     end
+end
 
+function rosenbrock_failures()
     @testset "a throw inside a Jacobian evaluation names its component, and the stage after the Jacobian counts from the first (§13.4, D-595)" begin
         sim = Simulation(Group((; a = Expo(-1.0), b = HalfDual())); h_max = 1//10, algorithm = Rodas5P())
         init!(sim, at("b", set(x = 0.25)))
@@ -791,7 +801,9 @@ function test_rosenbrock()
             @test (model.executor.cursor.phase, model.executor.cursor.index) == (:jacobian, pass)
         end
     end
+end
 
+function rosenbrock_solver()
     @testset "the factorization and the solve agree with `\\`, through row swaps and absent couplings, at `Float64` and at a `Dual` (§10.2, D-594, D-598)" begin
         pivoting = [0.0 2.0 1.0; 1e-20 1.0 -3.0; 4.0 1.0 1.0]          # a zero pivot, then a tiny one
         full(n) = [sin(3.0i * j + i) + (n == 1) for i in 1:n, j in 1:n]
@@ -843,4 +855,14 @@ function test_rosenbrock()
         @test only(diagnostics(failure(() -> Rodas5P(reltol = 0.0)))) isa ArgumentInvalid
         @test proposes(Rodas5P())
     end
+end
+
+function test_rosenbrock()
+    rosenbrock_accuracy()
+    rosenbrock_duals_and_restores()
+    rosenbrock_step_control()
+    rosenbrock_jacobian()
+    rosenbrock_nonfinite_partials()
+    rosenbrock_failures()
+    rosenbrock_solver()
 end
