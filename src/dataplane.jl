@@ -749,7 +749,12 @@ _count_unmapped(bytes::Int) =
     # `Mmap`'s own finalizer unmaps, at exit too, so a run on another thread
     # when the process exits is not covered here.
     function _mapped(::Type{A}, dims::Tuple, bytes::Int) where {A<:Array}
-        array = Mmap.mmap(A, dims; shared = false)
+        array = try
+            Mmap.mmap(A, dims; shared = false)
+        catch err
+            # Julia 1.14's `Mmap` throws an `IOError` for a mapping the system refuses
+            err isa Base.IOError ? throw(OutOfMemoryError()) : rethrow()
+        end
         Threads.atomic_add!(LOG_MAPPED, bytes)
         finalizer(_ -> _count_unmapped(bytes), array.ref.mem)
         array
