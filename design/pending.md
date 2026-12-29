@@ -12,7 +12,7 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **The faults that the docstring pass found.** Two are left of six, each reproduced by a probe on
+- **The faults that the docstring pass found.** One is left of six, each reproduced by a probe on
   2026-12-29. They come first because one concerns chapters 5, 6 and 9 of the tutorial, which the user has yet
   to review.
   - **The tutorial's cascade passes a code of the wrong sign** from `q_ctl` to `θ_ctl`. `q_ctl` has negative
@@ -22,12 +22,6 @@ item changes what the spec says, the spec edit is part of the item.
     The user ruled the cure on 2026-12-29. `q_ctl` is designed with positive gains, and its command is negated
     before it reaches the elevator, so its code needs no change. The standby's `δe_track` is then negated on its
     way to `q_ctl`, and `cruise` starts the integral term of `q_ctl` at `-δe`. Not started.
-  - **A device whose `unblock!` closes what it sends on loses the final snapshot** (§12.4). `_tail!` wakes the
-    devices and calls each `unblock!` at once. A sender that closes its socket there lost the final snapshot in
-    20 runs of 20, on one thread and on four, with a message of 8 bytes. With the default `unblock!` it lost
-    none. The throw counts as shutdown, so nothing is reported. §12.4 says that publishing first "guarantees
-    that output devices can flush the true final state", which does not hold for such a device. The cure needs a
-    ruling, in the tail or in the contract of `unblock!`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

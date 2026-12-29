@@ -11579,7 +11579,9 @@ device task or the loop itself ends first.
 3. Unblock device-specific blocking calls. The hook is `unblock!(device)`,
    default no-op. A network input's override closes its own socket, which
    raises in the blocked task. The framework wrapper catches that raise and
-   treats it as shutdown ([D-402][d-402]). A remote peer's end-of-transmission
+   treats it as shutdown ([D-402][d-402]). **The hook never closes what the loop
+   sends on** ([D-602][d-602]), since that would cut the final snapshot on its way
+   out. A remote peer's end-of-transmission
    message (EOT) is therefore an optional courtesy of the wire protocol, never
    the mechanism shutdown relies on.
 4. Loop bodies exit. The exit is the author's own `while running(handle)`
@@ -11640,7 +11642,10 @@ a step starts. Stop requests are checked at
 ([§13.5][s13-5]).
 
 The final snapshot goes out before the status is set. Publishing first
-guarantees that output devices can flush the true final state. The status in
+puts the true final state in reach of every output device. The wait that the stop
+wakes returns it, and `latest` holds it for a loop that was busy with an earlier one.
+Whether it is sent is the device's part. A device whose `unblock!` leaves its sending
+resource open has until the join's cap to send it ([D-602][d-602]). The status in
 that terminal snapshot carries the run's cumulative diagnostic counters
 ([§11.8][s11-8]), the warning account of a run nobody watched, complete up to
 that snapshot's own step, whose start took the cells. **What the tail itself produces is folded into
@@ -17164,7 +17169,9 @@ For periphery authors and consumers:
   `unblock!` override or timeouts. Voluntary exit is returning. There are
   three canonical shapes. Timer-poll sleeps, polls and stages. Source-driven
   blocks on your socket, and `unblock!` closes it. Boundary-driven calls
-  `wait_next_snapshot`, gathers and sends. A forgotten predicate check
+  `wait_next_snapshot`, gathers and sends, and needs no `unblock!`. A device that does
+  both reads and sends on separate sockets, since an `unblock!` that closes the
+  sending one cuts the final snapshot ([D-602][d-602]). A forgotten predicate check
   surfaces as `DeviceJoinTimeout` with your device's name. A stall surfaces as
   a stale [heartbeat](#g-heartbeat). End every task that your `loop` starts before it
   returns, since the framework knows only its own ([§12.4][s12-4], [D-571][d-571]).
@@ -20480,6 +20487,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-598]: log.md#d-598--step-a-model-at-a-dual-under-every-method-with-partials-that-are-the-derivative-of-its-run
 [d-599]: log.md#d-599--warn-at-the-deployment-of-a-pinned-output-that-can-hide-a-dependence-from-an-implicit-method
 [d-600]: log.md#d-600--take-an-implicit-methods-derivative-by-the-time-from-the-same-seeded-passes-and-let-source-walk
+[d-602]: log.md#d-602--leave-the-final-snapshots-send-to-the-device-whose-unblock-never-closes-what-it-sends-on
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

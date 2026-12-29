@@ -138,7 +138,7 @@ may be out of its safe state. The run, or its shutdown, goes on.
 """
 shutdown!(::AbstractDevice) = nothing
 
-# Design: §11.6, §12.4, §12.4(3), D-402, D-567.
+# Design: §11.6, §12.4, §12.4(3), D-402, D-567, D-602.
 # `_unblocks` compares with this default through `which` to find an override.
 """
     unblock!(dev::AbstractDevice) -> Nothing
@@ -149,11 +149,16 @@ Make the [device](@ref g-device)'s loop return from its own blocking call once
 `unblock!` is one of a device's three optional hooks, beside [`init!`](@ref) and
 [`shutdown!`](@ref). The default does nothing. Define it for a device whose
 [`loop`](@ref) blocks in a call of its own, such as a socket read, to make that
-call return, for example by closing the socket. A loop that blocks only in
-[`wait_next_snapshot`](@ref) needs none, since a stop wakes that wait.
+call return, for example by closing the socket it reads from. A loop that blocks only
+in [`wait_next_snapshot`](@ref) needs none, since a stop wakes that wait.
+
+Never close what the loop sends on. A loop that the stop has just woken may still be
+sending the final [snapshot](@ref g-snapshot), and closing its socket cuts that send
+with no report. A device that only sends needs no `unblock!`. One that also reads
+does so on a socket of its own, and `unblock!` closes that one.
 
 The framework calls it as the run shuts down, after the final
-[snapshot](@ref g-snapshot) is published. The call runs on the task that advances
+snapshot is published. The call runs on the task that advances
 the simulation, not on the device's, and no timeout bounds it, so it must return
 promptly. It can come after the device's `shutdown!`, where the loop ended earlier
 in the run, or at the same time as it. Close only what is open, and guard a
