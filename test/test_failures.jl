@@ -254,7 +254,7 @@ shifting_guard(c::ShiftingGuard, (; x, u)) = c.guard(x.q, u.arm)
 shifting_handler(::ShiftingGuard, (; x, m)) = (m = (k = m.k + 1, at = x.q),)
 state_events(c::ShiftingGuard) = (fire = StateEvent(shifting_guard, shifting_handler; c.localized),)
 
-function failures_runtime()
+function failures_phases()
     @testset "the cursor names the last phase and no component after a quiet step (§13.4, D-502)" begin
         sim = Simulation(feedback_model(); h_max = 1//50)
         init!(sim, set(u = (ref = 0.0,)))
@@ -460,7 +460,9 @@ function failures_runtime()
         @test err isa StepError && err.t_entry == 0.2    # step 3 throws at its half step
         @test latest(sim).t == 0.2 && termination(sim).t == 0.2
     end
+end
 
+function failures_inconsistent_models()
     @testset "an interrupt inside a model's step leaves it not consistent and arrives wrapped (§13.4, §12.6, D-527)" begin
         # The flag says whether the stores are a settled boundary, whatever cut
         # the step, so the checkpoint is refused after an interrupt as after any
@@ -611,7 +613,9 @@ function failures_runtime()
         init!(sim)
         @test lifecycle(sim) === :initialized
     end
+end
 
+function failures_interrupts()
     @testset "an interrupt thrown inside a step ends the run errored under its StepError (§12.4, §13.4)" begin
         # The synchronous throw stands in for the one Julia forces after repeated
         # Ctrl-C, which no test can produce. The step's catch wraps it like any
@@ -726,7 +730,9 @@ function failures_runtime()
             @test !sigint_pending()                     # consumed at the catch, never raised
         end
     end
+end
 
+function failures_rendering_and_sweep()
     @testset "the rendering states the step and the reproduction (§13.4, §13.2, D-577)" begin
         sim = Simulation(fed(Tripwire(0.05), "arm"); h_max = 1//10)
         init!(sim, set(u = (in = true,)))
@@ -1279,7 +1285,10 @@ struct BrokenPort end
 Redstone._write_input!(::BrokenPort, value) = error("the drain failed")
 
 function test_failures()
-    failures_runtime()
+    failures_phases()
+    failures_inconsistent_models()
+    failures_interrupts()
+    failures_rendering_and_sweep()
     failures_conformance()
     failures_pointer_twin()
 end
