@@ -1,0 +1,55 @@
+A. x' = -λ(x - cos t) over 2 s, one tick a second: attempts, and the end error in tolerances
+  λ=1e+03 tol=1e-03 through Source  Rodas5P  attempts   1154  error    0.0616
+  λ=1e+03 tol=1e-03 through Source  BS3      attempts    798  error     0.333
+  λ=1e+03 tol=1e-03 t in the flow   Rodas5P  attempts      2  error   0.00154
+  λ=1e+03 tol=1e-06 through Source  Rodas5P  attempts  40836  error    0.0897
+  λ=1e+03 tol=1e-06 through Source  BS3      attempts   1183  error     0.383
+  λ=1e+03 tol=1e-06 t in the flow   Rodas5P  attempts     11  error    0.0251
+  λ=1e+05 tol=1e-03 through Source  Rodas5P  attempts      2  error   0.00737
+  λ=1e+05 tol=1e-03 t in the flow   Rodas5P  attempts      2  error  1.81e-05
+  λ=1e+05 tol=1e-06 through Source  Rodas5P  attempts 351141  error    0.0682
+  λ=1e+05 tol=1e-06 t in the flow   Rodas5P  attempts      2  error    0.0181
+B. a model at ServiceDual under Rodas5P, built, initialized and run for 1 s
+  Source(cos) into a lag     Rodas5P refused or throws: DiagnosticError: 1 diagnostics   ConformanceFailure: `s`: y_state returns `y`::ForwardDiff.Dual{Redstone.ServiceTag, Float64, 8}, declared Float64 — if this leaf participates in differentiation, remove its `Pinned`
+  Source(cos) into a lag     BS3     runs, x = 0.618855
+  a loop through Freeze      Rodas5P refused or throws: DiagnosticError: 1 diagnostics   ConformanceFailure: `f`: y_feedthrough returns `y`::ForwardDiff.Dual{Redstone.ServiceTag, Float64, 8}, declared Float64 — if this leaf participates in differentiation, remove its `Pinned`
+  a loop through Freeze      BS3     runs, x = 0.683838
+  a loop through a plain Fn  Rodas5P runs, x = 0.68394
+  a loop through a plain Fn  BS3     runs, x = 0.683838
+  t in the flow              Rodas5P runs, x = 0.618263
+  t in the flow              BS3     runs, x = 0.618855
+C. ticked plants of 4 states, 10 ms ticks, 2 s: attempts a tick, the longest run of rejections in a step,
+   and the steps that spent the attempt budget, at the default floor and at h_min = 1e-10
+  PI        tol=1e-03 λT=   10 floor default attempts a tick   1.88  longest rejections  2  budget spent   0 (budget 7)
+  PI        tol=1e-03 λT=   10 floor low     attempts a tick   1.88  longest rejections  2  budget spent   0 (budget 7)
+  PI        tol=1e-03 λT=  100 floor default attempts a tick   8.70  longest rejections  7  budget spent  49 (budget 7)
+  PI        tol=1e-03 λT=  100 floor low     attempts a tick   9.19  longest rejections  7  budget spent  49 (budget 7)
+  PI        tol=1e-03 λT= 1000 floor default attempts a tick   2.71  longest rejections  7  budget spent  15 (budget 7)
+  PI        tol=1e-03 λT= 1000 floor low     attempts a tick   2.87  longest rejections  7  budget spent  15 (budget 7)
+  PI        tol=1e-03 λT=10000 floor default attempts a tick   1.16  longest rejections  7  budget spent   1 (budget 7)
+  PI        tol=1e-03 λT=10000 floor low     attempts a tick   1.17  longest rejections  7  budget spent   1 (budget 7)
+  PI        tol=1e-06 λT=   10 floor default attempts a tick  10.14  longest rejections  3  budget spent   0 (budget 7)
+  PI        tol=1e-06 λT=   10 floor low     attempts a tick  10.14  longest rejections  3  budget spent   0 (budget 7)
+  PI        tol=1e-06 λT=  100 floor default attempts a tick  17.65  longest rejections  7  budget spent   1 (budget 7)
+  PI        tol=1e-06 λT=  100 floor low     attempts a tick  17.66  longest rejections  7  budget spent   1 (budget 7)
+  PI        tol=1e-06 λT= 1000 floor default attempts a tick  24.59  longest rejections  7  budget spent  98 (budget 7)
+  PI        tol=1e-06 λT= 1000 floor low     attempts a tick  25.57  longest rejections  7  budget spent  98 (budget 7)
+  PI        tol=1e-06 λT=10000 floor default attempts a tick  27.12  longest rejections  7  budget spent 181 (budget 7)
+  PI        tol=1e-06 λT=10000 floor low     attempts a tick  28.98  longest rejections  7  budget spent 181 (budget 7)
+  bang-bang tol=1e-03 λT=   10 floor default attempts a tick   2.89  longest rejections  2  budget spent   0 (budget 7)
+  bang-bang tol=1e-03 λT=   10 floor low     attempts a tick   2.89  longest rejections  2  budget spent   0 (budget 7)
+  bang-bang tol=1e-03 λT=  100 floor default attempts a tick   3.56  longest rejections  5  budget spent   0 (budget 7)
+  bang-bang tol=1e-03 λT=  100 floor low     attempts a tick   3.56  longest rejections  5  budget spent   0 (budget 7)
+  bang-bang tol=1e-03 λT= 1000 floor default attempts a tick   5.55  longest rejections  7  budget spent  33 (budget 7)
+  bang-bang tol=1e-03 λT= 1000 floor low     attempts a tick   5.88  longest rejections  7  budget spent  33 (budget 7)
+  bang-bang tol=1e-03 λT=10000 floor default attempts a tick   5.55  longest rejections  7  budget spent  33 (budget 7)
+  bang-bang tol=1e-03 λT=10000 floor low     attempts a tick   5.88  longest rejections  7  budget spent  33 (budget 7)
+  bang-bang tol=1e-06 λT=   10 floor default attempts a tick   6.79  longest rejections  3  budget spent   0 (budget 7)
+  bang-bang tol=1e-06 λT=   10 floor low     attempts a tick   6.79  longest rejections  3  budget spent   0 (budget 7)
+  bang-bang tol=1e-06 λT=  100 floor default attempts a tick   7.51  longest rejections  4  budget spent   0 (budget 7)
+  bang-bang tol=1e-06 λT=  100 floor low     attempts a tick   7.51  longest rejections  4  budget spent   0 (budget 7)
+  bang-bang tol=1e-06 λT= 1000 floor default attempts a tick   7.96  longest rejections  6  budget spent   0 (budget 7)
+  bang-bang tol=1e-06 λT= 1000 floor low     attempts a tick   7.96  longest rejections  6  budget spent   0 (budget 7)
+  bang-bang tol=1e-06 λT=10000 floor default attempts a tick   9.31  longest rejections  7  budget spent  33 (budget 7)
+  bang-bang tol=1e-06 λT=10000 floor low     attempts a tick   9.84  longest rejections  7  budget spent  33 (budget 7)
+opus exit 0

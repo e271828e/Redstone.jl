@@ -1,0 +1,7 @@
+N11, 1 - sqrt(level) from an empty tank:
+N07, x' = e1 - (0, 0, 0.1 atan(x3, x1)) from rest: the state and the Jacobian after each of the first steps
+  t = 0.001  x = [0.0010000000000000085, 0.0, 0.0]
+  the Jacobian of the last attempt, row 3: [0.0, 0.0, 0.0]
+  t = 0.011  x = [0.01100000000000003, 0.0, 0.0]
+  t = 0.111  x = [0.11100000000000057, 0.0, 0.0]
+  t = 1  x = [1.0000000000000115, 0.0, 0.0]

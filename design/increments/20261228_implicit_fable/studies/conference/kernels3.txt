@@ -1,0 +1,8 @@
+chain    4  both 0.176 µs  fable 0.18 µs  fable/both 1.019  quartiles (0.994, 1.029)  solutions differ by 0.0
+chain   12  both 1.029 µs  fable 1.072 µs  fable/both 1.042  quartiles (1.035, 1.047)  solutions differ by 0.0
+chain   48  both 6.385 µs  fable 9.742 µs  fable/both 1.526  quartiles (1.505, 1.535)  solutions differ by 0.0
+chain  100  both 20.719 µs  fable 54.344 µs  fable/both 2.623  quartiles (2.611, 2.634)  solutions differ by 0.0
+full     4  both 0.178 µs  fable 0.181 µs  fable/both 1.014  quartiles (1.005, 1.023)  solutions differ by 0.0
+full    12  both 1.083 µs  fable 1.078 µs  fable/both 0.996  quartiles (0.988, 1.001)  solutions differ by 0.0
+full    48  both 9.797 µs  fable 9.771 µs  fable/both 0.997  quartiles (0.994, 1.002)  solutions differ by 0.0
+full   100  both 54.899 µs  fable 54.843 µs  fable/both 0.999  quartiles (0.996, 1.003)  solutions differ by 0.0

@@ -1,0 +1,8 @@
+Test Summary: | Pass  Total  Time
+declare       |   64     64  0.5s
+Test Summary: | Pass  Total  Time
+precompile    |    8      8  4.9s
+
+Redstone: 17101 assertions, 17099 passed, 1 failed, 1 errored, 0 broken, in 38 files and 186.8 s
+Slowest, from its call to its result: trace 49 s, adaptive 47 s, show 39 s, devices 38 s, build 25 s
+Failed: library_sources

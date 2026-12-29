@@ -1,0 +1,20 @@
+angle, near rest in u and w  δ 0.0001   ref 0.905 | Rodas5P 0.001: 0.0329 tol, 20 steps | BS3 0.001: 0.176 tol, 22 steps | Rodas5P 1.0e-6: 0.011 tol, 46 steps | BS3 1.0e-6: 0.472 tol, 108 steps
+angle, near rest in u and w  δ 1.0e-7   ref 0.55 | Rodas5P 0.001: 1.6e-5 tol, 28 steps | BS3 0.001: 0.128 tol, 15 steps | Rodas5P 1.0e-6: 0.0162 tol, 38 steps | BS3 1.0e-6: 0.172 tol, 40 steps
+angle, near rest in u and w  δ 1.0e-10  ref 0.11 | Rodas5P 0.001: 211.0 tol, 21 steps <<< | BS3 0.001: 0.0107 tol, 14 steps | Rodas5P 1.0e-6: 1.27e-5 tol, 33 steps | BS3 1.0e-6: 0.482 tol, 27 steps
+angle, near rest in u and w  δ 1.0e-14  ref 0.000497 | Rodas5P 0.001: 69.2 tol, 22 steps <<< | BS3 0.001: 0.00157 tol, 13 steps | Rodas5P 1.0e-6: 15200.0 tol, 48 steps <<< | BS3 1.0e-6: 0.136 tol, 25 steps
+angle, near rest in w        δ 0.0001   ref 0.756 | Rodas5P 0.001: 0.724 tol, 19 steps | BS3 0.001: 0.109 tol, 23 steps | Rodas5P 1.0e-6: 0.0412 tol, 49 steps | BS3 1.0e-6: 0.348 tol, 113 steps
+angle, near rest in w        δ 1.0e-7   ref 0.451 | Rodas5P 0.001: 0.131 tol, 20 steps | BS3 0.001: 0.209 tol, 16 steps | Rodas5P 1.0e-6: 0.436 tol, 36 steps | BS3 1.0e-6: 0.0571 tol, 41 steps
+angle, near rest in w        δ 1.0e-10  ref 0.0437 | Rodas5P 0.001: 1.28e-7 tol, 21 steps | BS3 0.001: 0.0171 tol, 15 steps | Rodas5P 1.0e-6: 1.21e-5 tol, 33 steps | BS3 1.0e-6: 0.461 tol, 28 steps
+angle, near rest in w        δ 1.0e-14  ref 0.0011 | Rodas5P 0.001: 2.68e-9 tol, 16 steps | BS3 0.001: 0.00247 tol, 14 steps | Rodas5P 1.0e-6: 3.75e-6 tol, 22 steps | BS3 1.0e-6: 0.211 tol, 27 steps
+angle, near rest in u        δ 0.0001   ref 2.22e-7 | Rodas5P 0.001: 6.65e-13 tol, 4 steps | BS3 0.001: 2.22e-13 tol, 4 steps | Rodas5P 1.0e-6: 4.21e-9 tol, 5 steps | BS3 1.0e-6: 2.22e-10 tol, 5 steps
+angle, near rest in u        δ 1.0e-7   ref 4.44e-7 | Rodas5P 0.001: 4.44e-13 tol, 4 steps | BS3 0.001: 4.44e-13 tol, 4 steps | Rodas5P 1.0e-6: 2.44e-9 tol, 5 steps | BS3 1.0e-6: 4.44e-10 tol, 5 steps
+angle, near rest in u        δ 1.0e-10  ref 2.22e-7 | Rodas5P 0.001: 4.44e-13 tol, 4 steps | BS3 0.001: 2.22e-13 tol, 4 steps | Rodas5P 1.0e-6: 8.65e-9 tol, 5 steps | BS3 1.0e-6: 2.22e-10 tol, 5 steps
+angle, near rest in u        δ 1.0e-14  ref 2.22e-7 | Rodas5P 0.001: 6.65e-13 tol, 4 steps | BS3 0.001: 2.22e-13 tol, 4 steps | Rodas5P 1.0e-6: 5.77e-9 tol, 5 steps | BS3 1.0e-6: 2.22e-10 tol, 5 steps
+angle driven, near rest      δ 0.0001   ref 47.3 | Rodas5P 0.001: 0.000618 tol, 22 steps | BS3 0.001: 0.0347 tol, 21 steps | Rodas5P 1.0e-6: 0.00382 tol, 52 steps | BS3 1.0e-6: 1.38 tol, 100 steps
+angle driven, near rest      δ 1.0e-7   ref 80.4 | Rodas5P 0.001: 0.000217 tol, 36 steps | BS3 0.001: 0.036 tol, 18 steps | Rodas5P 1.0e-6: 0.00385 tol, 59 steps | BS3 1.0e-6: 1.65 tol, 55 steps
+angle driven, near rest      δ 1.0e-10  ref 166.0 | Rodas5P 0.001: 2.19 tol, 22 steps | BS3 0.001: 0.0288 tol, 19 steps | Rodas5P 1.0e-6: 0.00371 tol, 65 steps | BS3 1.0e-6: 1.57 tol, 47 steps
+angle driven, near rest      δ 1.0e-14  ref 98.5 | Rodas5P 0.001: 0.719 tol, 23 steps | BS3 0.001: 0.0305 tol, 19 steps | Rodas5P 1.0e-6: 157.0 tol, 56 steps <<< | BS3 1.0e-6: 1.58 tol, 47 steps
+nearly empty tank            δ 0.0001   ref 0.177 | Rodas5P 0.001: 0.00243 tol, 16 steps | BS3 0.001: 0.0319 tol, 24 steps | Rodas5P 1.0e-6: 0.0151 tol, 40 steps | BS3 1.0e-6: 0.139 tol, 134 steps
+nearly empty tank            δ 1.0e-7   ref 0.177 | Rodas5P 0.001: 0.000537 tol, 22 steps | BS3 0.001: 0.0295 tol, 26 steps | Rodas5P 1.0e-6: 0.0118 tol, 51 steps | BS3 1.0e-6: 0.139 tol, 143 steps
+nearly empty tank            δ 1.0e-10  ref 0.178 | Rodas5P 0.001: 0.000558 tol, 35 steps | BS3 0.001: 0.0277 tol, 28 steps | Rodas5P 1.0e-6: 0.0203 tol, 65 steps | BS3 1.0e-6: 0.142 tol, 145 steps
+nearly empty tank            δ 1.0e-14  ref 0.178 | Rodas5P 0.001: 0.619 tol, 18 steps | BS3 0.001: 0.0297 tol, 29 steps | Rodas5P 1.0e-6: 0.0119 tol, 66 steps | BS3 1.0e-6: 0.142 tol, 147 steps

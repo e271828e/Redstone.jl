@@ -1,0 +1,39 @@
+--- base/src/library.jl	2026-12-29 01:21:20
++++ walk/src/library.jl	2026-12-29 10:40:06
+@@ -7,6 +7,10 @@
+ using LinearAlgebra: I
+ import ForwardDiff
+ 
++# Every `Dual` layer dropped.
++_plain(x) = x
++_plain(x::ForwardDiff.Dual) = _plain(ForwardDiff.value(x))
++
+ # The standard component library (§8.2, §13.5, §13.7, D-313, D-437, D-438),
+ # written as a user's component file is. The import list above is its whole
+ # reach into the parent.
+diff -ru base/src/library/junctions.jl walk/src/library/junctions.jl
+--- base/src/library/junctions.jl	2026-12-29 01:21:20
++++ walk/src/library/junctions.jl	2026-12-29 10:40:06
+@@ -396,7 +396,7 @@
+ x_init(::Freeze) = nothing
+ u_types(::Freeze{V}) where {V} = V
+ y_types(::Freeze{V}) where {V} = Pinned{V}
+-y_feedthrough(::Freeze, (; u)) = ForwardDiff.value.(u)
++y_feedthrough(::Freeze, (; u)) = _plain.(u)
+ 
+ # --- the stop request (§13.5, §13.7, D-316) -------------------------------------
+ 
+diff -ru base/src/library/sources.jl walk/src/library/sources.jl
+--- base/src/library/sources.jl	2026-12-29 01:21:20
++++ walk/src/library/sources.jl	2026-12-29 10:40:06
+@@ -66,8 +66,8 @@
+ (::Type{Source{V}})(f) where {V} = Source{V, typeof(f)}(f)
+ Source(f) = Source{Float64}(f)
+ x_init(::Source) = nothing
+-y_types(::Source{V}) where {V} = Pinned{V}
+-y_state(c::Source, (; t)) = c.f(ForwardDiff.value(t))
++y_types(::Source{V}) where {V} = V
++y_state(c::Source, (; t)) = c.f(t)
+ 
+ # --- the step (§2.3, §10.4, D-313) ----------------------------------------------
+ 

@@ -1,0 +1,10 @@
+B. a model at a `Dual`
+  plain   Rodas5P(reltol = 0.001, abstol = 1.0e-6)  P [0.002752 4.145e-6; 0.002515 3.788e-6] differences [0.002771 4.173e-6; 0.002532 3.813e-6], off by 0.0068 of the largest, 6.75 reltol
+  plain   Rodas5P(reltol = 1.0e-6, abstol = 1.0e-9)  P [0.002771 4.173e-6; 0.002532 3.813e-6] differences [0.002771 4.173e-6; 0.002532 3.813e-6], off by 1.9e-6 of the largest, 1.92 reltol
+  plain   DP5(reltol = 1.0e-6, abstol = 1.0e-9)  P [0.002771 4.173e-6; 0.002532 3.813e-6] differences [0.002771 4.173e-6; 0.002532 3.813e-6], off by 1.1e-6 of the largest, 1.13 reltol
+  Source  Rodas5P(reltol = 0.001, abstol = 1.0e-6)  FAILS: DiagnosticError: 1 diagnostics   ConformanceFailure: `s`: y_state returns `y`::ForwardDiff.Dual{Redstone.ServiceTag, Float64, 8}, declared Float64 — if this leaf participates in differentiation, remove its `Pinned`
+  Source  Rodas5P(reltol = 1.0e-6, abstol = 1.0e-9)  FAILS: DiagnosticError: 1 diagnostics   ConformanceFailure: `s`: y_state returns `y`::ForwardDiff.Dual{Redstone.ServiceTag, Float64, 8}, declared Float64 — if this leaf participates in differentiation, remove its `Pinned`
+  Source  DP5(reltol = 1.0e-6, abstol = 1.0e-9)  P [0.0003674 3.689e-7; 0.0003351 3.364e-7] differences [0.0003674 3.689e-7; 0.0003351 3.364e-7], off by 5.8e-7 of the largest, 0.577 reltol
+  Freeze  Rodas5P(reltol = 0.001, abstol = 1.0e-6)  FAILS: DiagnosticError: 1 diagnostics   ConformanceFailure: `g`: y_feedthrough returns `y`::ForwardDiff.Dual{Redstone.ServiceTag, Float64, 8}, declared Float64 — if this leaf participates in differentiation, remove its `Pinned`
+  Freeze  Rodas5P(reltol = 1.0e-6, abstol = 1.0e-9)  FAILS: DiagnosticError: 1 diagnostics   ConformanceFailure: `g`: y_feedthrough returns `y`::ForwardDiff.Dual{Redstone.ServiceTag, Float64, 8}, declared Float64 — if this leaf participates in differentiation, remove its `Pinned`
+  Freeze  DP5(reltol = 1.0e-6, abstol = 1.0e-9)  P [0.0001185 1.189e-7; 0.0001085 1.089e-7] differences [0.0004902 9.843e-7; 0.0004485 9.007e-7], off by 0.76 of the largest, 758000.0 reltol

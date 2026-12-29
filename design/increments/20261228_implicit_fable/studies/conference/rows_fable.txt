@@ -1,0 +1,28 @@
+parked, airspeed lag   Rodas5P 0.001  15019   steps, 135218  evaluations, error 0.01 tol
+parked, airspeed lag   BS3     0.001  11966   steps, 47870   evaluations, error 0.53 tol
+parked, airspeed lag   Rodas5P 1.0e-6  39098   steps, 361874  evaluations, error 0.21 tol
+parked, airspeed lag   BS3     1.0e-6  12302   steps, 49222   evaluations, error 0.47 tol
+parked, released at 1  Rodas5P 0.001  5053    steps, 45524   evaluations, error 0.0032 tol
+parked, released at 1  BS3     0.001  11964   steps, 47862   evaluations, error 0.31 tol
+parked, released at 1  Rodas5P 1.0e-6  11541   steps, 109613  evaluations, error 0.16 tol
+parked, released at 1  BS3     1.0e-6  12301   steps, 49226   evaluations, error 0.54 tol
+sqrt of a level        Rodas5P 0.001  17412   steps, 167825  evaluations, error 0.025 tol
+sqrt of a level        BS3     0.001  11932   steps, 47754   evaluations, error 0.16 tol
+sqrt of a level        Rodas5P 1.0e-6  123200  steps, 1111754 evaluations, error 0.19 tol
+sqrt of a level        BS3     1.0e-6  11938   steps, 47766   evaluations, error 0.56 tol
+edge, unguarded sqrt   Rodas5P 0.001  17412   steps, 167825  evaluations, error 0.025 tol
+edge, unguarded sqrt   BS3     0.001  11932   steps, 47754   evaluations, error 0.16 tol
+edge, unguarded sqrt   Rodas5P 1.0e-6  123200  steps, 1111754 evaluations, error 0.19 tol
+edge, unguarded sqrt   BS3     1.0e-6  11938   steps, 47766   evaluations, error 0.56 tol
+acos at 1              Rodas5P 0.001  17412   steps, 167825  evaluations, error 0.025 tol
+acos at 1              BS3     0.001  11932   steps, 47754   evaluations, error 0.16 tol
+acos at 1              Rodas5P 1.0e-6  123200  steps, 1111754 evaluations, error 0.19 tol
+acos at 1              BS3     1.0e-6  11938   steps, 47766   evaluations, error 0.56 tol
+equal states           Rodas5P 0.001  17398   steps, 167438  evaluations, error 0.059 tol
+equal states           BS3     0.001  11932   steps, 47750   evaluations, error 0.41 tol
+equal states           Rodas5P 1.0e-6  122995  steps, 1109801 evaluations, error 0.22 tol
+equal states           BS3     1.0e-6  11938   steps, 47766   evaluations, error 0.23 tol
+friction from rest     Rodas5P 0.001  30      steps, 299     evaluations, error 0.0071 tol
+friction from rest     BS3     0.001  11942   steps, 47770   evaluations, error 0.34 tol
+friction from rest     Rodas5P 1.0e-6  73      steps, 677     evaluations, error 0.043 tol
+friction from rest     BS3     1.0e-6  12017   steps, 48074   evaluations, error 0.23 tol

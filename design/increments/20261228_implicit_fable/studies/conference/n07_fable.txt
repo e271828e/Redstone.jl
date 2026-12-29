@@ -1,0 +1,16 @@
+angle of attack from rest  Rodas5P 0.001  4 steps, error 1.15e-11 tol
+angle of attack from rest  BS3     0.001  4 steps, error 0.0 tol
+angle of attack from rest  Rodas5P 1.0e-6  5 steps, error 5.55e-10 tol
+angle of attack from rest  BS3     1.0e-6  5 steps, error 0.0 tol
+angle, w driven            Rodas5P 0.001  17 steps, error 0.000314 tol
+angle, w driven            BS3     0.001  12 steps, error 0.0358 tol
+angle, w driven            Rodas5P 1.0e-6  38 steps, error 0.071 tol
+angle, w driven            BS3     1.0e-6  33 steps, error 1.69 tol
+1 - sqrt(level), empty     Rodas5P 0.001  17 steps, error 0.000794 tol
+1 - sqrt(level), empty     BS3     0.001  26 steps, error 0.0278 tol
+1 - sqrt(level), empty     Rodas5P 1.0e-6  53 steps, error 0.0131 tol
+1 - sqrt(level), empty     BS3     1.0e-6  144 steps, error 0.143 tol
+1 - sqrt(max(level,0))     Rodas5P 0.001  17 steps, error 0.000794 tol
+1 - sqrt(max(level,0))     BS3     0.001  26 steps, error 0.0278 tol
+1 - sqrt(max(level,0))     Rodas5P 1.0e-6  53 steps, error 0.0131 tol
+1 - sqrt(max(level,0))     BS3     1.0e-6  144 steps, error 0.143 tol

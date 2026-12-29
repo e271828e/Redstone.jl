@@ -1,0 +1,5 @@
+Source                            107 steps   warnings: none
+Source and a Step                 144 steps   warnings: none
+own component, unpinned           107 steps   warnings: none
+own component, pinned             107 steps   warnings: none
+own, unpinned, then Freeze        107 steps   warnings: FrozenOutput at f

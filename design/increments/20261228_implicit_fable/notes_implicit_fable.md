@@ -558,130 +558,165 @@ code on a stage of pinned inputs, and adds the route of `jacobian` and `rosenbro
 - The user said on 2026-12-29 that a conference with the other sandbox comes next,
   through a third session, `implicit-sandbox-fable-3`.
 
-## 11. Handover to the conference, 2026-12-29
+## 11. The conference, and the handover to the implementation, 2026-12-29
 
-`implicit-sandbox-fable-2` hands the unit to `implicit-sandbox-fable-3`. The unit
-is built, reviewed, documented and reported to the user. What is left is the
-conference with the other sandbox, and the merge if the user clears it.
+Written by `implicit-sandbox-opus-3` for `implicit-sandbox-opus-4`. The conference with the other sandbox is over.
+Both sides chose `Rodas5P`, and this branch is the base. The design below is agreed between the two sessions, and
+the user has ruled on the points named so. **It has never been built or run as a whole.** Delete this section when
+the work closes, and move what stands into the sections above.
 
 ### Read first, in order
 
-1. `~/.claude/CLAUDE.md`, and `AGENTS.md` at the worktree's root.
-2. This file, whole. Section 4 holds the rulings as they stand, with their reasons.
-   Sections 6 to 10 say how they got there.
-3. The docstring of `Rodas5P` (`src/deployment.jl`), then `src/rosenbrock.jl` and
-   `src/jacobian.jl`.
-4. D-594 to D-599 in `design/log.md`, and "The implicit backend" in §10.2.
-5. `design/reports/20261216_implicit_methods/report.md`. The ban on reading it ended
-   with the comparison of section 8.
-6. The `confer` skill, once the user calls the conference.
+1. `~/.claude/CLAUDE.md`, and `AGENTS.md` at the root.
+2. This section, then section 4, whose rulings it changes.
+3. `src/jacobian.jl`, `src/rosenbrock.jl` and `src/stepper.jl` here.
+4. `src/implicit.jl` and `test/test_implicit.jl` of the branch `implicit_opus` at `294eac78`, and D-595 of that
+   branch's log. Its worktree is `../Redstone.jl-worktrees/implicit_opus`.
+5. `design/rules/code_rules.md` whole, `increment_rules.md`, `spec_rules.md` and `log_rules.md`.
+6. `studies/conference/`, whose scripts run alike on any tree with `--project=<tree>/test`.
 
-### The state
+### What the user said
 
-- The branch `implicit-fable`, in `../Redstone.jl-worktrees/implicit_fable`. The gate
-  passed on `68f032fe`: 16888 of 16888 under the default flags and under
-  `--check-bounds=yes`, the examples 350 of 350, and the docs build. The logs are in
-  `implicit_fable_probes/gate/`. The only commit after it adds this section.
-- Master is merged in at `b8fe2673`. Nothing of the unit is on master or pushed.
-- No agent and no process of this session runs. The agents that built and reviewed
-  the unit answer only this session, so new work needs new agents.
+- On the three open choices, in these words. "The idea is clever, but I'm a bit reluctant to implementing a check
+  for such an rare scenario, especially considering that we are already covering it in the documentation. Even if it
+  doesn't slow down a step, it still adds a bit of code size and complexity." So nothing checks a pinned output that
+  follows the time, and the docs cover it. "Doesn't the `_drop_partials` function you showed above already do this?"
+  So no new mechanism drops the layers. "OK, add those as Unordered items to @design/pending.md", for the
+  fixed form and a better pass for rows that are not finite. That is `107ee623` on master.
+- That `Source`'s `f` must accept a `Dual`: "It is acceptable."
+- The rule on `Pinned` and `Freeze` is the user's idea, "as a rule (or at least a good modeling practice)". They have
+  not answered the wording proposed below.
+- Asked twice whether the work may start, the last time with `drop_partials` public as shown and with a new session
+  as the builder: "Either of you would need a /handover before launching, so either way works." This session read
+  it as leave to hand over and to build on this branch. **It clears no merge into master and no push.**
+- Earlier, and standing: O1 to O8 of section 1. "Please, try to keep your context below 450k."
 
-### What the user settled, and what they have not answered
+### The design, as changes to this branch
 
-- O1 to O8 in section 1 stand. The report was given on 2026-12-29 and has no answer
-  yet, so nothing is cleared to merge or push.
-- "When you are both finished, I will ask you to discuss your respective solutions
-  through the /confer skill." The user has not called it. Until they do, only
-  logistics pass between the two sandboxes.
-- "When the four remaining steps are done, please hand over to
-  `implicit-sandbox-fable-3` to prepare for the conference."
-- The other sandbox wrote that the user ruled that nothing of its work merges until
-  after the conference. The user did not say it to this session. Treat it as holding
-  here too.
-- Two choices wait on the user, and neither blocks the conference: a fixed form of
-  `Rodas5P`, and the exact partials of a model at a `Dual`.
+1. **`_drop_partials` becomes `drop_partials`**, public, with a docstring and a line in `docs/src/api.md`. The library
+   imports it from the parent (`src/library.jl`). It takes one leaf. `drop_partials.(v)` takes an array.
+2. **`Source` walks.** `y_types(::Source{V}) = V` and `y_state(c::Source, (; t)) = c.f(t)`.
+   **`Freeze` stays pinned and drops every layer.**
+3. **The Jacobian is at the model's scalar**, nested over a `Dual`, by `implicit_opus`'s `JacobianTag`,
+   `_jacobian_scalar`, `LeafCopies`, `_held_copies`, `_seed_slot` and `_finite_part`. The scratch shares the
+   model's mode stores (`compile`'s keyword `mstores`). `StateJacobian`, `ModeCopy` and the rest of the copies go.
+   **`implicit_opus`'s displaced pass does not come**, with its `lost`, `_displacement` and the caught throw.
+4. **The time is one more direction of the pass.** `_time_derivative!` goes. This replaces R4.
+5. **The matrix, the factorization and the solves are at the model's scalar.** The kernel is this branch's with
+   `iszero(factor) && continue` in the column loop. It compares the values of the pivots, not the `Dual`s. This
+   replaces R11: the partials of a model at a `Dual` are the derivative of the run computed.
+6. **A retry keeps the Jacobian**, told by `cursor.attempt > 1` and by no field. This replaces R3.
+7. **A stage that is not finite ends the attempt** at the strongest shrink. The model's code never meets it.
+8. **A door compiles the scratch's chunks** (`_compile_chunks!(stepper)`, called in `src/sim.jl` there).
+9. **`attempt!` ties the stepper's scalar to the model's**, `Model{T}`. `test_precompile.jl` says why.
+10. What stays: R1, R6 to R10, R12 and R13, both warnings, the fivefold rule, and the docs' limits.
+    `_zero_nonfinite!` drops what `_finite_part` drops, and reports by `_seconds`.
 
-### For the conference
+The wording proposed for the practice: "`Pinned` on a continuous output states that the value changes at events
+alone. To hide a real dependence, use `Freeze`." It adds the time to the annotation of 2026-10-06 on D-312, and it
+amends the third bullet of D-286. Exceptions: a struct, which `Freeze` does not admit, and a stage that strips its
+own state for foreign code. A foreign function of the time or of an input takes a `Freeze` before it.
 
-What this side can show with the most weight:
+### What the conference measured
 
-- R1, a method of order 5. The survey covered 34 methods, the laboratory 17 tableaus.
-  On the older report's own plant it takes 5.2 attempts a tick against 12.4 or more
-  for `ROS23`. The order also keeps a lightly damped mode that
-  a method of order 2 damps while it passes its error test.
-- R2, the seeded pass on a scratch executor that shares the model's cursor. It equals
-  `linearize`'s `A` to the bit, allocates nothing, and costs less than differences.
-- A step of the other methods is unchanged: no row marked in `compare.py`, and 12
-  hashed runs equal to the base's.
+All in `studies/conference/`, with the outputs beside the scripts. `opus` and `fable` in a name are the two branches,
+and `walk` is `implicit_opus` at `294eac78` with point 2 applied (`walk.patch`). `near_ode.jl` needs
+`--project` at `implicit_fable_probes/survey/env`. The `nansafe` runs take
+`JULIA_LOAD_PATH="@:<conference>/prefs:@stdlib"`. `probe3.jl` redefines `_time_derivative!`, so it is a record alone
+once point 4 is built. `leads.jl` takes `A`, `B` or `C`.
 
-Where this side is weakest, and should say so first:
+- `probe1`, `leads`: `implicit_opus` lost the time's derivative through `Source`, 6,725,671 steps to 203, refused
+  `Source` and `Freeze` at a `Dual`, and spent the attempt budget on ticked plants. Points 1, 2 and R10 answer them.
+- `probe3`: the difference by the time is noisy below `1e-8`, 412,189 attempts to 4,587 at `1e-11`.
+- `test1`, `rows`, `n07`: the displaced pass failed two cases. The rule was agreed before the numbers.
+- `kernels3`: the zero skip gains up to 2.6 times on a chain and costs nothing on a full matrix.
+- `near`, `near_ode`: **a fault with no sign and no cure.** Started at 1e-10 to 1e-14 beside a singular slope,
+  `Rodas5P` ends up to 15,200 tolerances off where `BS3` stays under one. The published method does it too. The
+  docstring owes a sentence and `pending.md` an item.
+- `pin`: an own component that pins a function of the time takes 953,582 steps to 107, with no warning. Through a
+  `Freeze` it takes as many, and `FrozenOutput` names the block.
+- `suite_walk`, `examples_walk`: with point 2 on `implicit_opus`, 17,099 of 17,101 and 350 of 350. Both failures are in
+  `test_library_sources.jl`, the assertion of the pin and a `Source` feeding a pinned entry.
 
-- **It pays late.** Against `BS3` at `1e-3` the fast rate times the tick period must
-  pass about 40 at 4 states, 100 at 12 and 200 at 50, and at least three times that
-  at `1e-6`. A structured factorization would change this, and none was tried.
-- **The fixed form was never weighed** until the comparison found it. It costs a
-  fifth at the middle of the range and has no error control.
-- **A hole in the Jacobian that no schema shows** gives no sign, and `Rodas5P` is no
-  W-method. A W-method holds its error better there, at about twice the cost.
-- **The partials at a `Dual` are approximate**, up to 38% off in one entry.
-- **R7 kept to J8's letter.** The second pass failed one count of four, 4.2 against
-  5. `nansafe_mode` then made it matter less.
-- **R10** is a rule of our own, tested on our models alone.
-- No flight model was run beyond the longitudinal example.
+### Corrections that the docs take
 
-What changed a ruling here, each time by a measurement: finite differences gave way
-to the seeded pass (R2), the refusal of a bad partial to a zero with a warning (R7),
-"`t < t_s`" to a jump on a boundary (F7), and "about 30" to figures by size.
+- "No step spends the attempt budget" holds for the nine models tested. At a rate times tick period of 1e4 steps
+  still spend it. That is an open item.
+- The 138 tolerances of a hidden coupling are the laboratory's. On the built code only cost was seen.
+- The docstring's nine evaluations an attempt become eight, and its break-even figures predate this change.
+- `implicit_opus`'s SDIRK rows came from the faulty `OrdinaryDiffEqSDIRK` 2.11.4. Cite the survey here alone.
+- A parked body costs up to 8 times `BS3`'s attempts without `nansafe_mode`.
 
-The things to ask of any rival: its attempts and errors on H1 to H5 and on the
-older plant at both tolerances, its behaviour with one coupling zeroed, the
-overshoot of its dense output after a tick, its first run, and what it adds to a
-step of `BS3`. The probes for ours are in `studies/`.
+### The next steps
 
-### Not tested, not run
+1. Merge master in, at `107ee623` or later. A trial merge has no conflict. Master's log ends at D-593, so
+   D-594 to D-599 stand. They are on no other branch that lands, so they are rewritten in place, not superseded.
+2. Set up `Manifest-v1.14.toml` (`code_rules.md`, "The gate"). This worktree has none.
+3. Build the design. Port the tests of `implicit_opus` that pin points 3 to 9, and its mutants for them
+   (`mutants_implicit.py`). Leave the tests of the displaced rows. Turn the two failing tests around.
+4. Run `studies/conference/` on the result. Expect `leads A` as on `walk`, `leads B` without a refusal and with the
+   partials of `implicit_opus`, `test1` as on this branch, and `near` unchanged.
+5. Read the spec for every passage on `Source`, `Freeze`, the pin, the time's derivative and partials at a `Dual`:
+   §7.2, §8.2, §9.2, §9.5, §10.2, §13.7 and §14.10, and the companions, `dual_model_uses.md` and
+   `library_inventory.md` first.
+6. `pending.md`: drop this branch's sub-bullets on the fixed form, on `nansafe_mode` and the second pass, and on the
+   exact partials, since master holds the first two and the design settles the third. Carry over `implicit_opus`'s item "What the stepper seam hands a
+   backend", with this branch's needs in it, the attempt's ordinal and the diagnostic cell.
+7. A cold review by a fresh agent that took no part, the Jacobian read as new code. Then the fixes, the closing check,
+   the battery, the three runs of the gate, the examples, `compare.py`, `count_discards.jl` under 1.14, and the
+   inspector against the new status kind (`AGENTS.md`, "Conventions").
+8. Report to the user, and wait for their clearance to merge and to push.
 
-- Paced and device runs under `Rodas5P`, and an interrupt inside a Jacobian.
-- Any model above 100 states, and a dear right-hand side on the built code.
-- `compare.py` on the final tip. It ran on `cfb1c85d`. The later changes to `src/`
-  are docstrings, messages, comments, citations and `_partials_enter`, which runs
-  once a deployment.
-- The status kind `nonfinite_partial` against the inspector, beyond a text search.
-- A jump delivered by an event. The one at a tick was probed.
+### Not run, and doubts
 
-### At the merge
+- The combined design, and the kernel at a `Dual`.
+- `cursor.attempt > 1` was read, not probed. `integrate_substep!` counts the attempts of each substep from 1
+  (`src/model.jl`). A start with no finite derivative returns before the Jacobian, so an attempt 2 can come with none
+  taken. It should return at the same place, since it starts from the same state. Pin that, and pin a new substep after
+  a localized event and after a notice.
+- A user's stage that drops one layer into a pinned output is refused at a `Dual` under `Rodas5P`. `drop_partials` is
+  the cure, and the docstring says so.
+- The cost of a run at a `Dual` with the nested scratch.
+- Models above 100 states, paced runs, and an interrupt inside a Jacobian.
 
-- The user clears it. Both branches of the sandboxes may use D-594 on, and
-  `julia-114` may land changes to `src/` on master first. Whichever merges second
-  renumbers its entries and their citations in `src/` and `test/`.
-- Merge master in, run the battery and the gate again on that tip.
-- A push from master as it stands also publishes `9ef0b0f5` and `b8fe2673`, which are
-  other work.
-- The section on stiff models of the user guide is owed in `pending.md`.
+### Decisions this session made itself
+
+Taking the work to this side, `drop_partials` in this unit and not in `pending.md`, the copies in
+`studies/conference/`, and the two items' wording on master.
 
 ### Traps
 
-- Every Julia run takes `--startup-file=no`. The user's startup file loads Revise,
-  under which two tests of `test_precompile.jl` fail.
-- `pgrep -fl julia` prints the command lines of the other sandbox. Use `pgrep julia`.
-- Stay out of `implicit_opus`, `implicit_opus_probes` and its increment's folder.
-- The harness refuses an agent's `Write` of a report `.md`.
-- The survey and the laboratory scale errors differently, by each state's range and by
-  the tolerance (`studies/redteam/report.txt`, section 3).
+By `implicit-sandbox-fable-3`, from reading the code:
 
-### Other sessions, and what was promised
+- `attempt!` is `@generated` from `_tableau(A)`. A change to the tableau's shape is not seen until the method is
+  generated again.
+- It sets `cursor.phase` and `cursor.index` by hand, since `_phase!` would clear the attempt's ordinal, which the
+  fivefold rule reads and the kept Jacobian will. A direct call from a test has the ordinal at 0.
+- `RungeKuttaStepper` and `implicit_opus`'s `_decide!(::AbstractStepper)` with `_estimate_start!` share the control
+  in two ways. Keep one, this branch's.
+- `first_session.jl` allows 100 ms of compilation that the image could hold, and the branch stands at 88.
+- The hashes of 12 runs of `RK4`, `Heun`, `BS3` and `DP5` equal the base's. Check them again.
+- The survivor `stale_jacobian` of `mutants_rosenbrock.py` skips the Jacobian on a retry, which becomes the design.
+- The inspector was checked for the kind `nonfinite_partial` by a text search alone.
 
-- The lock is `../Redstone.jl-worktrees/machine.lock`, taken by `mkdir` with the name
-  and PID in `holder`, and released in a `trap`. A quiet timing is asked of the others
-  first.
-- `implicit-sandbox-opus-3` holds the other sandbox.
-- `julia-114` has standing clearance for its batch under the lock, with two suites at
-  once and 2 workers each. No quiet window is promised to anyone.
-- `discard-counting` has finished.
+Every Julia run takes `--startup-file=no`. `pgrep -fl julia` prints other sessions' command lines, so use `pgrep julia`.
+
+### The other sessions
+
+- `implicit-sandbox-fable-3` released this branch and its worktree on 2026-12-29 and edits nothing here. It answers
+  questions on the base, and will check the result against the design above once the cold review is done. It asked
+  for the tip's hash when the work starts and when it is ready. It is near 340k of context.
+- `julia-114` has landed its work on master and has no run left. It said nothing is owed to it.
+- The machine lock is the folder `../Redstone.jl-worktrees/machine.lock`, taken by `mkdir`, with the name and PID in
+  `holder`, and released in a `trap`. Gates, mutants and timings take it. A quiet timing is asked of the others first.
+- A push from master also publishes `9ef0b0f5`, `b8fe2673`, `62568e39`, `f31bcf19`, `ef581bae` and `107ee623`.
 
 ### The scratch to clear when the unit closes
 
-This unit's own: the worktree `implicit_fable`, the branch `implicit-fable` once
-merged, `implicit_fable_probes/` (457 MB) and
-`~/.cache/redstone-bench/9ef0b0f5ef-cfb1c85dda-8f515ad7`. The mutant tool's cache,
-`~/.cache/redstone-mutants`, is shared. The other worktrees, `implicit_opus`,
-`julia_114` and `tutorial_baseline`, and the lock belong to others.
+- The worktrees `implicit_fable` and `implicit_opus`, and their two branches. **`implicit_opus` stays until its pieces and
+  tests are carried over**, and nothing else of it lands, D-594 and D-595 of its log included.
+- `implicit_fable_probes/`. Until the close, keep `survey/env` and `survey/patched`, the only copy of the patched SDIRK
+  package, `roslab/env`, `gate/`, `prototype/finish/fig2.jl`, `fig2_zero.jl` and `COMMON.md`.
+- `implicit_opus_probes/`.
+- `~/.cache/redstone-bench/9ef0b0f5ef-cfb1c85dda-8f515ad7` and `~/.cache/redstone-bench/9ef0b0f5ef-6cface8786-09c918b6`.
+- `~/.cache/redstone-mutants` is shared. `tutorial_baseline`, `streamline-handover` and the lock belong to others.

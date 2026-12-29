@@ -1,0 +1,147 @@
+nansafe_mode = true
+
+NATURAL CASES, to 1 s: error in tolerances, attempts, steps that spent the budget, the sign
+N01 quadratic drag norm(v)*v, at rest, pushed
+   Rodas5P  1e-03  error    0.0095  attempts       9  spent   0  warned
+   BS3      1e-03  error     0.135  attempts      15  spent   0  
+   Rodas5P  1e-06  error     0.124  attempts      16  spent   0  warned
+   BS3      1e-06  error      1.42  attempts      67  spent   0  
+N02 the same, at rest, unpushed
+   Rodas5P  1e-03  error         0  attempts       1  spent   0  warned
+   BS3      1e-03  error         0  attempts       1  spent   0  
+   Rodas5P  1e-06  error         0  attempts       1  spent   0  warned
+   BS3      1e-06  error         0  attempts       1  spent   0  
+N03 the same, in motion
+   Rodas5P  1e-03  error         0  attempts       1  spent   0  
+   BS3      1e-03  error         0  attempts       1  spent   0  
+   Rodas5P  1e-06  error         0  attempts       1  spent   0  
+   BS3      1e-06  error         0  attempts       1  spent   0  
+N04 scalar drag abs(v)*v, at rest
+   Rodas5P  1e-03  error    0.0095  attempts       9  spent   0  
+   BS3      1e-03  error     0.135  attempts      15  spent   0  
+   Rodas5P  1e-06  error     0.124  attempts      16  spent   0  
+   BS3      1e-06  error      1.42  attempts      67  spent   0  
+N05 drag as sqrt(u^2+w^2)*v, at rest
+   Rodas5P  1e-03  error    0.0095  attempts       9  spent   0  
+   BS3      1e-03  error     0.135  attempts      15  spent   0  
+   Rodas5P  1e-06  error     0.124  attempts      16  spent   0  
+   BS3      1e-06  error      1.42  attempts      67  spent   0  
+N06 drag q̄(v)*v/norm(v), at rest (the value is NaN)
+   no reference: StepError: NonfiniteState
+   Rodas5P  1e-03  THROWS StepError: NonfiniteState
+   BS3      1e-03  THROWS StepError: NonfiniteState
+   Rodas5P  1e-06  THROWS StepError: NonfiniteState
+   BS3      1e-06  THROWS StepError: NonfiniteState
+N07 angle of attack atan(w, u), at rest
+   Rodas5P  1e-03  error  1.19e-11  attempts       4  spent   0  warned
+   BS3      1e-03  error  3.33e-13  attempts       4  spent   0  
+   Rodas5P  1e-06  error  2.22e-10  attempts       5  spent   0  warned
+   BS3      1e-06  error  3.33e-10  attempts       5  spent   0  
+N08 the same times q̄, at rest
+   Rodas5P  1e-03  error  1.19e-11  attempts       4  spent   0  warned
+   BS3      1e-03  error  3.33e-13  attempts       4  spent   0  
+   Rodas5P  1e-06  error  2.22e-10  attempts       5  spent   0  warned
+   BS3      1e-06  error  3.33e-10  attempts       5  spent   0  
+N09 the same, in flight
+   Rodas5P  1e-03  error  2.37e-06  attempts      16  spent   0  
+   BS3      1e-03  error     0.308  attempts      45  spent   0  
+   Rodas5P  1e-06  error  7.78e-06  attempts      54  spent   0  
+   BS3      1e-06  error    0.0105  attempts     407  spent   0  
+N10 the same, u = 0, w = 1
+   Rodas5P  1e-03  error  0.000371  attempts       9  spent   0  
+   BS3      1e-03  error    0.0467  attempts      14  spent   0  
+   Rodas5P  1e-06  error    0.0112  attempts      17  spent   0  
+   BS3      1e-06  error     0.277  attempts      60  spent   0  
+N11 Torricelli 1 - sqrt(level), empty tank
+   Rodas5P  1e-03  error  0.000794  attempts      17  spent   0  warned
+   BS3      1e-03  error     0.029  attempts      28  spent   0  
+   Rodas5P  1e-06  error    0.0116  attempts      58  spent   0  warned
+   BS3      1e-06  error     0.139  attempts     144  spent   0  
+N12 the same guarded sqrt(max(level, 0))
+   Rodas5P  1e-03  error  0.000794  attempts      17  spent   0  warned
+   BS3      1e-03  error     0.029  attempts      28  spent   0  
+   Rodas5P  1e-06  error    0.0116  attempts      58  spent   0  warned
+   BS3      1e-06  error     0.139  attempts     144  spent   0  
+N13 the same, a full tank
+   Rodas5P  1e-03  error      0.38  attempts       4  spent   0  
+   BS3      1e-03  error      1.35  attempts       5  spent   0  
+   Rodas5P  1e-06  error      0.29  attempts       7  spent   0  
+   BS3      1e-06  error      4.79  attempts      20  spent   0  
+N14 orifice sign(dp)*sqrt(abs(dp)), dp = 0
+   Rodas5P  1e-03  error  0.000794  attempts      17  spent   0  warned
+   BS3      1e-03  error     0.029  attempts      28  spent   0  
+   Rodas5P  1e-06  error    0.0116  attempts      58  spent   0  warned
+   BS3      1e-06  error     0.139  attempts     144  spent   0  
+N15 spring norm(r) - 1, r = 0
+   Rodas5P  1e-03  error  2.05e-05  attempts       9  spent   0  warned
+   BS3      1e-03  error     0.153  attempts      17  spent   0  
+   Rodas5P  1e-06  error  0.000179  attempts      19  spent   0  warned
+   BS3      1e-06  error     0.388  attempts      84  spent   0  
+N16 power law max(x, 0)^0.7 at zero
+   Rodas5P  1e-03  error  0.000341  attempts      16  spent   0  warned
+   BS3      1e-03  error    0.0355  attempts      22  spent   0  
+   Rodas5P  1e-06  error   0.00682  attempts      46  spent   0  warned
+   BS3      1e-06  error     0.171  attempts     115  spent   0  
+N17 power law max(x, 0)^1.4 at zero
+   Rodas5P  1e-03  error  0.000724  attempts      12  spent   0  
+   BS3      1e-03  error     0.279  attempts      14  spent   0  
+   Rodas5P  1e-06  error   0.00671  attempts      25  spent   0  
+   BS3      1e-06  error     0.559  attempts      69  spent   0  
+N18 acos(x) at x = 1
+   Rodas5P  1e-03  error         0  attempts       1  spent   0  warned
+   BS3      1e-03  error         0  attempts       1  spent   0  
+   Rodas5P  1e-06  error         0  attempts       1  spent   0  warned
+   BS3      1e-06  error         0  attempts       1  spent   0  
+
+STIFF MODELS, 100 ticks of 10 ms: the largest error in tolerances over the ticks, attempts, steps that spent the budget, the sign
+P1 parked body, airspeed lag at 1e-4 s, kicked
+   Rodas5P  1e-03  error   0.00267  attempts    1505  spent   0  warned
+   BS3      1e-03  error     0.587  attempts    5960  spent   0  
+   Rodas5P  1e-06  error  0.000941  attempts    3808  spent   0  warned
+   BS3      1e-06  error     0.397  attempts   22566  spent   0  
+P2 the same, pushed off rest at 0.5 s by `t ≥ 0.5`
+   Rodas5P  1e-03  error       3.8  attempts    1417  spent   0  warned
+   BS3      1e-03  error      1.21  attempts    5402  spent   0  
+   Rodas5P  1e-06  error      15.2  attempts    3600  spent   0  warned
+   BS3      1e-06  error     0.684  attempts   18652  spent   0  
+P3 rigid body at rest, drag, actuator at 1e4 rad/s
+   Rodas5P  1e-03  error   0.00292  attempts    1168  spent   0  warned
+   BS3      1e-03  error      4.62  attempts    5229  spent   0  
+   Rodas5P  1e-06  error   0.00522  attempts    3064  spent   0  warned
+   BS3      1e-06  error      1.46  attempts   17793  spent   1  
+P4 tank that empties, behind a valve at 1e4 rad/s
+   Rodas5P  1e-03  error    0.0126  attempts    1299  spent   0  
+   BS3      1e-03  error      1.23  attempts    4563  spent   0  
+   Rodas5P  1e-06  error    0.0201  attempts    3060  spent   0  
+   BS3      1e-06  error      4.31  attempts   13335  spent   0  
+A1 the body parked, released at the tick of 0.5 s by a discrete output
+   Rodas5P  1e-03  error   0.00401  attempts    1386  spent   0  warned
+   BS3      1e-03  error      1.21  attempts    5388  spent   0  
+   Rodas5P  1e-06  error    0.0012  attempts    3515  spent   0  warned
+   BS3      1e-06  error     0.684  attempts   18575  spent   0  
+A2 a lag at 1e-4 s on the square root of a root input at zero
+   Rodas5P  1e-03  error   0.00299  attempts    1202  spent   0  
+   BS3      1e-03  error      1.12  attempts    4638  spent   0  
+   Rodas5P  1e-06  error   0.00116  attempts    3035  spent   0  
+   BS3      1e-06  error     0.693  attempts   13000  spent   0  
+A3 the same on sqrt(t), from a clock at zero
+   Rodas5P  1e-03  error    0.0012  attempts    1149  spent   0  
+   BS3      1e-03  error      1.85  attempts    4400  spent   0  
+   Rodas5P  1e-06  error   0.00146  attempts    2621  spent   0  
+   BS3      1e-06  error     0.761  attempts   10302  spent   0  
+A4 the same on sqrt(0t), a clock's term that stays at zero
+   Rodas5P  1e-03  error   0.00299  attempts    1202  spent   0  
+   BS3      1e-03  error      1.12  attempts    4638  spent   0  
+   Rodas5P  1e-06  error   0.00116  attempts    3035  spent   0  
+   BS3      1e-06  error     0.693  attempts   13000  spent   0  
+A5 two bodies at rest at equal positions, a lag at 1e-4 s on their distance
+   Rodas5P  1e-03  error   0.00267  attempts    1505  spent   0  warned
+   BS3      1e-03  error     0.587  attempts    5960  spent   0  
+   Rodas5P  1e-06  error  0.000941  attempts    3808  spent   0  warned
+   BS3      1e-06  error     0.397  attempts   22566  spent   0  
+A6 the same, three bodies evenly spaced, the lag on norm(r1 - 2r2 + r3)
+   Rodas5P  1e-03  error   0.00267  attempts    1505  spent   0  warned
+   BS3      1e-03  error     0.587  attempts    5960  spent   0  
+   Rodas5P  1e-06  error  0.000941  attempts    3808  spent   0  warned
+   BS3      1e-06  error     0.397  attempts   22566  spent   0  
+exit 0

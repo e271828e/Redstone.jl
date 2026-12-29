@@ -1,0 +1,10 @@
+A. forcing by Source or in the component: boundaries, evaluations Float64/Dual, floor reports, error of x and z
+  λ 100.0 tol 0.001 | t Rodas5P 44 (398/44) fl 0 err 5.2e-5 | t DP5 361 (2585/0) fl 0 err 1.7e-6 | u Rodas5P 44 (398/44) fl 0 err 5.2e-5 | u DP5 361 (2585/0) fl 0 err 1.7e-6
+  λ 100.0 tol 1.0e-6 | t Rodas5P 319 (3089/343) fl 0 err 2.3e-8 | t DP5 1151 (8087/0) fl 0 err 2.4e-8 | u Rodas5P 319 (3089/343) fl 0 err 2.3e-8 | u DP5 1151 (8087/0) fl 0 err 2.4e-8
+  λ 100.0 tol 1.0e-9 | t Rodas5P 1587 (15185/1687) fl 0 err 2.0e-11 | t DP5 4358 (30571/0) fl 0 err 3.7e-11 | u Rodas5P 1587 (15185/1687) fl 0 err 2.0e-11 | u DP5 4358 (30571/0) fl 0 err 3.7e-11
+  λ 10000.0 tol 0.001 | t Rodas5P 40 (371/41) fl 0 err 2.7e-5 | t DP5 30241 (211731/0) fl 0 err 1.7e-5 | u Rodas5P 40 (371/41) fl 0 err 2.7e-5 | u DP5 30241 (211731/0) fl 0 err 1.7e-5
+  λ 10000.0 tol 1.0e-6 | t Rodas5P 210 (2072/230) fl 0 err 1.9e-8 | t DP5 30004 (213705/0) fl 0 err 1.3e-8 | u Rodas5P 210 (2072/230) fl 0 err 1.9e-8 | u DP5 30004 (213705/0) fl 0 err 1.3e-8
+  λ 10000.0 tol 1.0e-9 | t Rodas5P 6783 (70022/7780) fl 0 err 3.6e-11 | t DP5 76008 (532135/0) fl 0 err 3.9e-11 | u Rodas5P 6783 (70022/7780) fl 0 err 3.6e-11 | u DP5 76008 (532135/0) fl 0 err 3.9e-11
+  λ 1.0e6 tol 0.001 | t Rodas5P 41 (389/43) fl 0 err 2.4e-5 | u Rodas5P 41 (389/43) fl 0 err 2.4e-5
+  λ 1.0e6 tol 1.0e-6 | t Rodas5P 220 (2306/256) fl 0 err 8.1e-9 | u Rodas5P 220 (2306/256) fl 0 err 8.1e-9
+  λ 1.0e6 tol 1.0e-9 | t Rodas5P 740 (6995/777) fl 0 err 2.9e-11 | u Rodas5P 740 (6995/777) fl 0 err 2.9e-11

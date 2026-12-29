@@ -1,0 +1,12 @@
+N11, 1 - sqrt(level) from an empty tank:
+StepError: in `c` x_deriv, integration stage 4 of the step from t = 0.0 (t = 0.0009769306725060716):
+  replay!(sim2, trc); step!(sim2; t_until = 0.0); step!(sim2) reproduces it
+  cause: DomainError with -0.0003360320740681794:
+sqrt was called with a negative real argument but will only return a complex result if called with a complex argument. Try sqrt(Complex(x)).
+  the Jacobian at the throw: [-17578.879212707147;;]  lost [1]
+N07, x' = e1 - (0, 0, 0.1 atan(x3, x1)) from rest: the state and the Jacobian after each of the first steps
+  t = 0.001  x = [0.0010000000000000074, 0.0, 0.0009657725918962797]
+  the Jacobian of the last attempt, row 3: [6.1765457743979394e7, -0.0, -6.396865686833506e7]
+  t = 0.00335  x = [0.0033463935905046318, 0.0, 0.0008648139314970598]
+  t = 0.00499  x = [0.004986378730983182, 0.0, 0.0008314790144278961]
+  t = 0.00798  x = [0.007978477684196707, 0.0, 0.0007935115004731515]
