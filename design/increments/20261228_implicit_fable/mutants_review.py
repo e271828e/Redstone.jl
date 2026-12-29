@@ -25,8 +25,12 @@ MUTANTS = [
     dict(name="factors_not_swapped", tests=["rosenbrock"], edits=[(R, "for col in 1:n\n                system[j, col], ", "for col in j:n\n                system[j, col], ")]),
     # the warning of a declared zero
     dict(name="stage_one_unwarned", tests=["rosenbrock"], edits=[(D, "((y_state, ports.stage1), (y_feedthrough, ports.stage2))", "((y_feedthrough, ports.stage2),)")]),
-    dict(name="state_reader_unwarned", tests=["rosenbrock"], edits=[(D, "any(in((:x, :u)),", "any(in((:u,)),")]),
+    dict(name="state_reader_unwarned", tests=["rosenbrock"], edits=[(D, ":x in fields || :u in fields", ":u in fields")]),
     dict(name="flag_output_warned", tests=["rosenbrock"], edits=[(D, "any(L -> L <: AbstractFloat, cell_types(seeded[port]))", "any(L -> !(L <: ForwardDiff.Dual), cell_types(seeded[port]))")]),
+    dict(name="pinned_inputs_warned", tests=["rosenbrock"], edits=[(D, ":u in fields && _partials_enter(entry.declared)", ":u in fields")]),
+    dict(name="one_walking_input_unwarned", tests=["rosenbrock"], edits=[(D, "any(feedthrough_faces(declared)) do face", "all(feedthrough_faces(declared)) do face")]),
+    dict(name="open_input_unwarned", tests=["rosenbrock"], edits=[(D, "!isconcretetype(seeded) || ", "")]),
+    dict(name="pinned_open_input_warned", tests=["rosenbrock"], edits=[(D, "        _is_marker(declared.ins[face]) && return false\n", "")]),
     # what moved to the shared stepper
     dict(name="bs3_shrinks_fivefold", tests=["adaptive", "stepper", "lattices", "localization"], edits=[(S, "pi_memory = 0.4 / 3, strongest_from = typemax(Int))", "pi_memory = 0.4 / 3, strongest_from = 2)")]),
     dict(name="dp5_shrinks_fivefold", tests=["adaptive", "stepper", "lattices", "localization"], edits=[(S, "pi_memory = 0.04, strongest_from = typemax(Int))", "pi_memory = 0.04, strongest_from = 2)")]),

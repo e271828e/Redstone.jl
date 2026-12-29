@@ -124,6 +124,14 @@ y_types(::Dipstick) = (shown = Pinned{Float64}, low = Bool, level = Float64)
 y_state(::Dipstick, (; x)) = (shown = ForwardDiff.value(x), low = x < 0.5, level = x)
 x_deriv(::Dipstick, (; x)) = -x
 
+# A stateless block that holds its output still, as a C table declares itself, over two
+# inputs declared `A` and `B`.
+struct PinnedTable{A,B} <: AbstractComponent end
+x_init(::PinnedTable) = nothing
+u_types(::PinnedTable{A,B}) where {A,B} = (a = A, b = B)
+y_types(::PinnedTable) = Pinned{Float64}
+y_feedthrough(::PinnedTable, (; u)) = ForwardDiff.value(u.a) * ForwardDiff.value(u.b)
+
 # A lag whose flow throws on a negative input.
 struct Nonnegative <: AbstractComponent end
 x_init(::Nonnegative) = 0.0
@@ -509,6 +517,17 @@ function test_rosenbrock()
         deployment = @test_logs (:warn, r"^FrozenOutput") Deployment(single(Dipstick()); h_max = 1, algorithm = Rodas5P())
         d = only(warnings(deployment))
         @test (d.path, d.port, d.stage) == ("c", :shown, :y_state)
+        # nothing is lost behind pinned inputs, and one input that can carry partials is enough
+        deployed(A, B) = Deployment(Group((; src = Source(sin), table = PinnedTable{A,B}());
+            local_wires = ("src/y" => "table/a", "src/y" => "table/b")); h_max = 1, algorithm = Rodas5P())
+        for still in (Pinned{Float64}, Pinned{AbstractFloat})
+            @test isempty(warnings(@test_logs deployed(Pinned{Float64}, still)))
+        end
+        for walking in (Float64, Union{Float64,ForwardDiff.Dual})
+            deployment = @test_logs (:warn, r"^FrozenOutput") deployed(Pinned{Float64}, walking)
+            d = only(warnings(deployment))
+            @test (d.path, d.port, d.stage) == ("table", :y, :y_feedthrough)
+        end
     end
 
     @testset "a singular system is a rejection before any stage meets a state that is not finite, and the next length has another (§10.2)" begin

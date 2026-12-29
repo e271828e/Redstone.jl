@@ -28,5 +28,5 @@ MUTANTS = [
     dict(name="strongest_at_once", tests=T, edits=[(S, "strongest_from = 2)", "strongest_from = 1)")]),
     dict(name="gains_of_order_3", tests=T, edits=[(S, "pi_error = 0.7 / 5, pi_memory = 0.4 / 5", "pi_error = 0.7 / 3, pi_memory = 0.4 / 3")]),
     dict(name="no_warning", tests=T, edits=[(D, "algorithm isa Rodas5P ? _frozen_outputs(build, algorithm) : Diagnostic[]", "Diagnostic[]")]),
-    dict(name="warns_of_a_source", tests=T, edits=[(D, "any(in((:x, :u)), bundle_names(stage, entry.declared, entry.tier, ())) || continue", "")]),
+    dict(name="warns_of_a_source", tests=T, edits=[(D, ":x in fields || :u in fields && _partials_enter(entry.declared) || continue", "")]),
 ]

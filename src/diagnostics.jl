@@ -1640,8 +1640,8 @@ message(d::EmptyGreedyClaim) =
 # Design: §10.2, §14.10.
 """
 A real leaf of a continuous output that never carries partials, from a stage that takes
-the state or an input, under a method that solves with the state's Jacobian. A dependence
-through it reads as zero there.
+the state or an input that can carry them, under a method that solves with the state's
+Jacobian. A dependence through it reads as zero there.
 """
 @diagnostic struct FrozenOutput <: Warning
     path::String
@@ -1650,8 +1650,8 @@ through it reads as zero there.
     method::Symbol
 end
 message(d::FrozenOutput) =
-    "$(_at_port(d.path, d.port)): `$(d.stage)` takes the state or an input, and this output never " *
-    "carries partials, so `$(d.method)` reads as zero any dependence through it — where the state " *
+    "$(_at_port(d.path, d.port)): `$(d.stage)` takes the state or an input that can carry partials, " *
+    "and this output never does, so `$(d.method)` reads as zero any dependence through it — where the state " *
     "drives it on a fast path the steps shorten or the run goes wrong without a sign; drop the " *
     "`Pinned`, or ignore this where the output changes at events alone (§10.2)"
 

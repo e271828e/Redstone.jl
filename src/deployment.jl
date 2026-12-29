@@ -477,35 +477,37 @@ DP5(; reltol::Real = 1e-3, abstol::Real = 1e-6) = DP5(reltol, abstol)
 Steinebach's Rosenbrock method of order 5 with an embedded order-4 error
 estimate, an implicit method for stiff models.
 
-Pass it as the `algorithm` keyword of [`Deployment`](@ref). It suits a small model with
-a state much faster than the rest, whose explicit steps stability holds short. Where the
-rate of the fastest state times the period between [ticks](@ref g-tick) is under about 30,
-[`BS3`](@ref) is cheaper, and with a hundred states or more it often stays so.
+Pass it as the `algorithm` keyword of [`Deployment`](@ref). It suits a model with a state
+much faster than the rest, whose explicit steps stability holds short. Where the transient
+of that state does not matter, first try to replace the state by its steady value, and keep
+an explicit method. Otherwise take the product of the fastest state's rate and the period
+between [ticks](@ref g-tick). The method pays against [`BS3`](@ref) from a product of about
+20 at a few states, and of 100 to 200 at fifty. The figure is lower where the model is dear
+to evaluate, and higher at a tight tolerance.
 
 Each [attempt](@ref g-attempt) evaluates the model nine times, and once more at
 [`ServiceDual`](@ref) for every eight states, to take the Jacobian of the state's
-derivative. It then solves a dense linear system eight times. A model that cannot be
-evaluated at a `Dual` is refused when its [`Model`](@ref) is constructed, with the
-diagnostics that [`linearize`](@ref) gives it.
+derivative. It then solves a dense linear system eight times. A stage that calls BLAS on a
+workspace takes Julia's generic fallback in the Jacobian, which is slower. A model that
+cannot be evaluated at a `Dual` is refused when its [`Model`](@ref) is constructed, with
+the diagnostics that [`linearize`](@ref) gives it.
 
 The Jacobian must be right for the method to be accurate. An output declared
 [`Pinned`](@ref) carries no partials, so a dependence on the state through it is missing
 there. The deployment warns `FrozenOutput` for each such output of a stage that takes the
-state or an input. A `ForwardDiff.value` inside a component hides a dependence that
-nothing can name.
+state or an input that can carry partials. It does not see a `ForwardDiff.value` inside a
+component, and the steps then shorten without a warning.
 
 A function with no finite slope at a point gives partials there that are not finite, as
-`norm(v)` does at rest, or the square root of an input or of the clock at zero. Each is
-read as zero, and so are the partials of the same derivative that it spoils. The run warns
-`NonfinitePartial` with the state whose derivative has them. The error test still holds the
-steps to the tolerance, but while the fault lasts they can be shorter than an explicit
-method's. A fast lag of the speed of a body at rest took 1.7 times the attempts of
-[`BS3`](@ref) at the default tolerance and 8 times at `reltol = 1e-6`.
+`norm(v)` does at rest, or the square root of an input or of the clock at zero. They are
+read as zero, with those of the same derivative that they spoil, and the run warns
+`NonfinitePartial` with the state whose derivative it is. The error test still holds the
+steps to the tolerance, but they can be shorter than an explicit method's. A fast lag of
+the speed of a body at rest took 8 times the attempts of [`BS3`](@ref) at `reltol = 1e-6`.
 
-The first cure is ForwardDiff's preference `nansafe_mode`, which keeps the partials that
-such a function would spoil. A second of such a lag took 2 steps with it, against 5131
-without, at the default tolerance. Put these lines in the `Project.toml` of the project you
-run in, and start a new session.
+First set ForwardDiff's preference `nansafe_mode`, which keeps the partials that such a
+function would spoil. That lag then takes 5 steps a second. Put these lines in the
+`Project.toml` of the project you run in, and start a new session.
 
 ```toml
 [extras]
@@ -515,10 +517,10 @@ ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 nansafe_mode = true
 ```
 
-The setting can go in a `LocalPreferences.toml` beside it instead, under the header
-`[ForwardDiff]`, and the project still has to name ForwardDiff in its `[extras]` or
-`[deps]`. The function's own partials can stay not finite, and the run then still warns.
-The second cure is a function that is smooth there, as `sqrt(v⋅v + ε²)` is for `norm(v)`.
+A `LocalPreferences.toml` beside it can hold the setting instead, under `[ForwardDiff]`,
+and the `[extras]` line stays. The function's own partials can stay not finite, and the run
+then still warns. Where the steps stay short, write a function that is smooth there, as
+`sqrt(v⋅v + ε²)` is for `norm(v)`.
 
 A step's length is proposed, shaped and tested as under [`BS3`](@ref), against the same
 scale `abstol + reltol·max(|xₙ|, |xₙ₊₁|)`, and the first step after `init!` is estimated
@@ -534,9 +536,9 @@ Write a jump in a forcing as `t < t_s` or `t ≥ t_s`, so that a step that start
 the new value.
 
 A `Model` at a `Dual` takes the steps of its `Float64` twin, since the error test reads the
-values alone. The error of its partials falls with the square of the step. On the stiff
-models measured it stayed within `reltol` of each partial at the default tolerance, and
-reached 150 times that at `reltol = 1e-6`.
+values alone. Its partials are approximate. They are not the derivative of the computed run,
+as they are under an explicit method, and their error is of second order in the step. A
+shorter `h_max` reduces it.
 
 The method does not suit a [paced](@ref g-pacing) run, whose work per second it
 bounds only by `1 / h_min` steps.
@@ -774,7 +776,7 @@ end
 # The declared contract alone says it, so it derives no activation.
 """
 A `FrozenOutput` for each port of a continuous component with a real leaf that follows no
-scalar, from a stage whose bundle holds the state or an input.
+scalar, from a stage that takes the state or an input that can carry partials.
 """
 function _frozen_outputs(build::Build, algorithm::AbstractAlgorithm)
     diags = Diagnostic[]
@@ -782,7 +784,8 @@ function _frozen_outputs(build::Build, algorithm::AbstractAlgorithm)
         entry.tier === CONTINUOUS || continue
         seeded = contract_at(entry.declared.outs, entry.tier, ServiceDual)
         for (stage, names) in ((y_state, ports.stage1), (y_feedthrough, ports.stage2))
-            any(in((:x, :u)), bundle_names(stage, entry.declared, entry.tier, ())) || continue
+            fields = bundle_names(stage, entry.declared, entry.tier, ())
+            :x in fields || :u in fields && _partials_enter(entry.declared) || continue
             for port in names
                 any(L -> L <: AbstractFloat, cell_types(seeded[port])) &&
                     push!(diags, FrozenOutput(path = entry.path, port = port, stage = nameof(stage),
@@ -792,6 +795,15 @@ function _frozen_outputs(build::Build, algorithm::AbstractAlgorithm)
     end
     diags
 end
+
+# An input with no concrete type takes whatever its producer sends, partials included.
+"""Whether an input that a component's `y_feedthrough` takes can carry partials."""
+_partials_enter(declared::Declared) =
+    any(feedthrough_faces(declared)) do face
+        _is_marker(declared.ins[face]) && return false
+        seeded = retype_entry(ServiceDual, declared.ins[face])
+        !isconcretetype(seeded) || any(L -> L <: ForwardDiff.Dual, cell_types(seeded))
+    end
 
 # Design: §9.2, D-254.
 Deployment(root::AbstractComponent; kw...) = Deployment(build(root); kw...)
