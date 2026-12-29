@@ -19,10 +19,9 @@ fields hold the state.
 - `table`: the whole [signal table](@ref g-signal-table), every
   [cell](@ref g-cell) buffer copied.
 - `prior`: the event [priors](@ref g-prior).
-- `stepper`: what the integration method carries from one step to the next,
-  such as its next step's length, and `nothing` for a method that carries
-  nothing, `RK4()` and `Heun()` among them. Under [`BS3`](@ref), [`DP5`](@ref) and
-  [`Rodas5P`](@ref) it is the proposal and the controller's memory, two `Float64`s.
+- `stepper`: what the integration method carries from one [step](@ref g-step) to
+  the next, such as its next step's length, and `nothing` for a method that
+  carries nothing, `RK4()` and `Heun()` among them.
 - `t` and `t₀`: the clock's time and origin, the origin exact.
 - `deployment`: the [`Deployment`](@ref), compared as a value on restore, and
   through it the build, whose [fingerprint](@ref g-fingerprint) is compared with
@@ -31,6 +30,9 @@ fields hold the state.
 The boundary ordinal, the `land_at` instants and the time of the last
 [drain](@ref g-drain) belong to a run, so a [`Checkpoint`](@ref) carries them
 beside the state.
+
+Under [`BS3`](@ref), [`DP5`](@ref) and [`Rodas5P`](@ref), `stepper` is the
+proposal and the controller's memory, two `Float64`s.
 
 `t` is as the clock writes it. A [due](@ref g-due) instant and a fixed-step
 method's step end are the floats nearest their exact instants, so a typed
@@ -71,11 +73,13 @@ A [checkpoint](@ref g-checkpoint) holds these fields.
 
 - `state`: the model's state, a `Float64` [`ModelState`](@ref).
 - `boundary`: the ordinal the run's next boundary takes.
-- `land_at`: the instants no step of the run crosses, sorted.
+- `land_at`: the instants no [step](@ref g-step) of the run crosses, sorted.
 - `last_drain`: the time of the last drain whose inputs the state has seen, or
   `nothing` where none is known, as before a run's first step and in a run
-  opened from a bare `ModelState`. A replay from the checkpoint skips the
-  recorded batches up to it.
+  opened from a bare `ModelState`.
+
+A [replay](@ref g-replay) from the checkpoint skips the recorded
+[batches](@ref g-batch) up to `last_drain`.
 """
 struct Checkpoint
     state::ModelState{Float64}       # the model's state

@@ -90,13 +90,13 @@ which [merges](@ref g-coalescing) with what is already pending.
 
 A value under `deadzone` or `expo` takes the type `float` gives its datum
 field, so an integer becomes a `Float64` and a `Float32` stays one. A value
-under neither keeps its field's type. [`stage!`](@ref) refuses a value of
-another type than its face's, so the loop builds the datum at the faces'
-declared types, as in `(roll = Float64(axis),)`.
+under neither keeps its field's type. [`stage!`](@ref) discards a value of
+another type than its [face](@ref g-face)'s, so the loop builds the datum at the
+faces' declared types, as in `(roll = Float64(axis),)`.
 
 The loop idiom is `stage!(handle, map_input(datum, binding(handle))...)`, on the
-device's own task. Building the tuple allocates nothing when the table's
-[faces](@ref g-face) are `String`s, however many fields the datum carries.
+device's own task. Building the tuple allocates nothing when the table's faces
+are `String`s, however many fields the datum carries.
 
 Staged values are [levels](@ref g-levels-doctrine), never deltas. The device
 struct holds state across data, such as press counters or edge detection. The

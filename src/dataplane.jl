@@ -114,7 +114,7 @@ holds these fields.
 
 - `who`: the writer's name, as a port view's `incumbent` holds it.
 - `recent`: the diagnostics kept of those the writer reported since the previous
-  step's start, carried by this snapshot alone.
+  [step](@ref g-step)'s start, carried by this snapshot alone.
 - `suppressed`: the counts by [kind](@ref g-kind) of those that were not kept.
 - `totals`: the counts by kind since the run opened, which never decrease within
   it.
@@ -238,7 +238,7 @@ Batch(types::Vector{Any}) = Batch(Any[Base.RefValue{P}() for P in types], fill(f
 # While the word is busy its holder alone touches `pending`, which an empty word leaves
 # with no mark (see `_take_batch!`). What follows it is the loop's task's alone.
 """
-A rostered device, the harness writer or the loop, as a writer. It holds its write surface,
+A rostered device, the harness writer or the loop, as a writer, with its write surface,
 its staging cell and diagnostic cell, and what the loop took from the two.
 """
 mutable struct Writer
@@ -317,8 +317,8 @@ end
 # yield or safepoint, so an ordinary interrupt cannot land in it. A forced one can, and
 # leaves the word busy for good. Only the loop inside a step passes `waits = false`.
 """
-Swap the pending batch into `writer.taken`, or return `false` with nothing pending. A stage
-in flight is waited out under `waits`, and else counts as nothing.
+Swap the pending batch into `writer.taken`, or return `false` with nothing pending, a stage
+in flight waited out under `waits` and else counted as nothing.
 """
 function _take_batch!(writer::Writer, waits::Bool)
     fill!(writer.taken.touched, false)
@@ -542,16 +542,18 @@ A snapshot carries the whole signal table, [root inputs](@ref g-root-input)
 included. Address a signal exactly as in the live table, by its
 [component](@ref g-component)'s path and a [leaf address](@ref g-leaf-address)
 that starts with the name of an output or an input there. The name of an input
-reads the cell that feeds it, a root input or the feeding component's port.
-Leave the name out to read a [bare](@ref g-bare-contract) port, the port `y`. An
-[assembly](@ref g-assembly)'s own path addresses its output and input faces. The
-empty path addresses the root inputs and the outputs the root exports, or a
+reads the [cell](@ref g-cell) that feeds it, a root input or the feeding
+component's [port](@ref g-port). Leave the name out to read a
+[bare](@ref g-bare-contract) port, the port `y`. An [assembly](@ref g-assembly)'s
+own path addresses its output and input [faces](@ref g-face). The empty path
+addresses the root inputs and the outputs the root exports, or a
 [primitive](@ref g-primitive) root's own ports. For several values in one call,
 see [`gather`](@ref).
 
 The read is safe from any task, a running simulation's included, on a snapshot
-from [`latest`](@ref) on the simulation or from `copy`. A device's own snapshot
-is read on the task that takes it, since the handle's next take rewrites it.
+from [`latest`](@ref) on the simulation or from `copy`. A
+[device](@ref g-device)'s own snapshot is read on the task that takes it, since
+the handle's next take rewrites it.
 
 A path naming no component is refused as `PathResolution`, and any other
 miss as `ReadResolution`, as on the live table.

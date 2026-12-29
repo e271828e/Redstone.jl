@@ -1679,9 +1679,9 @@ other exception the loop lets escape reaches the framework as a `DeviceCrash`,
 apart from the cases [`loop`](@ref) lists.
 
 `MalformedDatum` is a warning, which never throws. The report is counted in the
-reporting device's [`WriterStatus`](@ref) from the next
-step's start, or in the
-[termination record](@ref g-termination-record)'s residue past the last one.
+reporting device's [`WriterStatus`](@ref) from the next [step](@ref g-step)'s
+start, or in the [termination record](@ref g-termination-record)'s residue past
+the last one.
 """
 struct MalformedDatum <: Warning
     cause::Any

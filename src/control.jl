@@ -16,7 +16,7 @@ in its `source` field. Each source is a struct whose fields say how the run
 ended, and there are five.
 
 - [`EndTimeReached`](@ref): the run stood at or past its `t_end` at a
-  step's start.
+  [step](@ref g-step)'s start.
 - [`ModelRequestedStop`](@ref): an honoured [stop request](@ref g-stop-request)
   ended the run, and the source names the requester.
 - [`ControlRequestedStop`](@ref): the calling code, a [device](@ref g-device) or
@@ -36,7 +36,7 @@ abstract type TerminationSource end
     EndTimeReached
 
 The termination source of a run that stood at or past its `t_end` at a
-step's start.
+[step](@ref g-step)'s start.
 
 It carries no fields. The
 [termination record](@ref g-termination-record)'s own `t` is the time reached,
@@ -104,8 +104,10 @@ A source holds these fields.
 - `device`: the device's [roster](@ref g-roster) label, such as `"device 1 (Pad)"`.
 - `how`: `:returned` when its [`loop`](@ref) returned, `:crashed` when `loop` threw,
   `:init_failed` when its [`init!`](@ref) threw, or `:unavailable` when the run left it
-  out, its task from an earlier run being still alive. The error of a crash or a failed
-  `init!` is in the `DeviceCrash` diagnostic the device reported.
+  out, its task from an earlier run being still alive.
+
+The error of a crash or of a failed `init!` is in the `DeviceCrash` diagnostic that the
+framework reports into the device's [diagnostic cell](@ref g-diagnostic-cell).
 """
 struct DeviceDeparted <: TerminationSource
     device::String
@@ -119,13 +121,14 @@ end
 The termination source of a run aborted by a failure inside the loop.
 
 `LoopError` is the abnormal source. A run ends with it when the loop fails. A
-throw inside a step, whatever it throws, leaves the simulation
+throw inside a [step](@ref g-step), whatever it throws, leaves the simulation
 `errored`, and the previous [snapshot](@ref g-snapshot) is the run's final one.
 The `ClockLimit` that [`step!`](@ref) names is such a throw. A fault outside
 the step leaves the simulation `stopped` at its last settled
-[boundary](@ref g-boundary). A single Ctrl-C never lands inside a step, so it ends the run as a
-stop. The throw Julia forces after repeated Ctrl-C can cut a step, and that
-step ends the run with a `LoopError` that wraps the `InterruptException`.
+[boundary](@ref g-boundary). A single Ctrl-C never lands inside a step, so it
+ends the run as a stop. The throw Julia forces after repeated Ctrl-C can cut a
+step, and that step ends the run with a `LoopError` that wraps the
+`InterruptException`.
 
 `exception` holds the failure as the loop caught it. From inside a step it is a
 wrapper whose `cause` is the raw error or the failed check's diagnostic, beside

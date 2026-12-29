@@ -9,18 +9,24 @@
 """
     step!(model::Model, hooks::StepHooks = NoHooks(); land_at = Inf) -> Bool
 
-Advance the model by one step, and settle every [boundary](@ref g-boundary) in it.
+Advance the model by one [step](@ref g-step), and settle every
+[boundary](@ref g-boundary) in it.
 
 A step starts with `step_start!(hooks)`, before the model touches any state, and
 then integrates. A fixed-step method takes the distance from one
 [due](@ref g-due) instant to the next in the fewest equal steps the deployment's
-`h_max` allows. An adaptive method, such as [`BS3`](@ref), takes the step its
-error controller proposes, between the deployment's `h_min` and `h_max`, the
-distance to the next due instant divided equally. A run's first step is estimated
-from the model instead, and is no longer than `h_max_start`. With no discrete
-[component](@ref g-component) a fixed step is `h_max` long and an adaptive one is
-the proposal. At a due instant the discrete components due there run their
-stages and updates.
+[`h_max`](@ref g-h_max) allows. An adaptive method, such as [`BS3`](@ref), takes
+the step its error controller proposes, between the deployment's `h_min` and
+`h_max`, the distance to the next due instant divided equally. A run's first step
+is estimated from the model instead, and is no longer than `h_max_start`. With no
+discrete [component](@ref g-component) a fixed step is `h_max` long and an
+adaptive one is the proposal. At a due instant the discrete components due there
+run their stages and updates.
+
+A step that would end more than 4 ulps past `land_at` is cut there. An adaptive
+method can reject the cut length, and the step can then end short of the instant.
+An instant the clock has reached, to 4 ulps, has no effect. `NaN` is refused as
+`ArgumentInvalid`.
 
 A [localized](@ref g-localized) event adds a boundary at its time
 [`t*`](@ref g-t), which divides the step and never ends it. The step closes at
@@ -51,10 +57,7 @@ where nothing is discrete.
 
 # Keywords
 
-- `land_at`: an instant the step does not cross, a real, or `Inf` for none. A
-  step that would end more than 4 ulps past it is cut there. An adaptive method can
-  reject the cut length, and the step can then end short of the instant. One the clock
-  has reached, to 4 ulps, has no effect. `NaN` is refused as `ArgumentInvalid`.
+- `land_at`: an instant the step does not cross, a real, or `Inf` for none.
 """
 step!(model::Model, hooks::StepHooks = NoHooks(); land_at = Inf) =
     run_step!(model, hooks, _land_at_value(land_at), false)
@@ -240,8 +243,8 @@ end
 
 # Design: §10.4, D-261, D-317, D-446, D-452, D-582, D-583.
 """
-Return the `t*` of the earliest event over the substep of length `h` from `t`, its state left
-in `xbuf`, or `t_end` where none localizes. `localizations` counts the step's earlier `t*`.
+Return the `t*` of the earliest event over the substep of length `h` from `t`, past the step's
+`localizations` earlier ones, its state left in `xbuf`, or `t_end` where none localizes.
 """
 function _localize!(model::Model, t, h, t_end, step_length::Float64, localizations::Int)
     executor, stepper, events = model.executor, model.stepper, model.executor.events
@@ -308,8 +311,8 @@ end
 
 # Design: §10.4, §10.6, D-583.
 """
-Record a fault of the event or state `i` in the step `step`, and return whether it opens an
-episode. `last_faults` holds the last step with a fault of each.
+Record a fault of the event or state `i` in the step `step` in `last_faults`, the last step
+with a fault of each, and return whether it opens an episode.
 """
 function _opens_episode!(last_faults::Vector{Int}, i::Int, step::Int)
     opens = last_faults[i] < step - 1

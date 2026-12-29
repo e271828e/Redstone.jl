@@ -80,11 +80,9 @@ end
 
 # Design: §10.2, §13.4, D-594.
 # No stage then evaluates the model at a state that is not finite. A singular system comes
-# here too, by its first stage.
-"""
-Reject the attempt, whose `stage` from the state `x` is not finite, at the strongest shrink.
-Its end takes what is not finite, for the floor's acceptance to refuse.
-"""
+# here too, by its first stage. The end takes what is not finite, for the floor's acceptance
+# to refuse.
+"""Reject the attempt, whose `stage` from the state `x` is not finite, at the strongest shrink."""
 function _reject_nonfinite!(stepper::RosenbrockStepper, x::Vector, stage::Vector, h, attempt::Int)
     stepper.xnext .= x .+ stage
     _decide!(stepper, _seconds(h), Inf, attempt)

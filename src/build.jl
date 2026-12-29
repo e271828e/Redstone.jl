@@ -503,7 +503,7 @@ Each entry holds these fields.
 - `path`: the component's path.
 - `policies`: a `NamedTuple` from each event name, in declaration order, to the
   detection policy its [`StateEvent`](@ref) declares, `:non_localized` for a
-  [guard](@ref g-guard) checked at step [boundaries](@ref g-boundary) only, or
+  [guard](@ref g-guard) checked at [boundaries](@ref g-boundary) only, or
   `:localized` for one whose crossing is located in time.
 - `bundle`: the field names of the event bundle, `()` where the component
   declares no events.
@@ -532,8 +532,8 @@ construction raised, read with [`warnings`](@ref). `build` makes the
 first request and keeps it.
 
 Everything in a build is settled before [`Δt_base`](@ref g-dt_base) exists.
-The step bound `h_max`, `Δt_base` and the integration algorithm are the
-[`Deployment`](@ref)'s.
+The [step](@ref g-step) bound [`h_max`](@ref g-h_max), `Δt_base` and the
+integration algorithm are the [`Deployment`](@ref)'s.
 
 A build is immutable apart from its activation cache, whose insertion is safe
 across tasks. One build backs any number of deployments and [`Model`](@ref)s,
@@ -587,9 +587,9 @@ no grid chosen yet.
 classifies its components and type-checks the wires into the
 [`Structure`](@ref). The nominal evaluation [probes](@ref g-probe) every user
 function. It returns the [`Outputs`](@ref), the [`Events`](@ref) and the nominal
-activation. Nothing here needs `h_max`,
-[`Δt_base`](@ref g-dt_base) or the
-algorithm, which are the [`Deployment`](@ref)'s.
+activation. Nothing here needs [`h_max`](@ref g-h_max),
+[`Δt_base`](@ref g-dt_base) or the algorithm, which are the
+[`Deployment`](@ref)'s.
 
 A tree the build rejects is refused as one `DiagnosticError` that carries every
 diagnostic the failing step found, and the warnings raised so far. A build that

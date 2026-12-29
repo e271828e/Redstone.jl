@@ -25,8 +25,8 @@ function propose end
 # while `propose` is `Inf`, never under fixed steps. As an attempt does, it takes the
 # state buffer and the clock as scratch, and leaves its start in `start_point`.
 """
-Set a run's first proposal, no longer than `h_limit`, from the model at the clock,
-evaluated no more than `reach` ahead. Both are in seconds.
+Set a run's first proposal, no longer than `h_limit` seconds, from the model at the
+clock, evaluated no more than `reach` seconds ahead.
 """
 function start! end
 
@@ -275,7 +275,7 @@ end
 # Over the values alone. `max` keeps a `NaN`.
 """
 The largest error estimate of the last attempt over its scale, `Inf` past a nonfinite
-state. `h` is what the weights of the stages leave out, the step's length or 1.
+state, with `h` what the stages' weights leave out, the step's length or 1.
 """
 @generated function _scaled_error(stepper::RungeKuttaStepper{A}, h::Float64) where {A}
     quote

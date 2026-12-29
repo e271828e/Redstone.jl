@@ -28,7 +28,7 @@ opened from and every [batch](@ref g-batch) the loop applied since.
 
 [`trace`](@ref) builds one from the current run's [trace](@ref g-trace) at each
 call, and [`replay!`](@ref) takes one to re-drive a simulation. The value is
-detached from the run, so later steps never reach it. A trace
+detached from the run, so later [steps](@ref g-step) never reach it. A trace
 holds these fields.
 
 - `header`: the [`Checkpoint`](@ref) the run opened from, written once by the
@@ -38,9 +38,7 @@ holds these fields.
 - `batches`: one [record](@ref g-trace-record) per drained batch, in
   [drain](@ref g-drain) order, by time and then by writer.
 - `end_times`: the end times the run's steps ran under, as `t => t_end` pairs, `t`
-  the time from which each held. One that repeats the last, or a first `Inf`, is
-  left out, and so is that of an advance that took no step. A replaying advance
-  records the earlier of its own end time and the recording's in force there.
+  the time from which each held.
 - `last_drain`: the time of the last drain, the start of the last step, or
   `nothing` where no step ran.
 - `last_boundary`: the time of the last published [boundary](@ref g-boundary).
@@ -51,10 +49,14 @@ writers of the recording first. A writer is named as in a
 [`WriterStatus`](@ref), and the [harness writer](@ref g-harness-writer) is
 `"harness"`.
 
-Each `batches` record holds the time of its drain, its writer's index into `schemas` and its
-entries by position, so it reads only through its own schema entry. In a trace
-that [`trace`](@ref) returns, each value has its
+Each `batches` record holds the time of its drain, its writer's index into
+`schemas` and its entries by position, so it reads only through its own schema
+entry. In a trace that [`trace`](@ref) returns, each value has its
 [root input](@ref g-root-input)'s declared type.
+
+`end_times` leaves out an end time that repeats the last, a first `Inf`, and that
+of an advance that took no step. A replaying advance records the earlier of its
+own end time and the recording's in force there.
 
 The run reserves the trace's storage as it fills. A page of it that the system
 refuses ends the run `errored`, and `trace` still returns every batch recorded

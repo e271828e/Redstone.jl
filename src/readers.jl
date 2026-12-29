@@ -24,8 +24,8 @@ A state, a derivative and a mode are read from the live [stores](@ref g-store),
 so a service that evaluates the model resolves them, and a reader over published
 [snapshots](@ref g-snapshot) refuses them as `ReadResolution`. An input and an
 output resolve against the [signal table](@ref g-signal-table) or a snapshot
-alike. Read at the empty path they are [integration reads](@ref
-g-inspection-read), and at any other path
+alike. Read at the empty path they are
+[integration reads](@ref g-inspection-read), and at any other path
 [inspection reads](@ref g-inspection-read).
 """
 struct ReadSelector
@@ -148,12 +148,12 @@ does.
 model and a trim problem's read set resolve it. A reader over published
 [snapshots](@ref g-snapshot), such as [`series`](@ref) or a
 [binding](@ref g-binding)'s [`reads`](@ref), refuses it as `ReadResolution`. A
-mode reaches the log only through an output port that returns it.
-[`linearize`](@ref) refuses it in a [tap set](@ref g-taps)'s list, since a
-mode has no derivative, while `gather` on a tap set checks no list's
-membership. A path that names an [assembly](@ref g-assembly), a mode the component does not
-declare, or a step the mode's type cannot take is refused as `ReadResolution`
-when the read set is resolved.
+mode reaches the [log](@ref g-log) only through an output [port](@ref g-port)
+that returns it. [`linearize`](@ref) refuses it in a [tap set](@ref g-taps)'s
+list, since a mode has no derivative, while `gather` on a tap set checks no
+list's membership. A path that names an [assembly](@ref g-assembly), a mode the
+component does not declare, or a step the mode's type cannot take is refused as
+`ReadResolution` when the read set is resolved.
 
 See also [`modes`](@ref), [`get_state`](@ref).
 """
@@ -204,7 +204,7 @@ get_output(path::AbstractString, names::Tuple{Vararg{Symbol}}) = _named_selector
     get_input(path::AbstractString, names::Tuple{Vararg{Symbol}}) -> NamedTuple
 
 Return a [selector](@ref g-selector) that reads one leaf of an input from the
-cell that feeds it.
+[cell](@ref g-cell) that feeds it.
 
 `path` names the level, a [primitive](@ref g-primitive) or an
 [assembly](@ref g-assembly), and the empty path names the level the

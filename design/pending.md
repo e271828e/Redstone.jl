@@ -137,7 +137,12 @@ item changes what the spec says, the spec edit is part of the item.
   gives regular instants.
   It owes a section on stiff models (§10.2, D-594). The remedy that comes first, which is to replace a
   fast state by its steady value. When to pick `Rodas5P`, by the fast rate times the tick period and the
-  number of states. The guard that misses an overshoot inside a step. A jump in a forcing, which
+  number of states. On a model cheap to evaluate it pays against `BS3` from a product of about 35 at 4
+  states, 90 at 12 and 190 at 50, and at `reltol = 1e-6` from about 100, 300 and 1000. The figure is up to
+  twice that where every tick moves the fast state by many tolerances, and lower where none does or where
+  the model is dear to evaluate. The lower `h_min` that a fast rate times `h_max` past about `1e5` needs.
+  The lines of `Project.toml` that set ForwardDiff's `nansafe_mode`, and its `LocalPreferences.toml` form.
+  The guard that misses an overshoot inside a step. A jump in a forcing, which
   belongs on a boundary, by a discrete component's output or an event, since a comparison with `t`
   reads the wrong side on one of the two steps that meet there. A pinned output that follows the time,
   which slows the method without a warning. The

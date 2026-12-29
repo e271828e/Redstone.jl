@@ -489,35 +489,35 @@ seeded one.
 
 The baseline and the problem's condition must give every
 [root input](@ref g-root-input) a value at each decision, and one left without a
-value is refused as `UninitializedInputs`. A model a [`Simulation`](@ref) has
-claimed is refused as `ArgumentInvalid`, before any check. So is a second
-argument that is not a `TrimProblem`, and a model at a scalar type other than
-`Float64`.
+value is refused as `UninitializedInputs`. The default baseline sets nothing, for
+a problem that gives them all. A model a [`Simulation`](@ref) has claimed is
+refused as `ArgumentInvalid`, before any check. So is a second argument that is
+not a `TrimProblem`, and a model at a scalar type other than `Float64`.
+
+`t0` is refused as `ArgumentInvalid` before the search if not finite, if
+`Rational{Int}` cannot hold it exactly, as for `1e-4`, or if the clock's exact
+integers cannot count to the first [due instant](@ref g-due-instant) from it.
 
 A throw of model code inside an evaluation of the search, an
 `InterruptException` included, arrives as a `StepError` with host `:trim` and
-`t_entry` at `t0`, naming the [component](@ref g-component), the function and the
-round or evaluation where it stood. It leaves the model as it was. A throw
+`t_entry` at `t0`, naming the [component](@ref g-component), the function and
+the round or evaluation where it stood. It leaves the model as it was. A throw
 inside the commit arrives as `init!`'s `StepError`, with host `:boundary_zero`,
 and leaves the model not consistent. One inside the evaluation of the committed
 state arrives as a `StepError` with host `:trim`, and leaves the commit in place
-and the model consistent. No report is returned for any of the
-three. A throw from the problem's own functions propagates as it is, and at the
-committed state it leaves the commit in place. A conversion that a condition's
-entry runs is not model code either. Where a later iterate's condition is
-refused, by such a conversion or by the resolution, the refusal propagates as it
-is. It names no evaluation and leaves the model as it was.
+and the model consistent. No report is returned for any of the three. A throw
+from the problem's own functions propagates as it is, and at the committed state
+it leaves the commit in place. A conversion that a condition's
+[entry](@ref g-entry) runs is not model code either. Where a later iterate's
+condition is refused, by such a conversion or by the resolution, the refusal
+propagates as it is. It names no evaluation and leaves the model as it was.
 
 # Keywords
 
 - `baseline`: the condition the problem's own is layered over, at every
-  evaluation and at the commit. The default sets nothing, for a problem that
-  gives every root input a value.
-- `t0`: the start time of the committing boundary zero, held exact: a
-  `Rational{Int}` or an integer, or a float at its exact value.
-  Refused as `ArgumentInvalid` before the search if not finite, if
-  `Rational{Int}` cannot hold it exactly, as for `1e-4`, or if the clock's
-  exact integers cannot count to the first due instant from it.
+  evaluation and at the commit.
+- `t0`: the start time of the committing boundary zero, a `Rational{Int}`, an
+  integer or a float at its exact value.
 - `backend`: the solver, any value with a [`solve`](@ref) method, by default
   [`LevenbergMarquardt`](@ref).
 """

@@ -31,8 +31,8 @@ capabilities, not the simulation.
 The handle also carries the attachment's binding, read back with
 [`binding`](@ref). The loop's [`map_input`](@ref) and [`map_output`](@ref) calls
 take it from the handle, so the device need not carry its configuration. A GUI
-device passes the handle to [`port_views`](@ref) to learn which ports it
-commands.
+device passes the handle to [`port_views`](@ref) to learn which
+[ports](@ref g-port) it commands.
 
 The handle's reads rewrite its one snapshot, so they are called from one task
 at a time. A device that reads on a second task hands it `copy(snapshot)`.
@@ -111,7 +111,7 @@ A throw inside `init!` is reported as `DeviceCrash` into the device's
 [diagnostic cell](@ref g-diagnostic-cell) and logged as a warning. `shutdown!`
 runs on the partially initialized device. A device attached as
 [`required`](@ref g-required), as by default, then stops the run before its first
-step. With `required = false` the run goes on without the device.
+[step](@ref g-step). With `required = false` the run goes on without the device.
 """
 init!(::AbstractDevice) = nothing
 
@@ -176,10 +176,10 @@ unblock!(::AbstractDevice) = nothing
 Run the [device](@ref g-device)'s own body on its task for one run, the one
 function every device must define.
 
-A device type defines `loop(dev::MyDevice, handle)`. Each `run!` calls it once, on
-a task of its own, after every device's [`init!`](@ref) has finished, except for
-a device whose `init!` threw or that the run leaves out. The call passes the [`DeviceHandle`](@ref) that
-[`attach!`](@ref) returned.
+A device type defines `loop(dev::MyDevice, handle)`. Each `run!` calls it once,
+on a task of its own, after every device's [`init!`](@ref) has finished, except
+for a device whose `init!` threw or that the run leaves out. The call passes the
+[`DeviceHandle`](@ref) that [`attach!`](@ref) returned.
 
 The body reads, waits and stages through the handle. It loops while
 [`running`](@ref) returns `true`, checking it between blocking calls. The
@@ -253,7 +253,7 @@ Request a stop of the running loop, issued by the [device](@ref g-device), from
 any task.
 
 `stop!` sets the [stop word](@ref g-stop-word), with the device's
-[roster](@ref g-roster) label as the issuer. The step in flight
+[roster](@ref g-roster) label as the issuer. The [step](@ref g-step) in flight
 completes and publishes. The loop then sees the word at the next step's start and
 shuts the run down, with no further [boundary](@ref g-boundary). The source of
 the [termination record](@ref g-termination-record) is then a
@@ -309,7 +309,7 @@ the [device](@ref g-device)'s handle, from any task at any moment.
 Each write is a `"face" => value` pair naming a root input inside the device's
 [claim](@ref g-claim). The pairs form one batch. The batch waits in the device's
 [staging cell](@ref g-staging-cell) and is applied at the start of the next
-step. A call that opens a run drops it silently. Under the
+[step](@ref g-step). A call that opens a run drops it silently. Under the
 `:replay` [input mode](@ref g-input-mode) that step discards it, and a
 batch that lands during an advance after its last step's start is discarded as
 that advance ends. Batches merge, the newest value winning per
@@ -383,12 +383,11 @@ loop continue.
 A device's [`loop`](@ref) calls it after catching its own parser error. The
 pattern is catch, stage nothing, report, continue.
 
-The report lands in the device's diagnostic cell. The next
-step's start folds it into the
-[framework status](@ref g-framework-status), attributed to the device. The run's
-end collects whatever lands after the last one. The cell keeps the first 16
-values of a step, then only the first of each [kind](@ref g-kind) it lacks, and
-counts the rest by kind.
+The report lands in the device's diagnostic cell. The next [step](@ref g-step)'s
+start folds it into the [framework status](@ref g-framework-status), attributed
+to the device. The run's end collects whatever lands after the last one. The
+cell keeps the first 16 values of a step, then only the first of each
+[kind](@ref g-kind) it lacks, and counts the rest by kind.
 
 `report!` is not a general diagnostics channel. [`MalformedDatum`](@ref) is the
 one kind a device may report. Any other exception the loop lets escape reaches
@@ -559,9 +558,9 @@ Return `true` when the record's [device](@ref g-device) has no live task inside
 A device is orphaned when its loop returned or crashed, its [`init!`](@ref) threw, or
 the run left it out because a task of an earlier run still held it. A later record's
 `DeviceCrash` count tells a crash from a return, since the count lands at the next
-step's start. Outside `run!` a
-device has no task and is not orphaned. The records of the
-[harness writer](@ref g-harness-writer) and of the loop are never orphaned.
+[step](@ref g-step)'s start. Outside `run!` a device has no task and is not
+orphaned. The records of the [harness writer](@ref g-harness-writer) and of the
+loop are never orphaned.
 """
 orphaned(record::WriterStatus) = record.task_state === :done
 

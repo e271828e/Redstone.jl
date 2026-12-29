@@ -47,7 +47,7 @@ with no inputs and no state.
 Its one output, `y`, publishes `f(t)` from [stage 1](@ref g-stage-function).
 `Source(f)` is `Source{Float64}(f)`. `f` returns a `V` for a `Float64` time. Nothing
 converts, so a value of another type is refused as `ConformanceFailure`, at build for the
-value the build reads and as a `StepError` carrying it on a later step.
+value the build reads and as a `StepError` carrying it on a later [step](@ref g-step).
 
 The output [walks](@ref g-walked), so it carries the partials of the time. Under a `Dual`
 [activation](@ref g-activation), `f` receives a `Dual` time and returns a `V` at that
@@ -91,10 +91,9 @@ zero partials under every [activation](@ref g-activation), as a
 [`Constant`](@ref)'s does.
 
 `localized` picks the detection policy.
-[Localized](@ref g-localized), the step ends at the crossing and the jump lands
-there. [Non-localized](@ref g-non-localized), the event fires at the end of the
-step in which it was first observed. The jump then lands on the first
-[boundary](@ref g-boundary) at or after `t_step`, never inside a step.
+[Localized](@ref g-localized), the crossing divides the [step](@ref g-step) and
+the jump lands there. [Non-localized](@ref g-non-localized), the jump lands on
+the first [boundary](@ref g-boundary) at or after `t_step`.
 
 A `t_step` at or before `t₀` fires at [boundary zero](@ref g-boundary-zero), and
 the output publishes `after` from the start. A `NaN` one is refused as an
@@ -148,8 +147,8 @@ qualify. The output is [pinned](@ref g-walked) at `V`, so it carries zero
 partials under every [activation](@ref g-activation).
 
 `localized` picks the detection policy.
-[Localized](@ref g-localized), each breakpoint divides the step at its crossing, so
-two breakpoints inside one step each land at their own time.
+[Localized](@ref g-localized), each breakpoint divides the [step](@ref g-step) at
+its crossing, so two breakpoints inside one step each land at their own time.
 [Non-localized](@ref g-non-localized), each jump lands on the first
 [boundary](@ref g-boundary) at or after its breakpoint, and breakpoints passed
 inside one step advance together there.
@@ -212,8 +211,8 @@ sample of mean `μ` and standard deviation `σ`. It publishes from
 The sample is a pure function of `seed` and the tick count. The tick count is
 the one [store](@ref g-store) value, the field `s`, written `k` below.
 [Replay](@ref g-replay) therefore reproduces the stream. After a tick the store
-holds the next sample's index, so `k` reads `N + 1` once the component has
-ticked `N` times past `t₀`.
+holds the next sample's index, so `k` reads `N + 1` once the
+[component](@ref g-component) has ticked `N` times past `t₀`.
 
 Two components with one seed publish one stream, so independent sources take
 distinct seeds.
@@ -232,7 +231,7 @@ a one-sided density before passing it as `psd`.
 - `μ`: the mean, zero in the scale's shape when left at `nothing`.
 - `σ`: the standard deviation per sample, at any period.
 - `psd`: the two-sided intensity `Q` of the white noise the samples stand for,
-  with `σ² = Q/Δt` at the [component](@ref g-component)'s own period `Δt`.
+  with `σ² = Q/Δt` at the component's own period `Δt`.
 """
 struct GaussianWhiteNoise{V <: Union{Float64, SArray{<:Tuple, Float64}}} <: AbstractComponent
     seed::UInt64

@@ -139,9 +139,9 @@ named values or as one [bare](@ref g-bare-store) value.
 A continuous [primitive](@ref g-primitive) declares its modes by value, as in
 `m_init(::Engine) = (phase = off,)`, or `m_init(::Switch) = false` for the bare
 form, whose one field is named `m`. Every field, or the bare value, is isbits
-and admitted where a port value is, as for [`s_init`](@ref).
+and admitted where a [port](@ref g-port) value is, as for [`s_init`](@ref).
 
-Within a step, [event](@ref g-state-event) handlers alone write
+Within a [step](@ref g-step), [event](@ref g-state-event) handlers alone write
 the modes. A [condition](@ref g-condition) sets them at `init!` or `overlay!`. A
 primitive may declare modes that no event of its own changes. A primitive
 without modes defines no method.
@@ -327,7 +327,7 @@ A [stage](@ref g-stage-function) that calls code which accepts a `Float64` alone
 `drop_partials(x)`, and writes the result to a [`Pinned`](@ref) output.
 `ForwardDiff.value` drops one layer. That is too few where a model at a `Dual` runs under
 [`Rodas5P`](@ref), whose Jacobian nests a second `Dual` in the first. No derivative
-passes through such a value. Between two components, the block
+passes through such a value. Between two [components](@ref g-component),
 [`Freeze`](@ref Redstone.Library.Freeze) does the same.
 """
 drop_partials(x) = x
@@ -500,7 +500,7 @@ constructor checks no range. The build refuses `D < 1`, or a `Φ` outside
 The build also refuses the entry as `RatesViolation` when the multipliers
 composed down the tree leave no [`Δt_base`](@ref g-dt_base) to deploy at. Their
 count of base ticks then leaves `Int`, or leaves no room in it for a first
-span to the next [due](@ref g-due) instant.
+[span](@ref g-span) to the next [due](@ref g-due) instant.
 """
 struct Relative
     D::Int
@@ -525,15 +525,15 @@ A sample time in exact rational seconds, with [ticks](@ref g-tick) at `t₀ + τ
 then every `Δt`.
 
 `Δt` is the period and `τ` the offset, each in seconds. Each is an integer or a
-`Rational` of any integer type. `Absolute(1//50)` is a 50 Hz entry, and
-`Absolute(50)` a period of 50 s.
+`Rational` of any integer type. `Absolute(1//50)` is a 50 Hz
+[entry](@ref g-entry), and `Absolute(50)` a period of 50 s.
 
-The [entry](@ref g-entry) is an [anchor](@ref g-anchor). It detaches its child
-from the enclosing [scope](@ref g-rate-scope)'s grid, so the child may tick
-faster than its scope. The child's ticks count in [base ticks](@ref g-tick)
-only once a [`Deployment`](@ref) fixes `Δt_base`. Anchor periods and nonzero
-offsets constrain the base grid together. An offset of `Δt/1000` can cost a grid
-1000 times finer.
+The entry is an [anchor](@ref g-anchor). It detaches its child from the
+enclosing [scope](@ref g-rate-scope)'s grid, so the child may tick faster than
+its scope. The child's ticks count in [base ticks](@ref g-tick) only once a
+[`Deployment`](@ref) fixes [`Δt_base`](@ref g-dt_base). Anchor periods and
+nonzero offsets constrain the base grid together. An offset of `Δt/1000` can
+cost a grid 1000 times finer.
 
 A float or any other inexact real, in either argument, is refused as
 `ArgumentInvalid`, and so is a value that `Rational{Int}` cannot hold or that is
@@ -542,8 +542,8 @@ not positive, or an offset outside `0 ≤ τ < Δt`, as `RatesViolation`.
 
 The build also refuses the entry as `RatesViolation` when it leaves the tree no
 `Δt_base` to deploy at. No common divisor of the anchors' periods and offsets
-then counts its period in an `Int` with room for a first span to a
-[due](@ref g-due) instant.
+then counts its period in an `Int` with room for a first [span](@ref g-span) to
+a [due](@ref g-due) instant.
 """
 struct Absolute
     Δt::Rational{Int}
@@ -621,8 +621,8 @@ return of such a type or with such a key ends the run with the same diagnostic.
 
 # Keywords
 
-- `localized`: required, `true` to locate the crossing inside the step and end
-  the step there, `false` to check the guard at step
+- `localized`: required, `true` to locate the crossing inside the
+  [step](@ref g-step) and divide the step there, `false` to check the guard at
   [boundaries](@ref g-boundary) only.
 """
 struct StateEvent
@@ -894,7 +894,7 @@ _named_tuple(names, values::Vector{Any}) =
 
 # Design: §8.2, D-437.
 """
-The contract `fn` declares for `comp`. One of `nothing` is bare and has no entry
+The contract `fn` declares for `comp`, one of `nothing` bare and with no entry
 to wire to, which `classify_tier` refuses.
 """
 function _contract(fn, @nospecialize(comp))
@@ -904,8 +904,8 @@ end
 
 # Design: §8.2, D-215.
 """
-The events `comp` declares, by name, none for `()`. Any other value that is no
-`NamedTuple` is bare, which `_check_event_declarations` refuses.
+The events `comp` declares, by name, none for `()`, and bare for any other value
+that is no `NamedTuple`, which `_check_event_declarations` refuses.
 """
 function _declared_events(@nospecialize(comp))
     written = invoke_declaration(state_events, comp)

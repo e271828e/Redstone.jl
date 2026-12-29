@@ -164,16 +164,16 @@ The one input, `u`, is typed `U`, and the one output, `y`, is typed `Y`, the
 two parameters as written. It publishes `y = f(u)`, and a wire names its
 [ports](@ref g-port) as in `"fn/u"` and `"fn/y"`. `Fn{U}(f)` is `Fn{U, U}(f)`.
 The port types are never read off `f`, so `f` returns a `Y`. Nothing converts
-at nominal, so a value of another type is refused as `ConformanceFailure`, at
-build for the value the build reads and as a `StepError` carrying it on a later
-step.
+at [nominal](@ref g-nominal), so a value of another type is refused as
+`ConformanceFailure`, at build for the value the build reads and as a
+`StepError` carrying it on a later [step](@ref g-step).
 
 The [library component](@ref g-library-component) is the one-input
 [`Junction`](@ref) with its input bare. It spells a step between two children
 that wires cannot, such as a unit conversion or a sign flip. It is not a gain.
 Each instance is a separate [component](@ref g-component) and costs a build
-entry, a cell, a gather and a scatter, so a one-line expression is cheaper
-inside the consumer's own stage.
+entry, a [cell](@ref g-cell), a gather and a scatter, so a one-line expression
+is cheaper inside the consumer's own stage.
 
 `f` runs under every [activation](@ref g-activation) of the build, a `Dual` one
 included. A `Y` wrapped in [`Pinned`](@ref) declares an output that carries no

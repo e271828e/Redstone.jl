@@ -52,8 +52,11 @@ many models, and each model owns its buffers alone.
 `Model(Deployment(build; grid keywords...), T; chunk_size)`, and
 `Model(root; kw...)` calls [`build`](@ref) first. The grid, algorithm and event
 keywords are `Deployment`'s, documented and refused as `DeploymentInvalid`
-there. `h_max` is required, as for [`Deployment`](@ref). A
-`chunk_size` that is not an integer of at least 1 is refused as
+there. [`h_max`](@ref g-h_max) is required, as for [`Deployment`](@ref).
+
+A larger `chunk_size` runs a model of many cheap [components](@ref g-component)
+faster, and may compile for longer at the first run. It never changes the
+trajectory. One that is not an integer of at least 1 is refused as
 `ArgumentInvalid`.
 
 A model holds eleven values, each a field.
@@ -70,13 +73,14 @@ A model holds eleven values, each a field.
 - `consistent`: whether the [stores](@ref g-store) hold a settled
   [boundary](@ref g-boundary).
 - `claimed`: whether a `Simulation` has taken the model.
-- `steps`: the steps taken since the call that last set the state.
-- `floor_step`: the last of `steps` that took a substep at the floor.
+- `steps`: the [steps](@ref g-step) taken since the call that last set the
+  state.
+- `floor_step`: the last of `steps` that took a substep at the
+  [floor](@ref g-floor).
 - `partial_steps`: for each scalar of the state, the last of `steps` whose
   derivative had a partial that is not finite.
 - `fresh`: whether the stage the integrator evaluates next may read the table
-  the last [boundary](@ref g-boundary) left. Only the step sets it, and
-  that stage clears it.
+  the last boundary left, set by the step alone and cleared by that stage.
 
 `consistent` is `false` until [boundary zero](@ref g-boundary-zero) completes,
 and `true` once it has completed, a state has been restored or an overlay has
@@ -92,10 +96,8 @@ such as [`init!`](@ref), [`step!`](@ref), [`restore!`](@ref),
 
 # Keywords
 
-- `chunk_size`: the most calls of [component](@ref g-component) functions that
-  compile into one body, an integer of at least 1. It never changes the
-  trajectory. A larger one runs a model of many cheap components faster, and may
-  compile for longer at the first run.
+- `chunk_size`: the most calls of component functions that compile into one body,
+  an integer of at least 1.
 
 See also [`Deployment`](@ref), [`Simulation`](@ref), [`init!`](@ref),
 [`step!`](@ref).
@@ -174,8 +176,9 @@ The scalar that [`trim!`](@ref) and [`linearize`](@ref) evaluate a model at, and
 [`Rodas5P`](@ref) its Jacobian, the concrete `ForwardDiff.Dual{ServiceTag,Float64,8}`.
 
 Its eight partials carry the derivatives along eight directions, the decisions
-of a trim, the taps of a linearization or the states of a step. A call with more
-directions evaluates once per eight. A build that lists it, as in
+of a trim, the [taps](@ref g-taps) of a linearization, or the states and the time
+of `Rodas5P`'s Jacobian. A call with more directions evaluates once per eight. A
+build that lists it, as in
 `build(root; activations = (Float64, ServiceDual))`, holds the
 [activation](@ref g-activation) of both services, which neither then makes at
 its first call.
@@ -296,8 +299,8 @@ end
 """
     StepHooks
 
-The abstract type of the hooks a model's step calls at its start and at each
-settled [boundary](@ref g-boundary).
+The abstract type of the hooks a model's [step](@ref g-step) calls at its start
+and at each settled [boundary](@ref g-boundary).
 
 [`step!`](@ref) takes one `StepHooks` value, as do the model's
 [`init!`](@ref), [`restore!`](@ref) and [`overlay!`](@ref), and calls two
@@ -321,10 +324,10 @@ resumes, so a subtype that publishes [snapshots](@ref g-snapshot) does it in
 since the next stage reads the table the boundary left. A hook
 that writes into the model does so in `step_start!` and returns `true`. That
 tells the integration method that its next step starts at a discontinuity,
-which an adaptive method may act on. [`NoHooks`](@ref) does nothing and never ends a run, for a model
-stepped on its own. A [`Simulation`](@ref) passes hooks of its own, which apply
-the staged input [batches](@ref g-batch) at the step's start and publish a snapshot
-at each settled boundary.
+which an adaptive method may act on. [`NoHooks`](@ref) does nothing and never
+ends a run, for a model stepped on its own. A [`Simulation`](@ref) passes hooks
+of its own, which apply the staged input [batches](@ref g-batch) at the step's
+start and publish a snapshot at each settled boundary.
 """
 abstract type StepHooks end
 
@@ -336,9 +339,9 @@ The hooks of a model stepped on its own, which do nothing and never end a run.
 
 `NoHooks()` is the default `hooks` of [`step!`](@ref) and of the model's
 [`init!`](@ref), [`restore!`](@ref) and [`overlay!`](@ref). Its
-[`step_start!`](@ref) does nothing and its [`settled!`](@ref) returns `false`, so
-a step taken with it always runs to its end and publishes nothing. See
-[`StepHooks`](@ref) for what hooks do.
+[`step_start!`](@ref) does nothing and its [`settled!`](@ref) returns `false`,
+so a [step](@ref g-step) taken with it always runs to its end and publishes
+nothing. See [`StepHooks`](@ref) for what hooks do.
 """
 struct NoHooks <: StepHooks end
 
@@ -346,8 +349,8 @@ struct NoHooks <: StepHooks end
 """
     step_start!(::NoHooks) -> Bool
 
-Do nothing at the start of a model's step, before it touches any state, and
-return `false`.
+Do nothing at the start of a model's [step](@ref g-step), before it touches any
+state, and return `false`.
 
 A model stepped on its own takes no staged inputs, so its step starts from the
 state as it stands and the hook writes nothing. See [`StepHooks`](@ref) for the
@@ -359,14 +362,13 @@ step_start!(::NoHooks) = false  # COV_EXCL_LINE
 """
     settled!(::NoHooks) -> Bool
 
-Publish nothing at a settled [boundary](@ref g-boundary) of a model's step, and
-return `false`.
+Publish nothing at a settled [boundary](@ref g-boundary) of a model's
+[step](@ref g-step), and return `false`.
 
 A model stepped on its own publishes no [snapshot](@ref g-snapshot), and
-[`step!`](@ref) runs every step to its
-end. Like every `settled!` method, it writes nothing into the model, since the
-next stage reads the table the boundary left. See
-[`StepHooks`](@ref) for the contract every method keeps, and
+[`step!`](@ref) runs every step to its end. Like every `settled!` method, it
+writes nothing into the model, since the next stage reads the table the boundary
+left. See [`StepHooks`](@ref) for the contract every method keeps, and
 [`step_start!`](@ref) for the other hook.
 """
 settled!(::NoHooks) = false  # COV_EXCL_LINE
@@ -409,6 +411,11 @@ The condition is built with [`set`](@ref) and its combinators.
 [Root inputs](@ref g-root-input) have no declared default, so the condition must
 give every one of them a value.
 
+`t0` is held exact, so `-3//10` is the decimal and `-0.3` the float nearest it.
+It is refused as `ArgumentInvalid` if not finite, if `Rational{Int}` cannot hold
+it exactly, as for `1e-4`, or if the clock's exact integers cannot count to the
+first [due instant](@ref g-due-instant) from it.
+
 The condition resolves, and its root inputs are checked, before any write. A
 condition that does not resolve against the build is refused as
 `ConditionResolution`, `PathResolution`, `DuplicateConditionLeaf` or
@@ -419,17 +426,15 @@ condition that does not resolve against the build is refused as
 A second method takes the condition already resolved, and serves the
 simulation's own `init!`.
 
-A throw inside boundary zero arrives as a `StepError` at `t0`, with host `:boundary_zero`, an `InterruptException` included. It leaves the
-model not consistent. A throw from `settled!(hooks)` propagates as it is, the
-model left not consistent.
+A throw inside boundary zero arrives as a `StepError` at `t0`, with host
+`:boundary_zero`, an `InterruptException` included. It leaves the model not
+consistent. A throw from `settled!(hooks)` propagates as it is, the model left
+not consistent.
 
 # Keywords
 
-- `t0`: the start time, held exact: a `Rational{Int}` or an integer, or a float
-  at its exact value, so `-3//10` is the decimal and `-0.3` the float nearest
-  it. Refused as `ArgumentInvalid` if not finite, if `Rational{Int}` cannot hold
-  it exactly, as for `1e-4`, or if the clock's exact integers cannot count to
-  the first due instant from it.
+- `t0`: the start time, a `Rational{Int}`, an integer or a float at its exact
+  value.
 - `hooks`: the [`StepHooks`](@ref) boundary zero settles through,
   [`NoHooks`](@ref) for a model stepped on its own.
 """
@@ -522,8 +527,9 @@ Write a [condition](@ref g-condition) onto the model's state at rest, and settle
 the result through the hooks.
 
 The condition overwrites the [stores](@ref g-store) it names. Every other store,
-the clock and the event [priors](@ref g-prior) are kept. A partial store entry
-merges onto the current store rather than the declared default.
+the clock and the event [priors](@ref g-prior) are kept. A partial store
+[entry](@ref g-entry) merges onto the current store rather than the declared
+default.
 [Root-input](@ref g-root-input) entries write the root inputs'
 [cells](@ref g-cell). None is required, since every root input already holds a
 value.
@@ -755,8 +761,8 @@ end
 # The attempt after the budget's last takes the floor's length, which
 # `_at_floor` accepts, so a substep makes at most `attempt_budget + 1` attempts.
 """
-Take a substep from the clock, first of length `h` to `t_end`, and return the accepted length
-and end. A retry is shaped toward `t_limit`.
+Take a substep from the clock, first of length `h` to `t_end` and on a retry shaped toward
+`t_limit`, and return the accepted length and end.
 """
 @inline function integrate_substep!(model::Model, h, t_end, t_limit)
     executor = model.executor
@@ -953,10 +959,11 @@ Return a [signal](@ref g-signal)'s current value in the model's
 input there, as in `signal(sim, "plant", "pose.q[2]")`. A bare `Symbol` is the
 short form of a plain name. At a [primitive](@ref g-primitive)'s path the
 outputs are its [ports](@ref g-port). An [assembly](@ref g-assembly)'s own path
-addresses its output and input faces, which resolve to the
-[cells](@ref g-cell) they derive from. The empty path addresses the [root inputs](@ref g-root-input) and
-the outputs the root exports, or a primitive root's own ports. Leave the name
-out to read a [bare](@ref g-bare-contract) port, the port `y`, as in
+addresses its output and input [faces](@ref g-face), which resolve to the
+[cells](@ref g-cell) they derive from. The empty path addresses the
+[root inputs](@ref g-root-input) and the outputs the root exports, or a
+primitive root's own ports. Leave the name out to read a
+[bare](@ref g-bare-contract) port, the port `y`, as in
 `signal(sim, "integrator")`. The name of an input reads the cell that feeds it,
 a root input or the feeding component's port.
 
@@ -965,11 +972,12 @@ through [`get_input`](@ref) where the name is an input's alone. It takes one
 address and labels nothing. [`state`](@ref) and [`modes`](@ref) are its siblings
 for a component's [stores](@ref g-store).
 
-The value follows whether the model is consistent. Before the first [`init!`](@ref) the
-[stores](@ref g-store) hold their declared initial values and the table what the
-build's [probe](@ref g-probe) evaluation left. While the model is consistent it
-holds a settled [boundary](@ref g-boundary). After a throw it holds what the throw left,
-so the read explains a failed `init!` or a failed step.
+The value follows whether the model is consistent. Before the first
+[`init!`](@ref) the stores hold their declared initial values and the table what
+the build's [probe](@ref g-probe) evaluation left. While the model is consistent
+it holds a settled [boundary](@ref g-boundary). After a throw it holds what the
+throw left, so the read explains a failed `init!` or a failed
+[step](@ref g-step).
 
 A path naming no component is refused as `PathResolution`, with the children of
 the level it stopped at. Any other miss is refused as `ReadResolution`, a name
@@ -1026,12 +1034,12 @@ component's modes, see [`modes`](@ref). A [selector](@ref g-selector) such as
 [`get_state`](@ref) takes a [leaf address](@ref g-leaf-address), and
 [`gather`](@ref) evaluates one now.
 
-The value follows whether the model is consistent. Before the first [`init!`](@ref) the
-stores hold their declared initial values and the
+The value follows whether the model is consistent. Before the first
+[`init!`](@ref) the stores hold their declared initial values and the
 [table](@ref g-signal-table) what the build's [probe](@ref g-probe) evaluation
-left. While the model is consistent it holds a settled [boundary](@ref g-boundary). After a
-throw it holds what the throw left, so the read explains a failed `init!` or a
-failed step.
+left. While the model is consistent it holds a settled
+[boundary](@ref g-boundary). After a throw it holds what the throw left, so the
+read explains a failed `init!` or a failed [step](@ref g-step).
 
 A path naming no component is refused as `PathResolution`, with the children of
 the level it stopped at.
@@ -1056,7 +1064,7 @@ end
 Return the modes of the [component](@ref g-component) at `path`, from its `m`
 [store](@ref g-store).
 
-The read changes nothing. Within a step only the component's
+The read changes nothing. Within a [step](@ref g-step) only the component's
 event handlers write its modes, and `init!`, `overlay!` and `restore!` write
 them at rest. A component with no modes reads `nothing`. For the rest of a
 component's state, see [`state`](@ref).
@@ -1088,10 +1096,10 @@ end
 # Design: §11.2, §11.3, §14.4, §14.9, §14.10, D-406, D-407, D-488.
 # The `Taps` method is linearize.jl's, where `Taps` is defined.
 """
-    gather(model::Model, selector) -> Any
+    gather(model::Model, selector::ReadSelector) -> Any
     gather(model::Model, read_set::Reads) -> NamedTuple
     gather(model::Model, tap_set::Taps) -> NamedTuple
-    gather(sim::Simulation, selector) -> Any
+    gather(sim::Simulation, selector::ReadSelector) -> Any
     gather(sim::Simulation, read_set::Reads) -> NamedTuple
     gather(sim::Simulation, tap_set::Taps) -> NamedTuple
 
@@ -1106,27 +1114,28 @@ here what it means in a trim problem or a [binding](@ref g-binding), so
 `gather` shows what such a read set reads at the model's current state.
 
 A selector takes a [leaf address](@ref g-leaf-address), and `gather` evaluates
-it now. [`signal`](@ref) reads one signal by such an address, and
-[`state`](@ref) and [`modes`](@ref) each return a component's whole store.
+it now. [`signal`](@ref) reads one [signal](@ref g-signal) by such an address,
+and [`state`](@ref) and [`modes`](@ref) each return a
+[component](@ref g-component)'s whole [store](@ref g-store).
 `gather` serves several values in one call, a read set or a tap set already in
 hand such as a trim problem's, and reads under a shared prefix, which a mount
 states once.
 
-The value follows whether the model is consistent. Before the first [`init!`](@ref) the
-[stores](@ref g-store) hold their declared initial values and the
+The value follows whether the model is consistent. Before the first
+[`init!`](@ref) the stores hold their declared initial values and the
 [table](@ref g-signal-table) what the build's [probe](@ref g-probe) evaluation
-left. While the model is consistent it holds a settled [boundary](@ref g-boundary). After a
-throw it holds what the throw left, so the read explains a failed `init!` or a
-failed step.
+left. While the model is consistent it holds a settled
+[boundary](@ref g-boundary). After a throw it holds what the throw left, so the
+read explains a failed `init!` or a failed [step](@ref g-step).
 
-A path naming no [component](@ref g-component) is refused as `PathResolution`,
-and any other selector that does not resolve as `ReadResolution`. A lone
-selector's refusal is thrown alone, and a read set's are collected into one
-throw. A tap set's lists are evaluated in the order `x`, `u`, `y`, and the
-first list with a refusal throws its own. [`get_deriv`](@ref) is refused,
-since a model between steps holds no derivative of its state;
-[`trim!`](@ref) and [`linearize`](@ref) read it. A bare `NamedTuple` of
-selectors in place of a read set is refused as `ReadSetMisuse`.
+A path naming no component is refused as `PathResolution`, and any other
+selector that does not resolve as `ReadResolution`. A lone selector's refusal is
+thrown alone, and a read set's are collected into one throw. A tap set's lists
+are evaluated in the order `x`, `u`, `y`, and the first list with a refusal
+throws its own. [`get_deriv`](@ref) is refused, since a model between steps
+holds no derivative of its state. [`trim!`](@ref) and [`linearize`](@ref) read
+it. A bare `NamedTuple` of selectors in place of a read set is refused as
+`ReadSetMisuse`.
 
 A simulation's `gather` reads its model's, and is refused as
 `ServiceLifecycle` while the simulation runs. A published
@@ -1158,8 +1167,8 @@ end
 # named function and builds no closure. A service's stretch holds model code
 # alone. Stretches never nest, since `_wrap_step` refuses a `StepError`.
 """
-Run the stretch `f(model)`, and rethrow a throw out of it as a `StepError` after
-marking `model` not consistent. `t_entry` is the time the stretch stands at.
+Run the stretch `f(model)`, which stands at the time `t_entry`, and rethrow a throw
+out of it as a `StepError` after marking `model` not consistent.
 """
 @inline function _hosted(f, model::Model, host::Symbol,
                          t_entry::Float64 = _seconds(model.executor.clock.t))
@@ -1235,8 +1244,8 @@ state in a [`Checkpoint`](@ref), with what belongs to the run.
 
 `checkpoint` is legal while the model is consistent, after [`init!`](@ref),
 `overlay!` or a restore, until a throw inside its code. After an
-`InterruptException` inside a step the model is not consistent, as after any
-other throw there. It is refused as `ServiceLifecycle` on a model that is not
+`InterruptException` inside a [step](@ref g-step) the model is not consistent, as
+after any other throw there. It is refused as `ServiceLifecycle` on a model that is not
 consistent. A run that ended at a [localized](@ref g-localized) event time
 [`t*`](@ref g-t) gives the state there. Restored, it opens a new step at that
 time, and an adaptive method may then take other steps than a run that went on.

@@ -374,7 +374,7 @@ end
 # or a mode, so `T` is `Float64` there, where `_accepts` is equality.
 """
 Every `ConformanceFailure` of a value of type `observed` where `declared` is due
-at activation `T`, by the law `shape` names. A bare store fails under its letter.
+at activation `T`, by the law `shape` names, a bare store's under its letter.
 """
 Base.@nospecializeinfer function _mismatches(path::String, what::String,
                                              event::Union{Nothing,Symbol}, shape::Symbol,

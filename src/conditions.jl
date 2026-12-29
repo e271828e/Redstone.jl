@@ -136,9 +136,9 @@ never sets outputs, and never [workspace](@ref g-workspace). Only a
 [continuous component](@ref g-continuous-component) has modes.
 
 A payload of `nothing` is refused as `ConditionNodeMisuse` when `set` is called.
-A field the component does not declare, and a bare payload where the store or
-the input is named, are refused as `ConditionResolution` when a service resolves
-the condition against its build.
+A field the component does not declare, and a bare payload where the
+[store](@ref g-store) or the input is named, are refused as
+`ConditionResolution` when a service resolves the condition against its build.
 
 # Keywords
 

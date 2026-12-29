@@ -82,8 +82,8 @@ A `Structure` holds these fields.
 - `components`: one entry per [primitive](@ref g-primitive), in the order the
   build walks the tree.
 - `levels`: one entry per [assembly](@ref g-assembly), in pre-order with the
-  root first, holding its children, its input and output faces and the wires it
-  declares.
+  root first, holding its children, its input and output [faces](@ref g-face)
+  and the wires it declares.
 - `anchors`: one entry per [`Absolute`](@ref) declaration, the exact `(Δt, τ)`
   pair (period and offset in rational seconds) with the declaring
   [scope](@ref g-rate-scope) and key.
@@ -96,7 +96,7 @@ A `Structure` holds these fields.
 A primitive root's `levels` entry has no children, no faces and no wires.
 
 Its other fields index these rows, the components and the assemblies by path and
-the wires by the [face](@ref g-face) each one feeds.
+the wires by the face each one feeds.
 """
 struct Structure
     components::Vector{ComponentEntry}     # in walk order; the index is `ci` everywhere
