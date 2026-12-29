@@ -608,7 +608,8 @@ section when the work closes.
 - The branch is `implicit-fable`, its worktree `../Redstone.jl-worktrees/implicit_fable`. The code is `fd8c7817`, the docs
   `f8bea519`, and this note comes after. Nothing is uncommitted. Nothing is pushed.
 - Master was merged at `107ee623`. It has moved since, to `f9aa8bed`: `src/dataplane.jl` on Windows, `test_trace.jl` and
-  `test_show.jl`. The branch adds a line to `src/dataplane.jl` too. Merge it before the closing gate.
+  `test_show.jl`. The branch adds a line to `src/dataplane.jl` too. **`f9aa8bed` is local and unpushed, and its gate and CI were
+  still running, so its hash may change.** Merge master only after `julia-114-2` says that it holds.
 - On `fd8c7817` the suite passed 16,993 of 16,993 under the default flags, and the examples 350 of 350. After a rewording of
   citations the three touched files passed again, 595 of 595. The docs battery passed on `f8bea519`.
 - 17 of the 65 mutants of `mutants.py` ran, and all were caught. The tool keeps their verdicts while the code, the
@@ -637,7 +638,7 @@ Every run below takes the machine lock, by `implicit_fable_probes/combined/locke
    the 40, 100 and 200 of `Rodas5P`'s docstring and the row on the break-even in section 8, and which gives the cost of a run at a
    `Dual`. `design/tools/bench/compare.py master .` for the first run and the step, and `first_session.jl`, whose limit is
    100 ms and where the first form stood at 88.
-5. Merge master. Then `julia +1.14 design/tools/count_discards.jl`, the battery, and the three runs of the gate and the examples on the tip.
+5. Merge master, once `julia-114-2` has said that its tip holds. Then `julia +1.14 design/tools/count_discards.jl`, the battery, and the three runs of the gate and the examples on the tip.
 6. The closing check of `increment_rules.md`, step 7, by a fresh agent, since the reviewer answered only this session. Send
    `implicit-sandbox-fable-3` the tip's hash. It checks the result against the agreed design.
 7. The report to the user, step 8 of the same file. Send a notification. Wait for their clearance.
