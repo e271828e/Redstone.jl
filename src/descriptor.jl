@@ -283,7 +283,7 @@ end
 function _kind_marker(@nospecialize(face_type::Type))
     face_type <: Bool && return (kind = "boolean",)
     face_type <: Enum && isconcretetype(face_type) &&
-        return (kind = "enum", values = String[_as_type(String, string(v)) for v in instances(face_type)])
+        return (kind = "enum", values = String[_as_type(String, string(v)) for v in instances(face_type)::Tuple])
     (face_type <: Function || isconcretetype(face_type) && !isbitstype(face_type)) &&
         return (kind = "refused",)
     face_type <: Integer && return (kind = "integer",)
@@ -309,13 +309,15 @@ function _static_shape(@nospecialize(face_type::Type))
     end
     sizes = array_type.parameters[1]
     sizes isa DataType && all(n -> n isa Int, sizes.parameters) || return nothing
-    collect(Int, sizes.parameters)
+    # Asserted, since inference forgets the tests above, and `collect` would
+    # convert an untyped value (see `_as_type`).
+    Int[n::Int for n in (sizes::DataType).parameters]
 end
 
 """The field names the leaf walk opens in an isbits type with fields, or `nothing`."""
 function _struct_fields(@nospecialize(face_type::Type))
     face_type isa DataType && isbitstype(face_type) && fieldcount(face_type) > 0 || return nothing
-    String[string(name)::String for name in fieldnames(face_type)]
+    String[string(name)::String for name in fieldnames(face_type)::Tuple]
 end
 
 # --- type identity and the instance context -------------------------------------
