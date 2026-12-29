@@ -380,7 +380,7 @@ function tracker_cascade(; delay = true, hold = true)
           input_wires = ("mode" => ("sel/select", "a/engaged", "negate/u"),), local_wires = Tuple(wires))
 end
 
-function test_library_controllers()
+function library_controllers_allocations()
     @testset "the discrete controllers' phase bodies, at Float64 and at ServiceDual, allocate nothing (§9.8)" begin
         standby_pid = DiscretePID(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 0.1, saturation = AsPort(), engaged = AsPort(), v = AsPort())
         for (model, inputs) in
@@ -414,7 +414,9 @@ function test_library_controllers()
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
+end
 
+function library_pid_law()
     @testset "the PID's ports are the parameters given as `AsPort()`, the integral law's marked `NoFeedthrough` (§13.7, §8.2, D-313, D-554)" begin
         @test u_types(PID(Kp = 1.0)) == (r = Float64, y = Float64)
         @test u_types(PID(Kp = 1.0, saturation = AsPort(), engaged = AsPort())) ==
@@ -644,8 +646,9 @@ function test_library_controllers()
         @test maximum(abs.(getindex.(samples, 1) .- first_samples)) <= 1e-12
         @test maximum(abs.(getindex.(samples, 2) .- second_samples)) <= 1e-12
     end
+end
 
-
+function library_pid_loops()
     @testset "the PID's correction against its own limits stops a single loop's windup (§13.7, D-313)" begin
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, u_min = -1.0, u_max = 1.0)
         @test build(pid_single_loop(PID(; gains..., Tt = 1.0)); activations = (Float64, ServiceDual)) isa Build
@@ -727,7 +730,9 @@ function test_library_controllers()
             @test outputs[end] ≈ 5.0 atol = 3e-2
         end
     end
+end
 
+function library_discrete_pid()
     @testset "the discrete PID's law is the continuous one over `s`, with the backward filter and the exact correction step (§13.7, D-313)" begin
         # The continuous law's rows at `Δt = 0.01`: `u_raw = 2.5 + 0.3 - 0.2 · 0.4 / 0.11`,
         # clamped to `u = 1`; `Δt Ki e = 0.0125`, and the correction reads
@@ -904,7 +909,9 @@ function test_library_controllers()
         @test all(k -> held[k].u_int < free[k].u_int, stretch)
         @test maximum(sample -> sample.u_int, free) - maximum(sample -> sample.u_int, held) ≈ 1.263572812631148 atol = 1e-9    # 6.26 against 5.00
     end
+end
 
+function library_tracker()
     @testset "the tracker's ports and parameters follow its sizes, and any parameter given as `AsPort()` is a port (§13.7, D-383, D-554)" begin
         signals = (x = SVector{2, Float64}, z = NoFeedthrough{SVector{2, Float64}}, z_ref = SVector{2, Float64})
         @test u_types(LQRTracker(; tracker_gains()...)) == signals
@@ -1068,7 +1075,9 @@ function test_library_controllers()
                         activations = (Float64, ServiceDual)) isa Build
         end
     end
+end
 
+function library_controller_cycles()
     @testset "a discrete controller's code fed back memorylessly into its reference closes a cycle, and a unit delay on the code breaks it (§5.4, §5.5, D-515)" begin
         # The code comes from stage 2 off `u_raw`, which reads the reference.
         for (controller, face) in ((DiscretePID(Kp = 1.0, u_min = -1.0, u_max = 1.0), :r),
@@ -1138,4 +1147,13 @@ function test_library_controllers()
         @test all(k -> held[k].u_int < free[k].u_int, stretch)
         @test maximum(k -> free[k].u_int - held[k].u_int, stretch) ≈ 0.27915749297649156 atol = 1e-9
     end
+end
+
+function test_library_controllers()
+    library_controllers_allocations()
+    library_pid_law()
+    library_pid_loops()
+    library_discrete_pid()
+    library_tracker()
+    library_controller_cycles()
 end
