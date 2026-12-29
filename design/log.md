@@ -30373,8 +30373,8 @@ its attempts there (`roslab/followup_report.txt`, section 4). At a fast rate tim
 `λ` the fast rate. That reached 16,000 tolerances, and it faked a guard's crossing once
 (`roslab/report.txt`, Q6). The method's own output evaluates nothing.
 
-*What it does not serve.* An attempt costs 3 to 4 of `BS3`'s at 2 and 3 states and about 7 at 7
-(`prototype/fig4_costs.txt`). The factorization costs 31 evaluations at 32 states and 169 at 100
+*What it does not serve.* On the first form built an attempt cost 3 to 4 of `BS3`'s at 2 and 3 states
+and about 7 at 7 (`prototype/fig4_costs.txt`). The factorization costs 31 evaluations at 32 states and 169 at 100
 (`jacobian/report.txt`, section 9). With a cheap flow, 100 states and a fast rate of `1e4` per second,
 `BS3` took 7.6 ms where `Rodas5P` took 90 (`survey/report.txt`, Q1). Sparse linear algebra is what
 would widen the method.
@@ -30447,8 +30447,8 @@ The copy runs before every Jacobian and asks nothing about what changed. An exec
 from a scalar and a count of states, so the binding takes the deployment and the executor. Two
 cursors would lose the component of a throw, since the catch reads the model's.
 
-A first run pays for a second executor. With the method in the precompile workload a small model's
-took 0.26 s against 0.18 under `BS3` (`studies/prototype/fig6.txt`).
+A first run pays for a second executor. With the method in the precompile workload a small model's, on
+the first form built, took 0.26 s against 0.18 under `BS3` (`studies/prototype/fig6.txt`).
 
 **Rejected.**
 - *Finite differences on the nominal model:* the first draft of the work. They need no second executor
@@ -30476,8 +30476,8 @@ substep takes its own. Every attempt factors its own matrix.
 **Spec.** [§10.2][s10-2]
 
 **Rationale.** A retry starts from the state, the clock and the inputs of the attempt before it, so the
-matrix is right to the bit. That rests on a stage being a pure function of its bundle. A substep's end is then a function of the model at its start and of the
-lengths tried. The checkpoint pair keeps the two `Float64`s it carries under `BS3`, and no door has a
+matrix is right to the bit. A substep's end is then a function of the model at its start and of the
+lengths tried. Both rest on a stage being a pure function of its bundle. The checkpoint pair keeps the two `Float64`s it carries under `BS3`, and no door has a
 matrix to clear. A start whose derivative is not finite is rejected before the Jacobian, at every
 attempt alike, so no attempt meets a matrix of an earlier substep.
 

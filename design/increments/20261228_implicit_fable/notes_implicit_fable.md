@@ -610,18 +610,19 @@ Its accepted survivor is `chunk_size_of_its_own`, since the width of a chunk cha
 
 ### The closing measurements, 2026-12-29
 
-Taken on the branch with master at `c1be478c` in it. The outputs are in `studies/conference/`.
+Taken on the branch with master at `c1be478c` in it. The files named here are in `studies/conference/`. The logs of the mutants, of the
+`nansafe_mode` suite and of the docs build were not kept.
 
 - `mutants.py`: 72 of 74 caught. `one_tag_for_both` showed a missing pin. A stage that drops one layer and multiplies meets the two
   scalars, which ForwardDiff refuses under two tags and gets wrong in silence under one. The pin is in `test_rosenbrock.jl`.
 - `stepper_untied_from_the_model` showed that the tie of the two scalars in `attempt!` does nothing in this form. `test_precompile.jl`
   passes without it, and `count_discards.jl` gives the same counts beside Measurements, Unitful, Symbolics and
-  OrdinaryDiffEq, 8, 23, 29 and 28. The tie, its comment and its mutant are gone.
-- The 12 trajectory hashes of the explicit methods equal master's. The suite passes 17,002 of 17,002 under `nansafe_mode`. The docs
+  OrdinaryDiffEq, 8, 23, 29 and 28 (`discards_tied.txt`, `discards_untied.txt`). The tie, its comment and its mutant are gone.
+- The 12 trajectory hashes of the explicit methods equal master's (`hashes_built.txt`). The suite passes 17,002 of 17,002 under `nansafe_mode`. The docs
   build, their doctests included.
 - `compare.py master .` marks no row. The first runs agree within 1% and the steps within 3%, and a step allocates nothing
   (`bench_compare_built.txt`).
-- `first_session.jl`: `Rodas5P` shares under 10 ms with the image, where the first form had 88. `h_max_start` stands at 93 to 96 against
+- `first_session.jl`: `Rodas5P` shares under 10 ms with the image, where the first form had 88. `h_max_start` stands at 93 and 95 against
   99 to 103 on master, beside the limit of 100, and is not this unit's (`bench_first_session_built.txt`).
 - The break-even against `BS3`, as the rate times the tick period, at 4, 12 and 48 states (`breakeven_built.txt`):
 
@@ -630,9 +631,16 @@ Taken on the branch with master at `c1be478c` in it. The outputs are in `studies
   | two seconds, over half of which the ticks hardly move the actuator | 35, 90, 190 | 100, 300, 970 |
   | the first second alone, where they kick it hard | 65, 130, 290 | 110, 340, 1090 |
 
-  `BS3` is held by stability and takes the same steps in both, and `Rodas5P` takes 3 to 4 a tick in the first row and 5 to 6 in the
-  second at `1e-3`. The first form's figures, 38, 105 and 220, are of the first row.
+  At `1e-3` stability holds `BS3`, which takes the same steps in both, and `Rodas5P` takes 2.6 to 4.1 a tick in the first row and 4.2 to
+  5.9 in the second. The quiet second alone breaks even lower at
+  `1e-3`, under 10 at 4 states and about 40 at 12, by the closing check's run on a loaded machine. The first form's figures, 38, 105 and 220, are of the first row.
 - An attempt at `ServiceDual` costs 1.9, 2.9 and 3.9 times one at `Float64` under `BS3`, and 2.6, 4.3 and 6.9 times under `Rodas5P`.
+
+### The closing check
+
+A fresh agent read the fixes and the docs at `fd9a7fc9`. It found no defect in the code and no use for the tie that was dropped. Its four
+findings are accepted and fixed: the docstring gave the break-even for the wrong ticks, `pending.md` still named the tie, and the notes and
+the log had small inaccuracies. The examples passed 350 of 350 on that tip, and `count_discards.jl` under Julia 1.14 marks no package.
 
 ## 12. The close
 

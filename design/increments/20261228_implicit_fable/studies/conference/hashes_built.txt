@@ -1,0 +1,12 @@
+RK4()                                       5.0  eb779580261a9878
+Heun()                                      5.0  3722002a9b5ada15
+BS3(reltol = 0.001, abstol = 1.0e-6)        5.0  cca946fbfb389594
+DP5(reltol = 0.001, abstol = 1.0e-6)        5.0  55d799cd09341474
+BS3(reltol = 1.0e-6, abstol = 1.0e-9)       5.0  f91ff6b89c364158
+DP5(reltol = 1.0e-8, abstol = 1.0e-11)      5.0  cb9dbb6eaaf4ccd8
+RK4()                                       300.0  d7908913e57c7a64
+Heun()                                      300.0  b43b6d2ed75cacce
+BS3(reltol = 0.001, abstol = 1.0e-6)        300.0  611c404276fef87b
+DP5(reltol = 0.001, abstol = 1.0e-6)        300.0  116b3318a4435444
+BS3(reltol = 1.0e-6, abstol = 1.0e-9)       300.0  6459893eb25e1424
+DP5(reltol = 1.0e-8, abstol = 1.0e-11)      300.0  c06d788511b652e6

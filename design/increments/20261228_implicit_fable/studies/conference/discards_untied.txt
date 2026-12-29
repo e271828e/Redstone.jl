@@ -1,0 +1,25 @@
+Julia 1.13.5, implicit_fable_probes/combined/untied
+Measurements        2.14.1        8 discarded
+       7  src/show.jl:593 _point_lines
+       2  src/show.jl:582 _matrix_lines
+Unitful             1.29.0       23 discarded
+      13  src/linear.jl:130 realize
+       7  src/show.jl:593 _point_lines
+       4  src/show.jl:546 _lines
+       2  src/show.jl:582 _matrix_lines
+Symbolics           7.56.3       29 discarded
+      13  src/linear.jl:130 realize
+       7  src/show.jl:593 _point_lines
+       6  src/show.jl:291 _schedule_lines
+       4  src/show.jl:546 _lines
+       2  src/precompile.jl:190 library_workload
+       2  src/show.jl:582 _matrix_lines
+       1  src/none:0 #458#459
+OrdinaryDiffEq      7.8.4        28 discarded
+      13  src/linear.jl:130 realize
+       7  src/show.jl:593 _point_lines
+       6  src/show.jl:291 _schedule_lines
+       4  src/show.jl:546 _lines
+       2  src/precompile.jl:190 library_workload
+       2  src/show.jl:582 _matrix_lines
+exit 0

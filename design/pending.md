@@ -250,9 +250,7 @@ breaking user code, and each may benefit from user feedback first.
   `start!` take a stepper and the whole `Model` that owns it, so a backend can reach its
   owner's deployment, position and diagnostics. To analyze and decide.
   - `Rodas5P` surfaced it. Its stepper is bound to one executor, whose modes and cursor it shares, and
-    nothing says that the two arguments must match. Their scalars were not tied either, so a run of a
-    simulation of unknown type inferred the factorization over unknown numbers, and other packages'
-    operators discarded the precompiled loop. The signature of `attempt!` now ties them.
+    nothing says that the two arguments must match.
   - The backends use the `Model`'s executor, the attempt's ordinal in its cursor, and its `fresh` flag, the
     step loop's permission for the next evaluation to skip the sweep (D-447). `Rodas5P` also files
     `NonfinitePartial` into the model's diagnostic cell, by the step count and the episodes that the
