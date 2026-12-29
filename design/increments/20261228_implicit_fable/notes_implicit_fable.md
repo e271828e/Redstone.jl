@@ -554,8 +554,8 @@ holds the handover. Sections 6 to 10 describe the first form, and their figures 
 - `drop_partials` is public, in place of a new mechanism for the layers.
 - `Source`'s `f` must accept a `Dual`: "It is acceptable."
 - The fixed form and a better treatment of the rows that are not finite are items of `pending.md` (`107ee623`).
-- `Pinned` against `Freeze` "as a rule (or at least a good modeling practice)" is the user's idea. **They have not seen the
-  wording in §8.2 and D-600**, so the report asks for it.
+- `Pinned` against `Freeze` "as a rule (or at least a good modeling practice)" is the user's idea. They were shown the wording
+  of §8.2 and D-600, with its two exceptions, and answered "Wording is fine."
 - Nothing said so far clears a merge into master or a push.
 
 ### What was taken, and from where
@@ -618,10 +618,8 @@ section when the work closes.
 
 ### What the user said
 
-- To this session, only this: "How much work do you have left? If it's anything beyond just wrapping up, I'd suggest a
-  handover." They have ruled on nothing since section 11.
-- **Asked, and not answered:** the wording of the practice on `Pinned` and `Freeze`. It now stands in §8.2, D-600 and the
-  annotation of D-286, so the report must put it to them.
+- "How much work do you have left? If it's anything beyond just wrapping up, I'd suggest a handover."
+- "Wording is fine", on the practice for `Pinned` and `Freeze` as §8.2 and D-600 have it. No question to them is open.
 - **Nothing clears a merge into master or a push.** O7 waives "propose before editing" on this branch alone.
 
 ### The next steps
