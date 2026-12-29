@@ -589,6 +589,92 @@ All in `studies/conference/`, `built` in a name being this design.
 - A local rule by finite differences, as a C table's, differences its own slope at a nested `Dual`. A step of `sqrt(eps)`
   gave -2.0 for a slope of -0.96, so §14.10 asks for a longer one there.
 
+## 12. The handover of the closing work, 2026-12-29
+
+Written by `implicit-sandbox-opus-4`, at its context limit, for `implicit-sandbox-opus-5`. The combined design is built and
+committed. What is left is the checks, the fixes of the cold review, the timings, the closing gate and the report. Delete this
+section when the work closes.
+
+### Read first, in order
+
+1. `~/.claude/CLAUDE.md`, and `AGENTS.md` at the root.
+2. Section 1 (O1 to O8), section 4 (the rulings as built) and section 11 of this file.
+3. `studies/review/combined_review.md`, the cold review's report, where it stands.
+4. `design/rules/code_rules.md` whole, steps 5 to 10 of `increment_rules.md`, then `spec_rules.md` and `log_rules.md`.
+5. `src/jacobian.jl` and `src/rosenbrock.jl`, 360 lines together. The log's D-594 to D-600.
+
+### The state
+
+- The branch is `implicit-fable`, its worktree `../Redstone.jl-worktrees/implicit_fable`. The code is `fd8c7817`, the docs
+  `f8bea519`, and this note comes after. Nothing is uncommitted. Nothing is pushed.
+- Master was merged at `107ee623`. It has moved since, to `f9aa8bed`: `src/dataplane.jl` on Windows, `test_trace.jl` and
+  `test_show.jl`. The branch adds a line to `src/dataplane.jl` too. Merge it before the closing gate.
+- On `fd8c7817` the suite passed 16,993 of 16,993 under the default flags, and the examples 350 of 350. After a rewording of
+  citations the three touched files passed again, 595 of 595. The docs battery passed on `f8bea519`.
+- 17 of the 65 mutants of `mutants.py` ran, and all were caught. The tool keeps their verdicts while the code, the
+  manifest and the tool stand, so the same command runs the other 48.
+- `Manifest-v1.14.toml` is in place here and in `implicit_review`.
+
+### What the user said
+
+- To this session, only this: "How much work do you have left? If it's anything beyond just wrapping up, I'd suggest a
+  handover." They have ruled on nothing since section 11.
+- **Asked, and not answered:** the wording of the practice on `Pinned` and `Freeze`. It now stands in §8.2, D-600 and the
+  annotation of D-286, so the report must put it to them.
+- **Nothing clears a merge into master or a push.** O7 waives "propose before editing" on this branch alone.
+
+### The next steps
+
+Every run below takes the machine lock, by `implicit_fable_probes/combined/locked.sh '<command>'`.
+
+1. Rule on the review's findings, in a table as in section 7, and land the fixes as one commit.
+2. The other 48 mutants: `python3 design/tools/mutants/run.py design/increments/20261228_implicit_fable/mutants.py --jobs 5`,
+   about 13 min. A survivor is a missing test, or is named here with its reason.
+3. `zsh implicit_fable_probes/combined/job2.sh`. It hashes 12 runs of the explicit methods here and on master, which must be
+   equal. It runs the suite under `nansafe_mode`, and builds the docs with their doctests. Its outputs land beside it. The
+   page of the API lists `drop_partials`, and no docs build has run since.
+4. The timings, on a quiet machine, asked of `julia-114-2` first. `studies/conference/breakeven_built.jl`, whose figures replace
+   the 40, 100 and 200 of `Rodas5P`'s docstring and the row on the break-even in section 8, and which gives the cost of a run at a
+   `Dual`. `design/tools/bench/compare.py master .` for the first run and the step, and `first_session.jl`, whose limit is
+   100 ms and where the first form stood at 88.
+5. Merge master. Then `julia +1.14 design/tools/count_discards.jl`, the battery, and the three runs of the gate and the examples on the tip.
+6. The closing check of `increment_rules.md`, step 7, by a fresh agent, since the reviewer answered only this session. Send
+   `implicit-sandbox-fable-3` the tip's hash. It checks the result against the agreed design.
+7. The report to the user, step 8 of the same file. Send a notification. Wait for their clearance.
+
+### Not run, and doubts
+
+- What the steps above name: 48 mutants, the hashes, `nansafe_mode`, the docs build, every timing, 1.14 and `--check-bounds=yes`
+  on this design, but for what the review's gate says.
+- `Rodas5P`'s docstring still gives the first form's figures in two places, the break-even and the parked body. The second
+  should stand, since `test1` came out as before.
+- A model above 100 states, a paced run, and an interrupt inside a pass. The review's `p1.jl` or `p2.jl` tries the last.
+- The local rule of §14.10 calls itself at a nested `Dual`. A short script ran it on a sine, and no component was built with it.
+
+### Decisions this session made itself
+
+- Those of "Choices made while building" in section 11.
+- The review started before the mutants and the performance comparison were done, against the order of
+  `increment_rules.md`, since both waited for the lock.
+- The first form's rulings R2 to R5 and R11 and the entries D-594 to D-599 were rewritten in place.
+- The inspector was checked by a text search. It calls no name that changed, feeds no pinned entry from a `Source`, and its one
+  `Source` function takes a `Dual`. So no pin bump is owed by this branch.
+
+### Traps
+
+- The lock is no queue. Each waiter tries every 5 s, so two sessions' waiters race.
+- zsh passes `$flags` as one word. Write flags out, or `${=flags}`.
+- A timing of a first run under 1.14 needs `JULIA_OBJCACHE=0`, as `julia-114-2` found, since 1.14 keeps compiled code on disk.
+- The mutant tool copies this checkout, so an edit of `src/` or `test/` while it runs voids its verdicts.
+- `design/tools/docstring_roster.jl` takes its output file as an argument, and fails without one.
+
+### The other sessions
+
+- `julia-114-2` holds the work on Julia 1.14 and replaced `julia-114`. It asks before a gate. It was promised a question before
+  any timing of ours, and was told that about 45 minutes of runs follow its gate.
+- `implicit-sandbox-fable-3` was promised the tip's hash when the result is ready. It was near 350k of context.
+- `implicit-sandbox-opus-3` is near its limit and answers a short question at most.
+
 ### The scratch to clear when the unit closes
 
 - The worktrees `implicit_fable` and `implicit_opus`, and their two branches. **`implicit_opus` stays until its pieces and
@@ -598,3 +684,5 @@ All in `studies/conference/`, `built` in a name being this design.
 - `implicit_opus_probes/`.
 - `~/.cache/redstone-bench/9ef0b0f5ef-cfb1c85dda-8f515ad7` and `~/.cache/redstone-bench/9ef0b0f5ef-6cface8786-09c918b6`.
 - `~/.cache/redstone-mutants` is shared. `tutorial_baseline`, `streamline-handover` and the lock belong to others.
+- `../Redstone.jl-worktrees/implicit_review` and `../Redstone.jl-worktrees/implicit_review_probes`, the cold review's, once its
+  probes that count are in `studies/review/`.
