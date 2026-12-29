@@ -1,0 +1,49 @@
+lock taken Mon Dec 28 22:28:40 CET 2026
+prepared Mon Dec 28 22:29:54 CET 2026; waiting for the go file
+measuring Mon Dec 28 22:30:54 CET 2026
+22:30  up 14 days,  9:38, 9 users, load averages: 2.05 4.17 7.82
+old = Julia 1.13.5, new = Julia 1.14.0-rc2, one Redstone tree
+
+first_run, 2.2 min
+
+row           figure                  old      new  new/old  spread old  spread new   runs  mark
+small         seconds              0.3121  0.07464     0.24     0.00576    0.001674  10+10  *
+aircraft      seconds              0.3689   0.1103     0.30     0.01209    0.003028  10+10  *
+repeated      seconds              0.6516   0.1247     0.19     0.01247    0.002519  10+10  *
+distinct      seconds               2.121   0.4908     0.23     0.08087     0.01575  10+10  *
+
+load average 1.9 to 2.5
+runs with another Julia process alongside: 0
+
+step, 3.1 min
+
+row           figure                  old      new  new/old  spread old  spread new   runs  mark
+small         ns                    871.5    754.8     0.87          71         9.2    8+8  *
+small         bytes                     0        0        -           0           0    8+8  
+aircraft      ns                    578.8      530     0.92        13.6        17.1    8+8  *
+aircraft      bytes                     0        0        -           0           0    8+8  
+repeated      ns                     8239     7419     0.90         119       118.4    8+8  *
+repeated      bytes                     0        0        -           0           0    8+8  
+distinct      ns                     5647     5455     0.97       391.5       274.3    8+8  *
+distinct      bytes                     0        0        -           0           0    8+8  
+types_1       ns                      116    94.45     0.81         8.4         9.5    8+8  *
+types_1       bytes                     0        0        -           0           0    8+8  
+types_16      ns                    214.8    191.7     0.89        18.1         6.6    8+8  *
+types_16      bytes                     0        0        -           0           0    8+8  
+types_64      ns                    708.9    617.6     0.87        57.2        35.9    8+8  *
+types_64      bytes                     0        0        -           0           0    8+8  
+types_300     ns                     3662     3323     0.91       216.6       216.3    8+8  *
+types_300     bytes                     0        0        -           0           0    8+8  
+events_1      ns                    178.9    135.9     0.76        10.2        17.9    8+8  *
+events_1      bytes                     0        0        -           0           0    8+8  
+events_20     ns                    745.5    640.9     0.86        45.8        42.9    8+8  *
+events_20     bytes                     0        0        -           0           0    8+8  
+events_100    ns                     8431     7018     0.83       383.3       400.3    8+8  *
+events_100    bytes                     0        0        -           0           0    8+8  
+
+load average 2.0 to 2.3
+runs with another Julia process alongside: 0
+22:36  up 14 days,  9:43, 9 users, load averages: 2.07 2.82 6.03
+done Mon Dec 28 22:36:15 CET 2026, exit 0
+
+[exited with code 0]

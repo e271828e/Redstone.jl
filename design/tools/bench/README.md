@@ -21,6 +21,10 @@ this checkout's `Manifest.toml` into both trees. It refuses to start on battery,
 while another Julia process runs, an editor's language server included.
 `--anyway` overrides both.
 
+Julia 1.14 keeps the native code it compiles on disk and loads it in later processes. The
+tool turns that off with `JULIA_OBJCACHE=0`, so every first run compiles what a first
+session would. Set it by hand for any other timing of a first call.
+
 `first_session.jl` is no part of the comparison. The section on it is below.
 
 Leave the machine alone during a run. `lateness` turns the display off, waits
@@ -102,7 +106,7 @@ As an example and not a limit, both trees at `8b190684` on an Apple M4 with Juli
 
 ## What a first call compiles
 
-    julia -t 2 --startup-file=no --project=test design/tools/bench/first_session.jl
+    JULIA_OBJCACHE=0 julia -t 2 --startup-file=no --project=test design/tools/bench/first_session.jl
 
 It runs from the repository root in a few seconds, on the working tree. It makes
 each call a first session is likely to make on a model, then on a second model of

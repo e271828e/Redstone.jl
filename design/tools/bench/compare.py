@@ -168,7 +168,8 @@ def main():
     results = work / ("smoke" if "--smoke" in flags else "results")
     results.mkdir(exist_ok=True)
 
-    env = julia_env(work / "depot")
+    # Julia 1.14 keeps native code on disk, so a second process would load what the first one compiled.
+    env = dict(julia_env(work / "depot"), JULIA_OBJCACHE="0")
     for tree in TREES:
         code, out = run([julia, "--startup-file=no", f"--project={work / tree / 'examples'}", "-e", "using Redstone, RedstoneExamples"], env, 900)
         if code:

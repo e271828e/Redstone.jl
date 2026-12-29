@@ -136,13 +136,7 @@ function schedule_block(deployment)
     [chopprefix(line, "  ") for line in lines[first_line:last_line]]
 end
 
-function test_show()
-    multirate = build(MultiRate())
-    deployed = Deployment(multirate; h_max = 1//500, Δt_base = 1//500)
-    pendulum = build(Pendulum())
-    pendulum_deployed = Deployment(pendulum; h_max = 1//100)
-    group = anchored_group()
-
+function show_compact_forms(multirate, deployed, pendulum, pendulum_deployed)
     @testset "the compact forms are one line with the counts (§9.2, D-257)" begin
         @test compact(multirate.structure) == "Structure(4 components, 1 anchor, 1 rate scope)"
         @test compact(pendulum.structure) == "Structure(1 component, no anchors, no rate scopes)"
@@ -165,7 +159,9 @@ function test_show()
             @test repr(x) == compact(x)
         end
     end
+end
 
+function show_structure_tables(multirate, pendulum)
     @testset "Structure: the component, rate-scope and anchor tables (§9.2, D-257)" begin
         @test plain(multirate.structure) == MULTIRATE_STRUCTURE
         # The `Dₐ` and `Φₐ` columns are the fold's timing, row by row.
@@ -184,7 +180,9 @@ function test_show()
         @test occursin("\n  anchors:\n    anchor  Δt       τ     scope  key\n    A₀      Δt_base  0//1  —      —", text)
         @test count('\n', text) == 6
     end
+end
 
+function show_grid_report(multirate, pendulum, group)
     @testset "Structure: the grid report under the anchor table, and no block with no anchors (§9.2, D-466)" begin
         # Derived from the anchors, the grid block's lines re-indented under
         # `grid:`, between the anchor table and the routes.
@@ -203,7 +201,9 @@ function test_show()
         @test !occursin("grid", plain(pendulum.structure))
         @test !occursin("grid", plain(build(routed_pair()).structure))
     end
+end
 
+function show_face_routes(multirate, pendulum)
     @testset "Structure: the root faces' routes, one line per route (§9.2, §13.7, D-257)" begin
         # After the anchors, each side's block: the face's bare name, then every
         # hop as `path/name`, ending at the terminal. The root input fans out
@@ -227,7 +227,9 @@ function test_show()
         @test !occursin("input routes:", plain(multirate.structure))
         @test !occursin("routes:", plain(pendulum.structure))
     end
+end
 
+function show_pinned_routes()
     @testset "Structure: an input route ending at a pinning consumer is marked with its cause (§9.2, §13.7, D-468)" begin
         # One root input fanned out to a tolerant gain, a discrete consumer and a
         # `Pinned` entry, a second read by the tolerant gain alone: each mark
@@ -243,7 +245,9 @@ function test_show()
         @test !occursin("pinned", plain(build(PinnedGain()).structure))
         @test !occursin("pinned", plain(build(routed_pair()).structure))
     end
+end
 
+function show_outputs_order(multirate)
     @testset "Outputs: the execution order with each stage's ports (§9.2, D-257, D-261)" begin
         @test plain(multirate.outputs) == MULTIRATE_OUTPUTS
         # Inside the `Build` the same table, indented, and under it the one
@@ -253,7 +257,9 @@ function test_show()
         @test occursin("\n" * join("  " .* split(MULTIRATE_OUTPUTS, '\n'), "\n") * "\n", text)
         @test occursin("\n  feedthrough: gnss/out → fcs/outer/in\n", text)
     end
+end
 
+function show_events_rows(multirate)
     @testset "Events: one row per declaring component (§9.2, D-257)" begin
         @test plain(multirate.events) == "Events: no events over 4 components"
         @test plain(build(Motor(1.0)).events) ==
@@ -264,7 +270,9 @@ function test_show()
                        "    component  events             bundle\n" *
                        "    root       wrap => localized  (x, y, t)\n", plain(build(Sawtooth(1.0))))
     end
+end
 
+function show_schedule_rows(deployed, pendulum_deployed, group)
     @testset "Schedule: the rows and the hyperperiod chart (§9.2, D-257)" begin
         @test plain(deployed.schedule) == MULTIRATE_SCHEDULE
         lines = split(plain(deployed.schedule), '\n')
@@ -310,7 +318,9 @@ function test_show()
               ["Schedule: 1 row, hyperperiod 1 base tick", "  hyperperiod chart, 1 base tick:"]
         @test schedule_block(single_tick)[1] == "schedule: 1 row, hyperperiod 1 base tick"
     end
+end
 
+function show_build_summary(multirate, pendulum)
     @testset "Build: the summary and its parts (§9.2, D-257)" begin
         text = plain(multirate)
         @test startswith(text, "Build: 4 components (1 continuous, 3 discrete); activations: Float64; no warnings\n")
@@ -328,7 +338,9 @@ function test_show()
         @test startswith(text, "Build: 2 components (2 continuous, 0 discrete); activations: Float64; 1 warning\n")
         @test endswith(text, "\n  warnings:\n    " * logline(only(warnings(warned))))
     end
+end
 
+function show_deployment_parameters(multirate, deployed, pendulum_deployed, group)
     @testset "Deployment: the parameters, the schedule's block and the warnings, with no grid block (§9.2, D-257, D-466, D-471)" begin
         text = plain(deployed)
         @test startswith(text, "Deployment: RK4(), h_max = 1//500, attempt_budget = 7; " *
@@ -360,7 +372,9 @@ function test_show()
         @test endswith(text, "\n  build: Build(1 component, activations: Float64)\n  schedule: no rows\n" *
                              "  warnings: none")
     end
+end
 
+function show_deployment_no_base_tick()
     @testset "Deployment: with no base tick the parameters omit it, and a schedule with no rows prints its heading alone (§9.2, D-484, D-496)" begin
         unbound = Deployment(build(unticked_scope()); h_max = 1//100)
         @test compact(unbound) == "Deployment(RK4(), h_max = 1//100)"
@@ -384,7 +398,9 @@ function test_show()
         @test compact(anchored) == "Deployment(RK4(), h_max = 1//100; Δt_base = 1//100)"
         @test schedule_block(anchored) == ["schedule: no rows, 1 rate scope"]
     end
+end
 
+function show_deployment_frames(multirate)
     @testset "Deployment: each row under the four frames' symbols, the seconds exact (§9.2, D-471, D-478)" begin
         # An anchor off the origin, with a member off its own: every pair of the
         # two tables differs from its neighbours, so no column stands for another.
@@ -452,7 +468,9 @@ function test_show()
                "          0",
                "    root  ●"]
     end
+end
 
+function show_deployment_coarsest_tick(multirate, deployed, group)
     @testset "Deployment: the base tick against the coarsest admissible one, where the structure has anchors (§9.2, D-466, D-471)" begin
         admissible(deployment) = schedule_block(deployment)[2]
         # A tenth of the coarsest, which the structure's grid block names.
@@ -473,7 +491,9 @@ function test_show()
         @test admissible(thirds) == "  anchors:"
         @test !occursin("coarsest admissible", plain(thirds))
     end
+end
 
+function show_deployment_chart(multirate)
     @testset "Deployment: the chart is its `Schedule`'s, one column per base tick over one hyperperiod, whatever the step (§9.2, D-471, D-585)" begin
         chart(deployment) = (block = schedule_block(deployment);
                              block[findfirst(startswith("  hyperperiod"), block):end])
@@ -501,7 +521,9 @@ function test_show()
                "                      0",
                "    a_very_long_name  ●·"]
     end
+end
 
+function show_status_compact()
     @testset "the status's compact form is one line with the counts (§11.8, D-257)" begin
         @test compact(hand_status(malformed_record(0, 0, 0))) ==
               "FrameworkStatus(3 writers, no occurrences, unpaced)"
@@ -515,7 +537,9 @@ function test_show()
             @test repr(x) == compact(x)
         end
     end
+end
 
+function show_status_writers()
     @testset "the status renders each writer, the pacer's line last (§11.8, §10.7)" begin
         # A quiet status: every writer's heading says so, and the device's alone
         # carries a task state and a heartbeat, the raw value and no verdict.
@@ -533,7 +557,9 @@ function test_show()
         @test lines[4:6] == ["      " * logline(MalformedDatum("datum $k")) for k in 1:3]
         @test lines[7] == "  harness: no occurrences"
     end
+end
 
+function show_status_cap()
     @testset "a writer × kind prints in full up to 25 occurrences, then count-only (§11.8, D-136)" begin
         @test STATUS_MAXLOG == 25
         # Total 30 with ten retained and none suppressed: occurrences 21–30 are
@@ -562,7 +588,9 @@ function test_show()
         @test occursin("\n    MalformedDatum: 1 occurrence\n      $rendered\n", first_step)
         @test occursin("\n    MalformedDatum: 1 occurrence\n", final) && !occursin(rendered, final)
     end
+end
 
+function show_simulation_forms()
     @testset "Simulation: the state, the input mode, the deployment's compact form, the outcome, the log, the devices and the status (§9.2, §12.6, D-476, D-497)" begin
         deployment_line = "  deployment: Deployment(RK4(), h_max = 1//10)"
         sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
@@ -656,7 +684,9 @@ function test_show()
         @test lifecycle(warm) === :built && latest(warm) !== nothing
         @test !occursin("status:", plain(warm))
     end
+end
 
+function show_one_line_forms()
     @testset "a group, a model, a checkpoint, a trace and a termination record print on one line (§9.2, §12.6)" begin
         tree = fed(Plant(), "u")
         @test compact(tree) == plain(tree) == "Group(c)"
@@ -685,7 +715,9 @@ function test_show()
         @test compact(termination(sim)) == "TerminationRecord(EndTimeReached at t = 1.3)"
         @test occursin("\n  termination: EndTimeReached at t = 1.3\n", plain(sim))
     end
+end
 
+function show_series_table()
     @testset "Series: the boundaries' span and each column's element type (§11.2, D-476)" begin
         sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         read_set = reads(y = get_output("c", :y), input = get_input("", :in))
@@ -713,7 +745,9 @@ function test_show()
         run!(stamped; t_end = 0.5)
         @test endswith(plain(series(stamped, reads(armed = get_output("s", :armed)))), "\n  armed   Bool")
     end
+end
 
+function show_trim_report()
     @testset "TrimReport: the verdict, the solver's status, the decisions with their bounds, the residuals and the commit (§14.8, D-476)" begin
         stalled = TrimReport(false, (θ = 0.3, δ = -0.25), (a = 0.125, b = -2.5e-10), (a = 1e-9, b = 1e-9),
                              nothing, nothing, :stalled, 85, 42, [(:θ, :upper)], Tuple{String,Symbol}[])
@@ -760,7 +794,9 @@ function test_show()
         @test startswith(plain(trim!(sim, u_problem(); baseline = pend_base(), t0 = 0.25)),
                          "TrimReport: converged, committed\n  solver: status converged, ")
     end
+end
 
+function show_linearization_tables()
     @testset "Linearization: the operating point per list, then each matrix under its labels, on the decimal point (§14.10, D-475, D-476)" begin
         linearization = Linearization([0.0, -1.5], [0.3, 0.0], [2.5, 0.0], [0.3, 2.5], [0.0 1.0; -9.5 -0.5],
                                       [0.0 0.0; 1.0 -1.0], [1.0 0.0; 0.0 0.25], [0.0 0.0; 1.0 -1.0],
@@ -792,7 +828,9 @@ function test_show()
                     "  states:", "         x₀          ẋ₀", "    h  1000.0        0.0", "    θ     0.0199302  0.0",
                     "  A:", "        h             θ", "    h  -0.0372263    20.4167", "    θ   1.04807e-14  -3.675"], "\n")
     end
+end
 
+function show_plain_forms_clean(multirate, deployed, pendulum, pendulum_deployed, group)
     @testset "every REPL form ends without a newline and carries no trailing whitespace (D-257)" begin
         for x in (multirate.structure, multirate.outputs, multirate.events, deployed.schedule,
                   multirate, deployed, pendulum.structure, pendulum_deployed.schedule, pendulum,
@@ -804,6 +842,9 @@ function test_show()
             @test all(line == rstrip(line) for line in split(text, '\n'))
         end
     end
+end
+
+function show_bare_ports()
     @testset "a bare port reads as its default face in every table (§9.2, D-437)" begin
         text = plain(build(bare_ports_world()))
         @test occursin("\n  feedthrough: plant/loop/scale/y → plant/loop/echo/u\n", text)
@@ -813,4 +854,37 @@ function test_show()
         @test occursin("      ramp → ramp/y\n", text)
         @test !occursin(r"[a-z]/(\s|$)", text) && !occursin(r"[a-z]\.(\s|$)", text)
     end
+end
+
+function test_show()
+    multirate = build(MultiRate())
+    deployed = Deployment(multirate; h_max = 1//500, Δt_base = 1//500)
+    pendulum = build(Pendulum())
+    pendulum_deployed = Deployment(pendulum; h_max = 1//100)
+    group = anchored_group()
+
+    show_compact_forms(multirate, deployed, pendulum, pendulum_deployed)
+    show_structure_tables(multirate, pendulum)
+    show_grid_report(multirate, pendulum, group)
+    show_face_routes(multirate, pendulum)
+    show_pinned_routes()
+    show_outputs_order(multirate)
+    show_events_rows(multirate)
+    show_schedule_rows(deployed, pendulum_deployed, group)
+    show_build_summary(multirate, pendulum)
+    show_deployment_parameters(multirate, deployed, pendulum_deployed, group)
+    show_deployment_no_base_tick()
+    show_deployment_frames(multirate)
+    show_deployment_coarsest_tick(multirate, deployed, group)
+    show_deployment_chart(multirate)
+    show_status_compact()
+    show_status_writers()
+    show_status_cap()
+    show_simulation_forms()
+    show_one_line_forms()
+    show_series_table()
+    show_trim_report()
+    show_linearization_tables()
+    show_plain_forms_clean(multirate, deployed, pendulum, pendulum_deployed, group)
+    show_bare_ports()
 end
