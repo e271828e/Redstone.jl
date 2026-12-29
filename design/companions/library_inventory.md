@@ -351,7 +351,7 @@ off the state from stage 1. The reset is the level form of
 
 | Component | Status | Mechanism |
 |---|---|---|
-| `Freeze{V}` over `Float64` and `SArray` | shipped | the declared stop-gradient ([D-266][d-266]) |
+| `Freeze{V}` over `Float64` and `SArray` | shipped | the declared stop-gradient ([D-266][d-266]), which a deployment under `Rodas5P` warns of ([D-599][d-599]) |
 | `Freeze` over a struct `V` | not admitted | the strip for one struct is a leaf of the author's, tolerant in and pinned out; the generic allocation-free leafwise map has no user ([D-312][d-312]) |
 
 ### Controllers
@@ -501,6 +501,7 @@ qualifies the two they share, `StateSpace` and `TransferFunction`.
 [d-515]: ../log.md#d-515--publish-the-discrete-controllers-saturation-code-from-stage-2-off-the-ticks-own-command
 [d-554]: ../log.md#d-554--take-a-controllers-saturation-engaged-and-v-as-ordinary-parameters
 [d-566]: ../log.md#d-566--declare-an-events-detection-policy-and-hold-its-guard-to-it
+[d-599]: ../log.md#d-599--warn-at-the-deployment-of-a-pinned-output-that-can-hide-a-dependence-from-an-implicit-method
 [s10-6]: ../spec.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
 [s13-5]: ../spec.md#135-termination-is-a-state-not-an-exception
 [s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library

@@ -26,7 +26,9 @@ derives the base tick from those entries ([§9.2][s9-2]).
 
 **`h_min` is the shortest step an adaptive method is asked to take,** and only
 such a method reads it ([§10.2][s10-2]). It is a safeguard that few runs meet. Where the
-keyword is absent it is about a millionth of `h_max` ([D-587][d-587]).
+keyword is absent it is about a millionth of `h_max` ([D-587][d-587]). Under the implicit
+`Rodas5P` a long `h_max` can put that default above the time constant of a fast state.
+The run then warns `StepFloor`, and a lower `h_min` cures it.
 
 **`h_max_start` is the longest first step a run may take,** and only an adaptive
 method reads it. Such a method estimates that step from the model where the run

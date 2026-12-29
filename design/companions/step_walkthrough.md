@@ -11,11 +11,12 @@ the spec. Function names are given without line numbers for that reason, and
 This document follows a single step through the run loop and names, at each
 stage, the function that performs it. It exists because the spec states the
 loop's rules across four sections, and the implementation spreads their
-mechanics across five files. `sim.jl` owns the advance loop, the drain and
+mechanics across several files. `sim.jl` owns the advance loop, the drain and
 publication. `step.jl` owns the step, its position in the schedule and its
 localization. `model.jl` owns the boundary routine, the event phase and the
 seam's framework side, which is the attempt loop and the shaping rule.
-`stepper.jl` owns the backends, and `executor.jl` the compiled walks and the
+`stepper.jl` owns the explicit backends and what every backend shares, `rosenbrock.jl`
+and `jacobian.jl` the implicit one, and `executor.jl` the compiled walks and the
 event registers. A reader with the code open beside this document can follow one
 step and know which rule each line serves.
 
@@ -193,7 +194,8 @@ event skips the call.
 the `Model`'s attempt loop. It sets the cursor phase to `:integrate` and the
 attempt to 1, and crosses the stepper seam ([§10.2][s10-2]) to the backend's `attempt!`
 in `stepper.jl`. That is one generated method for `RK4`, `Heun`, `BS3` and `DP5`,
-built from each method's tableau. For `RK4` it expands to this:
+built from each method's tableau. The implicit `Rodas5P` has its own in
+`rosenbrock.jl` (section 5). For `RK4` it expands to this:
 
 ```julia
 copyto!(x₀, x)
@@ -282,10 +284,11 @@ _sample_guards!(model)
 
 `dense!` in `stepper.jl` writes `x̂(θ)` from the `start_point` pair, the
 `end_point` state and the `ẋ₁` it is handed. `DP5` has its own method, which adds a
-quartic term over the substep's stages ([D-589][d-589]). A trial is an interior sweep on
-raw, unprojected state, and the discrete cells hold through every trial. The
-cursor phase `:trial` with the iteration's ordinal is what a `StepError` reports
-if a guard throws here ([§13.4][s13-4]).
+quartic term over the substep's stages ([D-589][d-589]). `Rodas5P` has one too, over the
+substep's ends and its stages, and it leaves `ẋ₁` unread ([D-594][d-594]). A trial is an
+interior sweep on raw, unprojected state, and the discrete cells hold through
+every trial. The cursor phase `:trial` with the iteration's ordinal is what a
+`StepError` reports if a guard throws here ([§13.4][s13-4]).
 
 The bracket closes at a width in time ([D-582][d-582]). It is `localization_abstol`
 where the deployment gives one, and `localization_reltol` of the step's planned
@@ -417,7 +420,8 @@ again off the same snapshot and returns `ModelRequestedStop(requester)`
 trail restarts at `:drain`. The phases that follow are `:integrate`, `:arrival`,
 `:validation`, `:trial`, `:project`, `:round`, and `:ticks` where something is
 due. Under an adaptive method a run's first step enters `:start` before
-`:integrate`, for its starting estimate (section 5).
+`:integrate`, for its starting estimate (section 5). Under `Rodas5P` each attempt
+enters `:jacobian` after its first stage and returns to `:integrate`.
 A `StepError`'s cursor names one of them ([§13.4][s13-4]), and its `t_entry` is the
 time the step started from, here `0.07`, whatever `t*` came before the throw.
 
@@ -529,10 +533,14 @@ zero to `10 s⁻¹`, so the attempt of `0.025` scores about 9.3, and `_decide!`
 rejects it with a shrunken proposal:
 
 ```julia
-shrink = isfinite(scaled_error) ?
+shrink = isfinite(scaled_error) && attempt < strongest_from ?
          max(STEP_STRONGEST, STEP_SAFETY * scaled_error^(-1 / order)) : STEP_STRONGEST
 control.proposal = h * shrink
 ```
+
+`strongest_from` is the method's own, and no attempt of `BS3` or `DP5` reaches it.
+Under `Rodas5P` it is 2, so a substep's second rejection shrinks the length fivefold, and
+so does each later one ([D-594][d-594]).
 
 `integrate_substep!` then discards the trial unread and puts the substep's start
 back:
@@ -643,13 +651,28 @@ original proposed ([§12.6][s12-6]). `init!` calls `reset_stepper!` before bound
 which sets the pair to `(Inf, 0.0)`. The infinite proposal marks a run with no
 attempt behind it, and the first line of the loop's branch above tests for it.
 `_start_stepper!` in `model.jl` sets the cursor phase to `:start` and calls the
-backend's `start!`. `BS3` and `DP5` evaluate the model twice there, at the run's
-start and at a probe within `h_min` of it. From the two derivatives they set the
-proposal, no longer than the deployment's `h_max_start` ([D-590][d-590]).
+backend's `start!`. `BS3`, `DP5` and `Rodas5P` evaluate the model twice there,
+at the run's start and at a probe within `h_min` of it. From the two derivatives
+they set the proposal, no longer than the deployment's `h_max_start` ([D-590][d-590]).
 `_start_stepper!` then puts the state buffer and the clock back, and `_shaped`
 shapes the estimate as it does any proposal. The probe left its values in the
-table, so the first attempt sweeps. A model at a `Dual` takes the
-steps its `Float64` twin takes, since the error reads values alone.
+table, so the first attempt sweeps. A model at a `Dual` takes the steps its
+`Float64` twin takes, since the error reads values alone.
+
+**An implicit attempt.** `Rodas5P`'s `attempt!` in `rosenbrock.jl` takes the place of
+the one above, and the rest of this section holds under it ([§10.2][s10-2], [D-594][d-594]). It
+evaluates the first stage as any method does. It then sets the phase to `:jacobian`, and
+`state_jacobian!` in `jacobian.jl` computes the partials of the derivative to
+the state. That call copies the state, the clock, the root inputs, the
+controller's held cells and the modes into a second executor at `ServiceDual`,
+seeds the states in groups of eight and evaluates once per group ([D-595][d-595]).
+`_zero_nonfinite!` puts zero for each partial that is not finite and files
+`NonfinitePartial` ([D-597][d-597]). One more evaluation of the model, a little ahead of
+the clock, gives the derivative in time. The phase returns to `:integrate`. The
+matrix is factored once, and each of the eight stages is solved with it, the
+last seven after an evaluation of their own. The first stage took one
+evaluation, the time derivative one and the other stages seven, so an attempt
+evaluates the model nine times.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-017]: ../log.md#d-017--framework-owned-simulation-loop-with-a-stepper-seam
@@ -679,6 +702,9 @@ steps its `Float64` twin takes, since the error reads values alone.
 [d-584]: ../log.md#d-584--key-the-trace-by-the-time-of-the-drain-and-carry-the-last-drain-in-a-checkpoint
 [d-589]: ../log.md#d-589--ship-dormandprince-54-as-the-second-adaptive-backend-for-offline-studies-of-smooth-models
 [d-590]: ../log.md#d-590--estimate-an-adaptive-runs-first-step-from-the-model-and-bound-it-by-h_max_start
+[d-594]: ../log.md#d-594--ship-rodas5p-a-rosenbrock-method-of-order-54-as-the-implicit-backend-for-stiff-models
+[d-595]: ../log.md#d-595--take-an-implicit-methods-jacobian-by-the-seeded-pass-in-a-scratch-executor-of-the-steppers
+[d-597]: ../log.md#d-597--read-a-partial-that-is-not-finite-as-zero-under-an-implicit-method-and-warn-once-per-episode
 [s10-2]: ../spec.md#102-the-stepper-seam
 [s10-4]: ../spec.md#104-localization-mechanics
 [s10-5]: ../spec.md#105-multi-rate-execution-sweeps-spans-and-the-clock
