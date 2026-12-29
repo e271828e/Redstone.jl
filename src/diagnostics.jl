@@ -2476,9 +2476,9 @@ end
 message(d::TrimCommitResiduals) =
     "this solve converged, and the residuals re-gathered after the commit leave the box: " *
     join(("`$k` = $v against $tolerance" for (k, v, tolerance) in d.residuals), ", ") *
-    " — the mover is " *
-    "boundary zero's `x_projection` or a commit-fired handler, and the verdict is not " *
-    "re-litigated: it gated the commit, at the solved point (§14.5, §14.8)"
+    " — the mover is boundary zero's `x_projection`, a commit-fired handler, or a discrete " *
+    "output that depends on a decision, which the search held at its value for the guess; " *
+    "the verdict is not re-litigated: it gated the commit, at the solved point (§14.5, §14.8)"
 
 # Design: §14.8.
 """A converged solve whose committed-state checks leave their tolerances."""

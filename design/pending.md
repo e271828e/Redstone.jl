@@ -12,7 +12,7 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **The faults that the docstring pass found.** Four are left of six, each reproduced by a probe on
+- **The faults that the docstring pass found.** Three are left of six, each reproduced by a probe on
   2026-12-29. They come first because one concerns chapters 5, 6 and 9 of the tutorial, which the user has yet
   to review.
   - **The tutorial's cascade passes a code of the wrong sign** from `q_ctl` to `θ_ctl`. `q_ctl` has negative
@@ -28,10 +28,6 @@ item changes what the spec says, the spec edit is part of the item.
     none. The throw counts as shutdown, so nothing is reported. §12.4 says that publishing first "guarantees
     that output devices can flush the true final state", which does not hold for such a device. The cure needs a
     ruling, in the tail or in the contract of `unblock!`.
-  - **The message of `TrimCommitResiduals` leaves out a cause** (§14.5, §14.8, D-155). It names `x_projection`
-    and a fired handler. A discrete output that depends on a decision moves the committed point too, since the
-    search holds that output at its value for the guess. A probe converged with a residual of 0 and committed
-    -0.5. `trim!`'s docstring names all three. §14.5 and §14.8 name two, and their change needs the user.
   - **A `stop_reason` that returns no `String` escapes the build as a raw `MethodError`** (§13.5, D-316), from
     the conversion in `_as_type`, with no component named. A `Symbol` and an `Int` do so, and a `SubString`
     converts.

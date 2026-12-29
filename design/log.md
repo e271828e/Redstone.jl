@@ -6626,6 +6626,10 @@ tolerances) — flag-when-it-occurs applied to the moved point.
 **Rationale.** A round-5 kernel dry-run finding (finding 11), upholding
 [D-149][d-149]/[D-150][d-150].
 
+Annotation (2026-12-29): there is a third mover, a discrete output that depends on a
+decision. The search holds it at its value for the guess, and boundary zero computes it
+from the solution ([§14.5][s14-5]). It takes the same warning.
+
 **Rejected.**
 - *Reporting the solver's last evaluation only:* residuals belonging to a state
   the simulation is not in; an out-of-tolerance commit invisible.

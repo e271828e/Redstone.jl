@@ -2176,6 +2176,7 @@ function diagnostics_kind_set()
         d = TrimCommitResiduals(residuals = [(:torque, 1.0, 0.5)])
         @test logline(d) == "TrimCommitResiduals: " * message(d)
         @test startswith(logline(d), "TrimCommitResiduals: ") && severity(d) === :warning
+        @test all(occursin(message(d)), ("`x_projection`", "a commit-fired handler", "a discrete output"))
         d = TrimCommitChecks(checks = [(:EAS, 0.3, 0.1)])
         @test logline(d) == "TrimCommitChecks: " * message(d)
         @test startswith(logline(d), "TrimCommitChecks: ") && severity(d) === :warning

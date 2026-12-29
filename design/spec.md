@@ -15707,13 +15707,18 @@ integrate) means for trim.
   solved point. Saying nothing would relocate warn-but-assign, the practice of
   warning on a failed optimization and assigning its result anyway. **The
   channel that says it is the trim report** ([§14.8][s14-8], [D-126][d-126]).
-- A commit-fired handler is not the only mover. **Projection is the second, and it
-  is unconditional** ([D-155][d-155]). Boundary zero's *first* act is `x_projection`, so the
+- A commit-fired handler is not the only mover. There are two more.
+  **Projection is the second, and it is unconditional** ([D-155][d-155]). Boundary zero's *first* act is `x_projection`, so the
   committed `x` is `x_projection(x*)`, not the solver's `x*`. The typical case
   is the first bullet's, an attitude quaternion renormalized by a few ulps. That move is
   legitimate, wanted, and usually invisible in the residuals. But the point the
   stores sit at is no longer the point the solver's convergence verdict was read
-  at ([§14.8][s14-8]). Both movers take the same remedy, specified with the report in
+  at ([§14.8][s14-8]).
+- **A discrete output that depends on a decision is the third**
+  ([D-155][d-155]). The search holds the discrete tier, so such an output keeps
+  its value for the guess ([§14.8][s14-8]). Boundary zero computes it anew from the
+  solution, and a residual that reads it moves.
+- All three movers take the same remedy, specified with the report in
   [§14.8][s14-8].
 
 ### 14.6 Root-input totality: the missing-value error and the `override` combinator
@@ -16324,8 +16329,8 @@ not the reported solution, and that is the point `linearize` reads by default.
 The two residual sets are what make the moved point auditable. **A converged solve
 whose committed-state residuals violate the box test raises `TrimCommitResiduals`**,
 naming the offending residuals with their committed values and tolerances
-([Appendix C][sC], [D-155][d-155]). The move, whether `x_projection` or a commit-fired handler
-([§14.5][s14-5]), is surfaced rather than left silent. The verdict itself is not
+([Appendix C][sC], [D-155][d-155]). The move, whether by `x_projection`, a commit-fired handler
+or a discrete output that the search held ([§14.5][s14-5]), is surfaced rather than left silent. The verdict itself is not
 revisited. It gated the commit at the solved point, and the numbers stand as
 reported ([D-150][d-150]).
 
