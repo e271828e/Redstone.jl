@@ -48,7 +48,7 @@ end
 _typename(value) = string(nameof(typeof(value)))
 _typename(type::Type) =
     type isa Union ? "Union{" * join(_typename.(Base.uniontypes(type)), ", ") * "}" :
-                     string(nameof(type))
+                     string(nameof(type)::Symbol)    # (see `_as_type`)
 
 # Design: §13.2.
 # A parameter is spelled through `invokelatest` (see `_as_type`).
@@ -1851,7 +1851,7 @@ function _staging_remedy(declared::Type, value)
         return " — `stage!` never converts: write a value of the declared type"
     (value isa Integer ? " — an integer where a real is declared, and `stage!` never converts: " :
                          " — `stage!` never converts: ") *
-        "write the cast, `$declared($(repr(value)))`"
+        "write the cast, `$declared($(invokelatest(repr, value)::String))`"    # (see `_as_type`)
 end
 
 message(d::MalformedDatum) =

@@ -481,7 +481,8 @@ Return `t0` at its exact value, or throw `ArgumentInvalid` where it has none or
 the clock's integers cannot count to the first due instant from it.
 """
 function _origin(call::Symbol, t0, deployment::Deployment)
-    origin = _exact_or_nothing(() -> _exact_origin(t0))
+    # (see `_as_type`)
+    origin = _exact_or_nothing(() -> invokelatest(_exact_origin, t0)::Union{Nothing,Rational{Int}})
     origin !== nothing && _counts_a_span(_clock_at(origin, deployment), deployment) ||
         refuse(_no_origin(call, t0))
     origin
@@ -1196,12 +1197,13 @@ function _species(model::Model, err::FieldError)
     # face matches the names of the `u` that `y_feedthrough` receives (§8.2).
     err.type <: NamedTuple || return err
     tier_name = tier === CONTINUOUS ? :continuous : :discrete
-    fieldnames(err.type) == legal_names &&
+    bundle_fields = fieldnames(err.type)::Tuple{Vararg{Symbol}}    # (see `_as_type`)
+    bundle_fields == legal_names &&
         return BundleFieldError(path = comp_entry.path, family = String(family), tier = tier_name,
                                 field = err.field, legal = collect(legal_names),
                                 reason = bundle_read_reason(family, tier, withheld, err.field))
     (family === :y_feedthrough && :u in legal_names && err.field in withheld &&
-     collect(fieldnames(err.type)) == received) || return err
+     collect(Symbol, bundle_fields) == received) || return err
     BundleFieldError(path = comp_entry.path, family = String(family), tier = tier_name,
                      field = err.field, legal = received, reason = :no_feedthrough)
 end
