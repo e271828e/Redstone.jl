@@ -12,21 +12,16 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **The faults that the docstring pass found.** Six, each reproduced by a probe on 2026-12-29 and none
-  fixed. They come first because two concern chapters 5, 6 and 9 of the tutorial, which the user has yet to
-  review.
-  - **The gate of `PID` and `DiscretePID` has the wrong sign under a negative `Ki`** (§13.7, D-554).
-    `gated_error` compares the code with the sign of `r - y`, and `Ki` multiplies after it. At `Ki = -0.4`
-    and a code of `1`, an error of `-1` still raises `u_int`, and one of `1`, which would lower it, is
-    blocked. The trackers are free of it, since they gate `K_int (z_ref - z)`. The candidate gates `Ki e`
-    likewise. The docstrings of `PID`, `LQRTracker` and `AbstractAntiWindupController` and
-    `design/companions/pid_anti_windup.md` state the present law and change with it.
+- **The faults that the docstring pass found.** Five are left of six, each reproduced by a probe on
+  2026-12-29. They come first because one concerns chapters 5, 6 and 9 of the tutorial, which the user has yet
+  to review.
   - **The tutorial's cascade passes a code of the wrong sign** from `q_ctl` to `θ_ctl`. `q_ctl` has negative
     gains, so it publishes `-1` where its reference is too high, and `θ_ctl` then blocks the error that
-    recovers. The wire stands in `cascade` of `examples/src/longitudinal.jl` and in chapters 5 and 6, and the
-    fix above does not cure it. No logged boundary of the tutorial's flights has `q_ctl` on its limit, where its
-    command peaks at 0.084 rad of 0.5. The cure is a choice for the user, since the tutorial shows it. One is a
-    component that negates the code.
+    recovers. The wire stands in `cascade` of `examples/src/longitudinal.jl` and in chapters 5 and 6. No logged
+    boundary of the tutorial's flights has `q_ctl` on its limit, where its command peaks at 0.084 rad of 0.5.
+    The user ruled the cure on 2026-12-29. `q_ctl` is designed with positive gains, and its command is negated
+    before it reaches the elevator, so its code needs no change. The standby's `δe_track` is then negated on its
+    way to `q_ctl`, and `cruise` starts the integral term of `q_ctl` at `-δe`. Not started.
   - **A device whose `unblock!` closes what it sends on loses the final snapshot** (§12.4). `_tail!` wakes the
     devices and calls each `unblock!` at once. A sender that closes its socket there lost the final snapshot in
     20 runs of 20, on one thread and on four, with a message of 8 bytes. With the default `unblock!` it lost

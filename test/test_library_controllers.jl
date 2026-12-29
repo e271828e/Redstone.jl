@@ -518,6 +518,33 @@ function library_pid_law()
               pid_law(pid_controller(), x, (r = 3.0, y = 0.5), y)
     end
 
+    @testset "the gate blocks the code's side of the integral term under a gain of either sign, a zero gain included (§13.7, D-601)" begin
+        # Inside the limits the correction is zero, so the motion is `Ki (r - y)` or nothing.
+        # With `Ki = -0.5` an error of `2.5` lowers the integral term, which the code `1` lets through.
+        x, y = (u_int = 0.3, yf = 0.1), (u = 0.2, u_raw = 0.2)
+        rate(::PID, moved) = moved.u_int
+        rate(::DiscretePID, moved) = (moved.u_int - x.u_int) / 0.01
+        for (Ki, r, saturation, expected) in
+                ((0.5, 3.0, 1, 0.0), (0.5, 3.0, -1, 1.25), (0.5, -2.0, 1, -1.25), (0.5, -2.0, -1, 0.0),
+                 (-0.5, 3.0, 1, -1.25), (-0.5, 3.0, -1, 0.0), (-0.5, -2.0, 1, 0.0), (-0.5, -2.0, -1, 1.25),
+                 (-0.5, 3.0, 0, -1.25), (0.0, 3.0, 1, 0.0), (0.0, 3.0, -1, 0.0)),
+                component_type in (PID, DiscretePID)
+            u, port = (; r, y = 0.5, saturation = Int8(saturation)), (; saturation = AsPort())
+            fixed = component_type(; Kp = 1.0, Ki, Tt = 1.0, port...)
+            @test rate(fixed, last(pid_law(fixed, x, u, y))) ≈ expected atol = 1e-12
+            scheduled = component_type(; Kp = 1.0, Ki = AsPort(), Tt = 1.0, port...)
+            @test rate(scheduled, last(pid_law(scheduled, x, merge(u, (; Ki)), y))) ≈ expected atol = 1e-12
+        end
+        # A gain of each sign under one code, over an array.
+        for component_type in (PID, DiscretePID)
+            controller = component_type(Kp = 1.0, Ki = SVector(0.5, -0.5), Tt = 1.0, saturation = 1)
+            moved = last(pid_law(controller, map(v -> SVector(v, v), x), (r = SVector(3.0, 3.0), y = SVector(0.5, 0.5)),
+                                 map(v -> SVector(v, v), y)))
+            @test rate(controller, (u_int = moved.u_int[1],)) ≈ 0.0 atol = 1e-12
+            @test rate(controller, (u_int = moved.u_int[2],)) ≈ -1.25 atol = 1e-12
+        end
+    end
+
     @testset "a condition or a `v` given as a value acts as a port fed that value, under `Dual` too (§13.7, §7.2, D-554)" begin
         conditions, x, y = (saturation = AsPort(), engaged = AsPort()), (u_int = 0.3, yf = 0.1), (u = 1.0, u_raw = 2.0)
         for component_type in (PID, DiscretePID), gains in pid_gain_sets(),

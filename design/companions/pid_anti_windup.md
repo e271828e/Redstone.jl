@@ -115,7 +115,7 @@ is a mode made silently when its switch reads a continuous quantity. But
 when the saturating element is a moded component, its mode changes only when
 its events fire, localized or at a step boundary. The code `LimitedIntegrator`
 publishes, `-1`, `0` or `+1` for the limit in force, is such a signal: a
-gate `saturation == sign(e) ? 0 : e` in front of the integrator switches on a
+gate `saturation == sign(i) ? 0 : i` on the integrator's input `i` switches on a
 boundary and needs no events of its own. The signed code also carries which
 limit, which the gate needs, and several codes consolidate through a small
 fold or, reduced to `Bool`s, through the `Or` and `And` gates. Simulink has
@@ -142,21 +142,22 @@ shape, so a vector PID takes static vectors of its width.
   PID its condition through two independent parameters. `saturation::Int8` is the
   code of the path downstream, `0` by default, and `engaged::Bool` says whether the
   PID is in command, `true` by default. The code
-  gates the error by sign, `gate(e) = saturation == sign(e) ? 0 : e`; not
-  engaged, the error is gated to zero whatever the code. A PID takes either port
+  gates the integrator's input `i = Ki e` by sign, `gate(i) = saturation == sign(i) ? 0 : i`,
+  so it blocks the same side under a gain of either sign ([D-601][d-601]). Not engaged,
+  the input is gated to zero whatever the code. A PID takes either port
   without the other.
 - **The tracking reference**, `v = AsPort()` or a value: the value
   `u_raw` converges to while the PID is not free, in place of the own
   clamped output `u`. It is `nothing` by default, for none.
 
-The derivative is one line, `u̇_int = Ki · ε + (ref - u_raw) / Tt`, and the
+The derivative is one line, `u̇_int = ε + (ref - u_raw) / Tt`, and the
 variants are the table of its two slots over the channel's condition:
 
 | condition | `ε` | `ref` without `v` | `ref` with `v` |
 |---|---|---|---|
-| neither `saturation` nor `engaged` a port | `e` | `u` | `v` |
-| free | `e` | `u` | `u` |
-| limited | `gate(e)` | `u` | `v` |
+| neither `saturation` nor `engaged` a port | `Ki e` | `u` | `v` |
+| free | `Ki e` | `u` | `u` |
+| limited | `gate(Ki e)` | `u` | `v` |
 | not engaged | `0` | `u` | `v` |
 
 Free is a zero code while engaged, limited a nonzero code while engaged, and
@@ -170,7 +171,7 @@ holds while the own clamp is free and back-calculates against it otherwise,
 exact whatever `Tt`. With `v` it is standby (section 11): the integral term
 absorbs the proportional and derivative terms and `u_raw` converges to `v`
 at rate `1/Tt`, so engagement is bumpless. The naive composition, the gate
-on `e` plus ungated tracking, would keep the coupling the hold was meant to
+on `Ki e` plus ungated tracking, would keep the coupling the hold was meant to
 remove, and an earlier form that stopped integrating whenever the code was
 nonzero failed to resume when the error reversed while the path still
 reported saturation, which the gate's sign test handles.
@@ -379,7 +380,7 @@ end
 function s_update(c::DiscretePID, (; s, u, y, Δt))
     p = merge(c.fixed, u)
     β = -expm1(-Δt / p.Tt)                                  # 0 at Tt = Inf, 1 at Tt = 0
-    (u_int = s.u_int + Δt * p.Ki * gated_error(p, u.r - u.y) + β * (correction_reference(p, u, y) - y.u_raw),
+    (u_int = s.u_int + Δt * gated_error(p, p.Ki * (u.r - u.y)) + β * (correction_reference(p, u, y) - y.u_raw),
      yf    = s.yf + Δt * (u.y - s.yf) / (p.τd + Δt))
 end
 ```
@@ -505,7 +506,7 @@ vector each channel weights its own reference. Continuous:
 ```
 w     = y - c r
 u_raw = Kp (b r - y) + u_int - Kd (w - yf) / τd
-u̇_int = Ki · gate(e) + (ref - u_raw) / Tt
+u̇_int = gate(Ki e) + (ref - u_raw) / Tt
 ẏf    = (w - yf) / τd
 ```
 
@@ -514,7 +515,7 @@ Discrete, with `Δt` the component's own period ([§6.3][s6-3]):
 ```
 deriv  = (w - yf) / (τd + Δt)
 u_raw  = Kp (b r - y) + u_int - Kd deriv
-u_int⁺ = u_int + Δt Ki · gate(e) + β (ref - u_raw),    β = 1 - exp(-Δt / Tt)
+u_int⁺ = u_int + Δt gate(Ki e) + β (ref - u_raw),    β = 1 - exp(-Δt / Tt)
 yf⁺    = yf + Δt deriv
 ```
 
@@ -628,6 +629,7 @@ flight-stack precedents for a signed limit status reported up a cascade.
 [d-515]: ../log.md#d-515--publish-the-discrete-controllers-saturation-code-from-stage-2-off-the-ticks-own-command
 [d-554]: ../log.md#d-554--take-a-controllers-saturation-engaged-and-v-as-ordinary-parameters
 [d-566]: ../log.md#d-566--declare-an-events-detection-policy-and-hold-its-guard-to-it
+[d-601]: ../log.md#d-601--gate-a-pids-integrator-input-not-its-error-on-the-saturation-code
 [s10-4]: ../spec.md#104-localization-mechanics
 [s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library
 [s13-8]: ../spec.md#138-cycle-diagnosis

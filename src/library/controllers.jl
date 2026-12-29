@@ -18,7 +18,7 @@ See also [`PID`](@ref), [`DiscretePID`](@ref), [`LQRTracker`](@ref),
 """
 struct AsPort end
 
-# Design: D-500, D-554.
+# Design: D-500, D-554, D-601.
 """
     AbstractAntiWindupController{Fixed}
 
@@ -38,19 +38,19 @@ value or an input [port](@ref g-port) as every other parameter is.
 - `v` is the reference to follow, `nothing` by default for none.
 
 Each controller's law moves its integral term through two slots. `ε` is the
-error `e` as the conditions pass it, `r - y` in a PID and `K_int (z_ref - z)` in
-a tracker. `ref` is the correction's reference. This table fills them channel by
-channel, by the channel's case.
+integrator's input `i` as the conditions pass it, `Ki (r - y)` in a PID and
+`K_int (z_ref - z)` in a tracker. `ref` is the correction's reference. This table
+fills them channel by channel, by the channel's case.
 
 | case        | `ε`       | `ref` without `v` | `ref` with `v` |
 |:----------- |:--------- |:----------------- |:-------------- |
-| free        | `e`       | `u`               | `u`, or `v`    |
-| limited     | `gate(e)` | `u`               | `v`            |
+| free        | `i`       | `u`               | `u`, or `v`    |
+| limited     | `gate(i)` | `u`               | `v`            |
 | not engaged | `0`       | `u`               | `v`            |
 
 A channel is free with a zero code while engaged, limited with a nonzero code
 while engaged, and not engaged while its `engaged` is false, which takes
-precedence over the code. `gate(e) = saturation == sign(e) ? 0 : e`. A free
+precedence over the code. `gate(i) = saturation == sign(i) ? 0 : i`. A free
 channel follows its own `u` if `saturation` or `engaged` is a port. With neither
 a port, nothing tells the controller when to follow `v`, so it follows `v`
 always.
@@ -165,13 +165,12 @@ off, and the integral term winds up. One law moves it:
     u̇_int = Ki e + (u - u_raw) / Tt
 
 Three keywords change this law. [`AbstractAntiWindupController`](@ref) has the table
-of the cases, with `ε` in the place of `e` and `ref` in that of `u`.
+of the cases, with `ε` in the place of `Ki e` and `ref` in that of `u`.
 
 - `saturation` is the code of the path downstream, `1` where a larger `u` has no more
   effect, `-1` where a smaller one has none and `0` otherwise. A
   [`LimitedIntegrator`](@ref) and the discrete controllers publish such a code. While
-  the code has the sign of `e`, the term `Ki e` is zero. This suits a positive `Ki`, so
-  negate the code under a negative one.
+  the code has the sign of `Ki e`, that term is zero.
 - `engaged` is `true` while the controller is in command. While it is `false`, the term
   `Ki e` is zero. Without `v`, only the correction then moves the integral term.
 - `v` is a value to follow, which takes the place of `u` in the law. If `saturation` or
@@ -243,7 +242,7 @@ function y_feedthrough(c::PID, (; x, u))
 end
 function x_deriv(c::PID, (; x, u, y))
     p = merge(c.fixed, u)
-    (u_int = p.Ki .* gated_error(p, u.r - u.y) + (correction_reference(p, u, y) - y.u_raw) ./ p.Tt,
+    (u_int = gated_error(p, p.Ki .* (u.r - u.y)) + (correction_reference(p, u, y) - y.u_raw) ./ p.Tt,
      yf    = (u.y - p.c .* u.r - x.yf) ./ p.τd)
 end
 
@@ -274,10 +273,10 @@ through a lag. Both start at zero, so a [condition](@ref g-condition) sets them 
 start away from zero, as in `PID`.
 Each [tick](@ref g-tick) moves them:
 
-    u_int⁺ = u_int + Δt Ki ε + β (ref - u_raw),    β = 1 - exp(-Δt / Tt)
+    u_int⁺ = u_int + Δt ε + β (ref - u_raw),    β = 1 - exp(-Δt / Tt)
     yf⁺    = yf + Δt (w - yf) / (τd + Δt)
 
-`ε` is `e` and `ref` is `u`, unless `saturation`, `engaged` or `v` changes them by the
+`ε` is `Ki e` and `ref` is `u`, unless `saturation`, `engaged` or `v` changes them by the
 table of [`AbstractAntiWindupController`](@ref). Give a finite `Tt` with the limits,
 since the default `Tt = Inf` switches the correction off and the integral term winds up.
 
@@ -347,7 +346,7 @@ end
 function s_update(c::DiscretePID, (; s, u, y, Δt))
     p = merge(c.fixed, u)
     β = -expm1.(-Δt ./ p.Tt)
-    (u_int = s.u_int + Δt .* p.Ki .* gated_error(p, u.r - u.y) + β .* (correction_reference(p, u, y) - y.u_raw),
+    (u_int = s.u_int + Δt .* gated_error(p, p.Ki .* (u.r - u.y)) + β .* (correction_reference(p, u, y) - y.u_raw),
      yf    = s.yf + Δt .* (u.y - p.c .* u.r - s.yf) ./ (p.τd .+ Δt))
 end
 
@@ -450,9 +449,8 @@ The default `Tt = Inf` switches it off, and the integral term winds up.
 
 Three keywords change `ε` and `ref` in each channel, as in [`PID`](@ref). A channel
 whose `saturation` code has the sign of its `e` takes a zero `ε`, and so does one not
-`engaged`. Since `e` holds the gain `K_int`, a negative gain needs no negated code here,
-unlike in `PID`. `v` is a value for `ref` to take in place of `u`. If `saturation`
-or `engaged` is an input, `ref` is `v` only in a channel limited or not engaged. If
+`engaged`. `v` is a value for `ref` to take in place of `u`. If `saturation` or
+`engaged` is an input, `ref` is `v` only in a channel limited or not engaged. If
 neither is, `ref` is `v` always.
 
 To engage the tracker without a bump, give `engaged` and `v` as
