@@ -625,13 +625,28 @@ orphan_record(sim, view) =
 # Several functions, since Julia 1.13 miscompiles one past 10,000 basic blocks
 # (llvm/llvm-project#138208).
 function test_devices()
-    _test_devices_1()
-    _test_devices_2()
-    _test_devices_3()
-    _test_devices_4()
+    devices_waits_and_pauses()
+    devices_paced_deadlines()
+    devices_pacing_debt()
+    devices_loop_yields()
+    devices_live_pace()
+    devices_windows_timer()
+    devices_pacing_verbs()
+    devices_departures()
+    devices_failed_init()
+    devices_interrupted_init()
+    devices_abandoned_tasks()
+    devices_spinning_loops()
+    devices_residue()
+    devices_interrupted_joins()
+    devices_interrupted_unblocks()
+    devices_shutdown_hooks()
+    devices_contract_refusals()
+    devices_detached_handles()
+    devices_port_views()
 end
 
-function _test_devices_1()
+function devices_waits_and_pauses()
     @testset "a device stages through its handle from its own task, and its stop! comes ahead of its departure (§11.6, §12.4)" begin
         sim = Simulation(two_root_inputs(); h_max = 1//10)
         dev = OneShot(0.7)
@@ -975,7 +990,7 @@ function _test_devices_1()
     end
 end
 
-function _test_devices_2()
+function devices_paced_deadlines()
     @testset "paced and unpaced runs are bit-identical, whatever the lead (§10.7, D-573)" begin
         # 2 ms budgets at pace 5, five to a burst at the default lead
         runs = map(((;), (pace = 5,), (pace = 5, lead = 0))) do pacing
@@ -1088,7 +1103,9 @@ function _test_devices_2()
         @test records[2].oversleeps < records[2].waits
         @test records[3].oversleeps == 0 && records[3].overslept == 0
     end
+end
 
+function devices_pacing_debt()
     @testset "an overrun leaves debt that later steps repay (§10.7)" begin
         (pacer, cell) = anchored_pacer(0.01)
         h = 0.02
@@ -1136,7 +1153,9 @@ function _test_devices_2()
             @test pacer.reanchors == 1 && pacer.overruns == 2 && pacer.debt == 0
         end
     end
+end
 
+function devices_loop_yields()
     @testset "with devices the loop yields at its first step's start, and then 1 ms after its last yield (§12.2, D-575)" begin
         sim = Simulation(two_root_inputs(); h_max = 1//10)
         attach!(sim, Pad("p"), NoClaim(); required = false)
@@ -1184,7 +1203,9 @@ function _test_devices_2()
         (_, times) = turns_beside(spinning; t_end = 0.05, pace = 1, lead = 0, margin = Inf)
         @test all(≥(10_000_000), diff(times))
     end
+end
 
+function devices_live_pace()
     @testset "a forgiven debt's warning reaches the loop's record (§10.7, §11.8)" begin
         sim = warm_staller()
         stage!(sim, "in" => 0.15)                # step 1 stalls 150 ms against a 10 ms budget
@@ -1312,7 +1333,9 @@ function _test_devices_2()
         snapshot = latest(sim)
         @test snapshot.status.pacer.reanchors == writer_status(snapshot, "loop").totals.reanchor
     end
+end
 
+function devices_windows_timer()
     @testset "on Windows a run holds one request for a timer of 1 ms, and releases it on every way out (§10.7, D-586)" begin
         # A request of the test's own, so that a release too many shows. Elsewhere none is made.
         Sys.iswindows() && begin_fine_timer()
@@ -1362,7 +1385,9 @@ function _test_devices_2()
         @test_logs (:warn, r"refused a timer of 1 ms") _warn_coarse_timer(false, false)
         @test_logs (:warn, r"while the window is minimized") _warn_coarse_timer(true, false)
     end
+end
 
+function devices_pacing_verbs()
     @testset "step! never waits, whatever pace the control plane holds (§12.6, D-269)" begin
         sim = warm_staller()
         pace!(sim, 1.0e-3)                       # a 10 s budget, were step! paced
@@ -1404,7 +1429,7 @@ function _test_devices_2()
     end
 end
 
-function _test_devices_3()
+function devices_departures()
     @testset "a crash is caught, shutdown! runs, the run continues, claims persist (§12.4(6))" begin
         sim = Simulation(two_root_inputs(); h_max = 1//10)
         dev = Crasher()
@@ -1639,7 +1664,7 @@ function _test_devices_3()
     end
 end
 
-function _test_devices_4()
+function devices_failed_init()
     @testset "a failed init! is bracketed: shutdown!, no task, claims persist (§12.4)" begin
         sim = Simulation(two_root_inputs(); h_max = 1//10)
         dev = BadInit()
@@ -1724,7 +1749,9 @@ function _test_devices_4()
         # The framework files a crash and a failed hook by entry, and nothing else.
         @test_throws MethodError report!(entry, MalformedDatum("x"))
     end
+end
 
+function devices_interrupted_init()
     @testset "an interrupt inside init! is the operator's stop: released, no crash, no task (§12.4, D-268)" begin
         sim = Simulation(two_root_inputs(); h_max = 1//10)
         dev = InitInterrupted()
@@ -1869,7 +1896,9 @@ function _test_devices_4()
         @test lifecycle(sim) === :stopped
         @test termination(sim).source === ControlRequestedStop(:interrupt)
     end
+end
 
+function devices_abandoned_tasks()
     @testset "a body ignoring the predicate is abandoned under join_timeout, by name (§12.4(5))" begin
         sim = Simulation(two_root_inputs(); h_max = 1//10, join_timeout = 0.2)
         dev = Stubborn()
@@ -2025,7 +2054,9 @@ function _test_devices_4()
         @test (@atomic sim.control.stop_source) === DeviceDeparted("device 1 (Pad)", :returned)
         @atomic sim.control.stopped = true
     end
+end
 
+function devices_spinning_loops()
     # In a process of its own, since a hang stops the process that would report
     # it. The collection waits for the device's first reading, since compiling
     # `loop` on the device's task passes safepoints that the spin lacks.
@@ -2113,7 +2144,9 @@ function _test_devices_4()
             @test returned && success(child)
         end
     end
+end
 
+function devices_residue()
     @testset "a throw out of the residue's presentation finds the run terminal and its record written (§12.4)" begin
         sim = Simulation(two_root_inputs(); h_max = 1//10, join_timeout = 0.2)
         dev = Stubborn()
@@ -2163,7 +2196,9 @@ function _test_devices_4()
         @test err isa StepError && lifecycle(errored) === :errored
         @test any(d -> d isa FiringBudget, only(termination(errored).residue).recent)
     end
+end
 
+function devices_interrupted_joins()
     @testset "an interrupt in the joins collapses them, the device named (§12.4, D-394, D-564)" begin
         # The first interrupt cuts the `unblock!` and leaves the join its time, so
         # the second finds the calling task parked there.
@@ -2231,7 +2266,9 @@ function _test_devices_4()
         foreach(dev -> put!(dev.release, 1), devs)   # abandonment is not a kill
         @test timedwait(() -> all(dev -> last(dev.log, 1) == [:shutdown], devs), 10.0) === :ok
     end
+end
 
+function devices_interrupted_unblocks()
     @testset "an interrupt that cuts an unblock! skips that one alone, and so does the next (§12.4)" begin
         sim = Simulation(two_root_inputs(); h_max = 1//10, join_timeout = 30.0)
         cuts, blocked = (CutUnblock(), CutUnblock()), (Blocked(), Blocked())
@@ -2306,7 +2343,9 @@ function _test_devices_4()
             @test !sigint_pending()              # consumed, the run having ended
         end
     end
+end
 
+function devices_shutdown_hooks()
     @testset "a throwing hook is reported by name, and the tail goes on to the devices after it (§13.6, D-567)" begin
         sim = Simulation(two_root_inputs(); h_max = 1//10, join_timeout = 30.0)
         dev = Blocked()
@@ -2410,7 +2449,9 @@ function _test_devices_4()
         run_to_device_stop!(sim2)
         @test termination(sim2).source === ControlRequestedStop(:interrupt)
     end
+end
 
+function devices_contract_refusals()
     @testset "a device with no loop method is refused at attach!, by kind (§11.6)" begin
         sim = Simulation(two_root_inputs(); h_max = 1//10)
         d = carried(@test_throws DiagnosticError{DeviceContractMismatch} attach!(sim, Loopless(), Enumerated()))
@@ -2438,7 +2479,9 @@ function _test_devices_4()
         d = carried(@test_throws DiagnosticError{DeviceContractMismatch} gather(handle, latest(sim)))
         @test d.reason === :no_output_side && d.device == "device 1 (Pad)"
     end
+end
 
+function devices_detached_handles()
     @testset "a detached handle acts on no run, its reads stay legal (§11.6, D-244, D-571)" begin
         sim = Simulation(two_root_inputs(); h_max = 1//10)
         dev = Pad("p")
@@ -2485,7 +2528,9 @@ function _test_devices_4()
         end
         @test trajectories[1] === trajectories[2]
     end
+end
 
+function devices_port_views()
     @testset "port views resolve every port across levels, and liveness follows the claim (§11.7)" begin
         sim = Simulation(panel_model(); h_max = 1//10, Δt_base = 1//10)
         enumerated_handle = attach!(sim, Pad("a"), Enumerated("in"))
