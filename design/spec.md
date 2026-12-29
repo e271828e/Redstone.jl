@@ -14329,7 +14329,11 @@ body has three sections, each the projection of one [artifact](#g-artifact)
   [tier](#g-tier) (continuous or discrete), timing and rate chain when a
   primitive, its type's qualified base name with the full printed type beside it, its alias when a
   `const` of its own module binds a parameterization of its type, and its
-  faces. A primitive's [face](#g-face) (the name a port wears on its component's boundary)
+  faces. Walk order is the order in which the structure step enters the
+  components. A component comes before the components it holds. Those follow in
+  the order of its fields, a container's elements in the container's order, and
+  each is followed by everything beneath it before the next one. A primitive's
+  [face](#g-face) (the name a port wears on its component's boundary)
   carries its printed type, its kind marker and whether it is pinned; an
   input face also carries `no_feedthrough`, whether it is a
   [no-feedthrough input](#g-no-feedthrough-input) (one its component marks
@@ -14338,9 +14342,12 @@ body has three sections, each the projection of one [artifact](#g-artifact)
   (one type, one port with the default face) carries `"u"` or `"y"` as its
   name**, as a wire endpoint on it carries it as its port, an ordinary string
   in a required string field, with no format bump ([D-437][d-437]). The root node carries no field and no
-  key, and a primitive root is one primitive node ([D-433][d-433]). An assembly
-  node carries its level's
-  wires verbatim, producer to consumer in declaration order, each endpoint a
+  key, and a primitive root is one primitive node ([D-433][d-433]), whose input
+  faces also stand in `root_inputs`. An assembly node carries its level's wires
+  verbatim, producer to consumer. The
+  `local_wires` entries come first, then the `input_wires` entries, then the
+  `output_wires` entries, each in declaration order. An `input_wires` entry with
+  several targets is one wire for each. Each endpoint is a
   full path and a port, the level's own path on a boundary face and `""` for
   a [root input](#g-root-input) (one of the root component's own input
   faces). `root_inputs`, `anchors` and `scopes` project the remaining rows,
