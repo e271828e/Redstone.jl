@@ -838,6 +838,10 @@ function failures_runtime()
                       none_rendered)
         @test !occursin("root component", none_rendered) && !occursin(" in ", none_rendered)
 
+        # An interrupt between the start of a Jacobian and its first evaluation.
+        cut_jacobian = StepError(CursorFrame(nothing, :none, :jacobian, 0), 0.3, 0.3, :loop, InterruptException())
+        @test occursin("Jacobian of the step", sprint(showerror, cut_jacobian))
+
         # An unrecognized phase renders as itself, never as another phase's spelling.
         odd = StepError(CursorFrame("c", :x_deriv, :nowhere, 0), 0.3, 0.3, :loop, Tripped())
         @test occursin("nowhere of the step", sprint(showerror, odd))

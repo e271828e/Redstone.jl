@@ -523,6 +523,7 @@ function test_library_junctions()
         model = Group((; p = Pendulum(), f = Freeze{Float64}(), e = PinnedEntry());
                       local_wires = ("p/θ" => "f/u", "f/y" => "e/u"), input_wires = ("τ" => "p/u",))
         @test build(model; activations = (Float64, ServiceDual)) isa Build
+        @test build(Freeze{SVector{2, Float64}}(); activations = (Float64, ServiceDual)) isa Build
         # `V` is a `Float64` or an `SArray` of `Float64`, constrained at the type.
         @test_throws TypeError Freeze{Float32}
         @test_throws TypeError Freeze{HeightField}

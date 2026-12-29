@@ -30476,7 +30476,7 @@ substep takes its own. Every attempt factors its own matrix.
 **Spec.** [§10.2][s10-2]
 
 **Rationale.** A retry starts from the state, the clock and the inputs of the attempt before it, so the
-matrix is right to the bit. A substep's end is then a function of the model at its start and of the
+matrix is right to the bit. That rests on a stage being a pure function of its bundle. A substep's end is then a function of the model at its start and of the
 lengths tried. The checkpoint pair keeps the two `Float64`s it carries under `BS3`, and no door has a
 matrix to clear. A start whose derivative is not finite is rejected before the Jacobian, at every
 attempt alike, so no attempt meets a matrix of an earlier substep.
@@ -30486,13 +30486,13 @@ The saving is a median of 6.0% of the evaluations at `1e-3` and 3.7% at `1e-6`
 and with the ordinal at hand it costs one comparison.
 
 Reuse between steps pays in a narrow place. Under `ROS34PW2` one Jacobian per tick kept the attempts and
-the error and computed 6% of the Jacobians. It cut the evaluations to a quarter or less, but only at 40
-states or more. The linear algebra stays, so the time halves only under a dear flow. `Rodas5P` gains
+the error and computed 6% of the Jacobians. It cut the evaluations to a fifth or less, but only at 50
+states and more, and by a fifth at 40. The linear algebra stays, so the time halves only under a dear flow. `Rodas5P` gains
 nothing from a stale Jacobian, since it is no W-method and needs the right one to hold its order
 (`studies/roslab/report.txt`, Q4).
 
 **Rejected.**
-- *One Jacobian per tick under a W-method:* it is a second method, for a dear flow at 30 states or
+- *One Jacobian per tick under a W-method:* it is a second method, for a dear flow at 50 states or
   more, and it puts the matrix into every checkpoint. It stays a possible later method.
 - *A Jacobian at every attempt:* the first form built. It avoided a mark that every door would have to
   clear, and the ordinal needs none.
@@ -30536,13 +30536,13 @@ row and not the column, since a column can blame a state that has no part in the
 the inputs reach the scratch as `Dual`s too, so a square root of either at zero spoils the row as well.
 
 `nansafe_mode` takes `0·Inf` as 0 and keeps the finite partials of the row. That parked body then took
-about 1,500 attempts at `1e-3` and 3,800 at `1e-6` (`studies/review/c2.jl`). The same lag with no tick to
+about 1,500 attempts at `1e-3` and 3,800 at `1e-6` (`studies/conference/test1_fable_nansafe.txt`). The same lag with no tick to
 kick it took 2 and 5, against 5251 and 26,859 without the setting (`studies/review/p9.jl`). The setting
 had no cost that could be measured. It is a setting of the user's project, so the package can only name it.
 
 The rule does not reach the neighbourhood of such a point. Started at `1e-10` to `1e-14` beside a singular
 slope, where every partial is finite and huge, `Rodas5P` ended up to 15,200 tolerances off with no
-sign, and `BS3` stayed under one. The published method in `OrdinaryDiffEq` does the same
+sign, and `BS3` stayed under two. The published method in `OrdinaryDiffEq` does the same
 (`studies/conference/near_fable.txt` and `near_ode.txt`). The docstring says so, and `pending.md` holds it.
 
 **Rejected.**

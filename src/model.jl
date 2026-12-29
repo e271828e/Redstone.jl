@@ -189,10 +189,13 @@ where there is no direction or `seeded` is false.
 _seed_groups(n::Int, seeded::Bool = true) =
     n == 0 || !seeded ? (1:0,) : Iterators.partition(1:n, SERVICE_WIDTH)
 
+"""`value` with a unit partial in `slot`, or with none where `slot` is outside the width."""
+@inline _seed_slot(::Type{D}, value::T, slot::Int) where {Tag,T,W,D<:ForwardDiff.Dual{Tag,T,W}} =
+    D(value, ForwardDiff.Partials(ntuple(j -> j == slot ? one(T) : zero(T), Val(W))))
+
 """The seed of `value` as direction `k` of a pass over `group`, constant outside it."""
 _seed(value::Float64, k::Int, group) =
-    ServiceDual(value, ForwardDiff.Partials(ntuple(j -> Float64(j + first(group) - 1 == k && k in group),
-                                                   Val(SERVICE_WIDTH))))
+    _seed_slot(ServiceDual, value, k in group ? k - first(group) + 1 : 0)
 
 # A frozen `Float64` read carries no partials, and its row is zero.
 """Write the group's partials of `reading` into row `i` of `J`, and return its value."""

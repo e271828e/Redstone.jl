@@ -80,10 +80,6 @@ function FlowJacobian(deployment::Deployment, executor::Executor{T}) where {T}
     FlowJacobian(zeros(T, n_x, n_x), zeros(T, n_x), scratch, _held_copies(scratch, executor, build))
 end
 
-"""`value` with a unit partial in `slot`, or with none where `slot` is outside the width."""
-@inline _seed_slot(::Type{D}, value::T, slot::Int) where {Tag,T,W,D<:ForwardDiff.Dual{Tag,T,W}} =
-    D(value, ForwardDiff.Partials(ntuple(j -> j == slot ? one(T) : zero(T), Val(W))))
-
 # Design: §9.4, §10.2, §14.10, D-595, D-598, D-600.
 # It evaluates the scratch alone, and so leaves the model's buffers and table as they are.
 # The caller sets the cursor's phase, and `evaluate!` counts the passes in it.

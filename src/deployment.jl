@@ -527,8 +527,8 @@ then still warns. Where the steps stay short, write a function that is smooth th
 
 Close to such a point the partials are finite but very large, and nothing warns. A first
 step from there can pass the tolerance. The angle `atan(w, u)` of a body that starts at
-`1e-10` to `1e-14` of its speed did so by up to 15,000 times, where `BS3` kept it. Start
-the model at the point itself or well away from it, or smooth the function.
+`1e-10` to `1e-14` of its speed did so by up to 15,000 times, where `BS3` stayed within
+twice it. Start the model at the point itself or well away from it, or smooth the function.
 
 A step's length is proposed, shaped and tested as under [`BS3`](@ref), against the same
 scale `abstol + reltol·max(|xₙ|, |xₙ₊₁|)`, and the first step after `init!` is estimated

@@ -144,8 +144,8 @@ ran them on 20 models.
   without a sign.
 - A Jacobian reused between steps pays only under a W-method. `ROS34PW2` with
   one Jacobian per tick keeps its attempts and its error and computes 6% of
-  the Jacobians. That cuts the evaluations to 0.13 to 0.25 at 40 to 100
-  states. The factorization is not reused, since the step length repeats to
+  the Jacobians. That cuts the evaluations to 0.81 at 40 states, 0.20 at 50 and
+  0.13 at 100. The factorization is not reused, since the step length repeats to
   the bit in 3 to 5% of attempts. `Rodas5P` gains nothing from reuse.
 - The cubic Hermite overshoots after a tick by about `(4/27)·λh` times the
   kick, up to 16,000 tolerances, and it faked a guard crossing once. Each
@@ -264,7 +264,7 @@ what a reversal would touch.
   on which D-266 refused a perturbation backend. A reversal touches the
   scratch, the plan, the binding and R7 to R9.
 - **R3. A retry keeps the Jacobian, and no step does.** Reason: J4 for the steps. Reuse
-  between steps pays only under a W-method, at 30 states or more with a
+  between steps pays only under a W-method, at 50 states or more with a
   dear right-hand side, and it puts the Jacobian into every checkpoint. A retry starts where
   the attempt before it did, and the cursor's ordinal tells one, so no flag is needed. It saves
   11% of the evaluations at `1e-3` on the ticked plant of `leads C`. Rejected: a Jacobian at every
@@ -588,6 +588,25 @@ All in `studies/conference/`, `built` in a name being this design.
   but in one, where they are 266 evaluations against 234 and the error 0.6 tolerances against 52. No defect by its rule.
 - A local rule by finite differences, as a C table's, differences its own slope at a nested `Dual`. A step of `sqrt(eps)`
   gave -2.0 for a slope of -0.96, so §14.10 asks for a longer one there.
+
+### The cold review of the combined design
+
+It is `studies/review/combined_review.md`, on `f8bea519`. It found no defect in the numerical code. The gate passed there in its
+three runs, 16,993 of 16,993 in each.
+
+| finding | ruling |
+|---|---|
+| 1. "`BS3` stayed under one" is false | accepted. Its worst is 1.65 tolerances, so "under two" in the log and `pending.md`, and "within twice it" in the docstring |
+| 2. §13.4 describes an evaluation for the time alone | accepted, the sentence is gone |
+| 3. A companion limits exact partials to explicit methods | accepted, master's sentence is back |
+| 4. Two citations in the log do not support their sentence | accepted. One Jacobian per tick pays from 50 states, not 40, in D-596, in R3 and in section 3. D-597 cites `test1_fable_nansafe.txt` |
+| 5. Eight faults that no test catches | accepted, eight pins. The mutants join `mutants.py` |
+| 6. The Jacobian's frame has a branch on the attempt that no run reaches | accepted, removed |
+| 7. Two helpers seed a value | accepted. `_seed` calls `_seed_slot`, both in `model.jl` |
+| 8. The retry rule rests on pure stages | accepted, a sentence in D-596 |
+| 9. A model with no continuous state is refused where a block takes no `Dual` | no change. The spec's rule covers it, and an exception would need a rule of its own |
+
+Its accepted survivor is `chunk_size_of_its_own`, since the width of a chunk changes no result.
 
 ## 12. The handover of the closing work, 2026-12-29
 

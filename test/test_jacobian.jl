@@ -11,25 +11,28 @@ y_types(::Metronome) = (level = Float64, odd = Bool, count = Int, gait = Gait)
 y_state(::Metronome, (; s)) = (level = 0.3 * s.n, odd = isodd(s.n), count = s.n, gait = isodd(s.n) ? SWING : STANCE)
 s_update(::Metronome, (; s)) = (n = s.n + 1,)
 
-# A discrete reader, which freezes the root input it shares with a continuous consumer.
+# A discrete reader, which freezes the root input it shares with a continuous consumer and
+# holds an output of its second stage.
 struct Sampler <: AbstractComponent end
 s_init(::Sampler) = (last = 0.0,)
 u_types(::Sampler) = (r = Float64,)
+y_types(::Sampler) = (echo = Float64,)
+y_feedthrough(::Sampler, (; u)) = (echo = 2u.r,)
 s_update(::Sampler, (; u)) = (last = u.r,)
 
 # A flow whose Jacobian has one entry for each value that a boundary can change, so a
-# stale one shows in its own entry: `x[1]`'s row reads the six inputs, one a column, and
+# stale one shows in its own entry: `x[1]`'s row reads the seven inputs, one a column, and
 # `x[2]`'s the two modes, the clock and the state. Ten states and the time take two passes.
 # The event toggles both modes where `x[1]` rises through 0.5.
 struct Everything <: AbstractComponent end
 x_init(::Everything) = SVector(0.0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0)
 m_init(::Everything) = (gain = 1.0, open = false)
-u_types(::Everything) = (drive = Float64, frozen = Float64, level = Float64, odd = Bool, count = Int, gait = Gait)
+u_types(::Everything) = (drive = Float64, frozen = Float64, level = Float64, odd = Bool, count = Int, gait = Gait, echo = Float64)
 y_types(::Everything) = (first = Float64,)
 y_state(::Everything, (; x)) = (first = x[1],)
 function x_deriv(::Everything, (; x, m, u, t))
     row₁ = 2.0 + u.drive * x[2] + u.frozen * x[3] + u.level * x[4] + (u.odd ? 2.0 : 3.0) * x[5] +
-           u.count * x[6] + (u.gait === STANCE ? 4.0 : 5.0) * x[7]
+           u.count * x[6] + (u.gait === STANCE ? 4.0 : 5.0) * x[7] + u.echo * x[8]
     row₂ = m.gain * x[8] + (m.open ? 1.5 : 2.5) * x[9] + sin(t) * x[10] - x[2]^3
     vcat(SVector(row₁, row₂), SVector(ntuple(i -> -x[i+2] * x[i+1], Val(8))))
 end
@@ -41,7 +44,7 @@ state_events(::Everything) =
 everything_rig() = Group((; c = Everything(), beat = Metronome(), tap = Sampler());
     input_wires = ("drive" => "c/drive", "frozen" => ("c/frozen", "tap/r")),
     local_wires = ("beat/level" => "c/level", "beat/odd" => "c/odd", "beat/count" => "c/count",
-                   "beat/gait" => "c/gait"))
+                   "beat/gait" => "c/gait", "tap/echo" => "c/echo"))
 everything_deployment() = Deployment(everything_rig(); h_max = 1//20, Δt_base = 1//10)
 everything_taps() = taps(x = NamedTuple(Symbol(:x, i) => get_state("c", "x[$i]") for i in 1:10))
 start_values(T = Float64) = set(u = (drive = T(0.7), frozen = 0.4))
@@ -92,17 +95,17 @@ function test_jacobian()
         init!(sim, start_values())
         @test in_step()
         start = copy(jacobian.by_state)
-        @test start[1, 2:7] == [0.7, 0.4, 0.0, 3.0, 0.0, 4.0]
+        @test start[1, 2:8] == [0.7, 0.4, 0.0, 3.0, 0.0, 4.0, 0.8]
         step!(sim; steps = 2)
         @test in_step() && sim.model.executor.clock.t == 0.1
         @test jacobian.by_state[1, 4:7] == [0.3, 2.0, 1.0, 5.0]       # the tick's four cells
         # off the boundary a tick wrote, at a clock and a state of its own
         step!(sim)
         @test in_step()
-        # a drain writes both kinds of root input
+        # a drain writes both kinds of root input, and the tick after it the second stage's cell
         stage!(sim, "drive" => -1.5); stage!(sim, "frozen" => 2.5)
         step!(sim)
-        @test in_step() && jacobian.by_state[1, 2:3] == [-1.5, 2.5]
+        @test in_step() && jacobian.by_state[1, [2, 3, 8]] == [-1.5, 2.5, 5.0]
         # the event toggles the modes
         step!(sim; t_until = 0.6)
         @test modes(sim, "c") == (gain = 2.0, open = true)
@@ -133,12 +136,13 @@ function test_jacobian()
         @test rows(model, jacobian) == (expected([11.0, 12.0, 13.0, 14.0, 6.0, 15.0], 2.0), expected([11.0, 12.0, 13.0, 14.0, 6.0, 15.0], 3.0))
     end
 
-    @testset "a model at a `Dual`, the service's or another, has the Jacobian of its values to the bit, and the partials of it (§9.4, §14.10, D-595, D-598)" begin
+    @testset "a `Float64` model's scratch is at the services' scalar, and a model at a `Dual`, theirs or another, has the Jacobian of its values to the bit, and the partials of it (§9.4, §14.10, D-595, D-598)" begin
         deployment = everything_deployment()
         nominal = Model(deployment)
         init!(nominal, start_values())
         nominal.executor.clock.t = 0.25
         reference = flow_jacobian!(FlowJacobian(deployment, nominal.executor), nominal.executor)
+        @test reference.scratch isa Executor{ServiceDual}
         for T in (ServiceDual, D8, ForwardDiff.Dual{Nothing,D8,2})
             model = Model(deployment, T)
             # `slope` on every partial

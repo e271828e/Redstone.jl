@@ -383,7 +383,7 @@ function test_rosenbrock()
         @test end_error(rig(), 0.2001, exact, Rodas5P(); Δt_base = 1//100, h_max = 10) < 1
     end
 
-    @testset "a step's first rejection shrinks by its error, and each later one fivefold (§10.2, D-461, D-594)" begin
+    @testset "a step's first rejection shrinks by its error, each later one fivefold, and a first step grows by its error (§10.2, D-461, D-594)" begin
         sim = Simulation(kicked_rig(kick = 1.0); Δt_base = 1//100, h_max = 1//100, algorithm = Watched(Rodas5P()))
         init!(sim)
         run!(sim; t_end = 0.5)
@@ -400,6 +400,14 @@ function test_rosenbrock()
         accepted = [a for a in attempts if a[3] && a[4] > 0.0]
         @test !isempty(accepted) && all(accepted) do (_, h, _, last, error_ratio, proposal)
             error_ratio == 1e-4 || proposal ≈ h * clamp(0.9 * error_ratio^(-0.7/5) * last^(0.4/5), 0.2, 10.0)
+        end
+        # A first rejection and a step with no history take the fifth root, both short of the clamps.
+        for (h, accepted) in ((0.2, false), (0.05, true))
+            model = Model(single(Flow((t, x) -> cos(5t) - x, 1.0)); h_max = 1, algorithm = Rodas5P(reltol = 1e-6, abstol = 1e-9))
+            init!(model)
+            @test attempt!(model.stepper, model, h) == accepted
+            ratio = 0.9 * _scaled_error(model.stepper, 1.0)^(-1/5)
+            @test 0.2 < ratio < 10.0 && propose(model.stepper) ≈ h * ratio
         end
     end
 
@@ -589,7 +597,7 @@ function test_rosenbrock()
         sim = Simulation(Group((; a = Expo(-1.0), b = Expo(NaN))); h_max = 1//10, algorithm = Rodas5P())
         init!(sim)
         err = @test_logs (:warn, r"^StepFloor") failure(() -> step!(sim))
-        @test err isa StepError{NonfiniteState} && err.cause.path == "b"
+        @test err isa StepError{NonfiniteState} && err.cause.path == err.cursor.path == "b"
     end
 
     @testset "a throw inside a Jacobian evaluation names its component, and the stage after the Jacobian counts from the first (§13.4, D-595)" begin
@@ -624,7 +632,7 @@ function test_rosenbrock()
         @test Model(Deployment(rig; h_max = 1//10, algorithm = BS3())) isa Model
     end
 
-    @testset "a `Pinned` output of a stage that takes the state or an input is warned of under `Rodas5P` alone, and a source's is not (§9.2, §10.2, D-599)" begin
+    @testset "a `Pinned` output of a stage that takes the state or an input is warned of under `Rodas5P` alone, and neither a source's nor a discrete component's is (§9.2, §10.2, D-599)" begin
         rig() = Group((; src = Source(sin), hold = Freeze{Float64}(), lag = FirstOrderLag(; τ = 1.0));
                       local_wires = ("src/y" => "hold/u", "hold/y" => "lag/u"))
         deployment = @test_logs (:warn, r"^FrozenOutput") Deployment(rig(); h_max = 1, algorithm = Rodas5P())
@@ -634,6 +642,7 @@ function test_rosenbrock()
         for algorithm in (RK4(), BS3())
             @test isempty(@test_logs warnings(Deployment(rig(); h_max = 1, algorithm)))
         end
+        @test isempty(@test_logs warnings(Deployment(everything_rig(); h_max = 1//20, Δt_base = 1//10, algorithm = Rodas5P())))
         # of a first stage's outputs the pinned real alone, neither the flag nor the plain one
         deployment = @test_logs (:warn, r"^FrozenOutput") Deployment(single(Dipstick()); h_max = 1, algorithm = Rodas5P())
         d = only(warnings(deployment))

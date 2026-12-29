@@ -13420,8 +13420,7 @@ phase. **The starting estimate has a phase of its own** ([§10.2][s10-2], [D-590
 has a phase of its own too** ([§10.2][s10-2], [D-595][d-595]), which counts its evaluations and keeps
 the attempt. Its evaluations at a `Dual` run in the stepper's scratch executor, and
 that executor shares the model's cursor. A throw there therefore names its component,
-as in "Jacobian, evaluation 2". The evaluation for the derivative in time counts
-last. **Inside integration the cursor also records the [attempt](#g-attempt) (one try at a
+as in "Jacobian, evaluation 2". **Inside integration the cursor also records the [attempt](#g-attempt) (one try at a
 substep, which the backend accepts or rejects), by its ordinal in the substep**
 ([§10.2][s10-2], [D-452][d-452]). A rendered frame names the attempt past the first alone, so a
 substep accepted at once prints no ordinal. Maintaining the cursor costs one

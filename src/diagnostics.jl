@@ -242,8 +242,7 @@ _phase_text(cursor::CursorFrame) =
                                                          "integration stage $(cursor.index)",
                                           cursor.attempt > 1 ? " in attempt $(cursor.attempt)" : "") :
     cursor.phase === :start      ? "starting estimate, evaluation $(cursor.index)" :
-    cursor.phase === :jacobian   ? string("Jacobian", cursor.index == 0 ? "" : ", evaluation $(cursor.index)",
-                                          cursor.attempt > 1 ? " in attempt $(cursor.attempt)" : "") :
+    cursor.phase === :jacobian   ? string("Jacobian", cursor.index == 0 ? "" : ", evaluation $(cursor.index)") :
     cursor.phase === :arrival    ? "arrival sweep" :
     cursor.phase === :validation ? "θ = 0 validation" :
     cursor.phase === :trial      ? "localization trial $(cursor.index)" :

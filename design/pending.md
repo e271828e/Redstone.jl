@@ -233,7 +233,7 @@ breaking user code, and each may benefit from user feedback first.
     declaration shows. How often it warns in vain at a kink is measured first (D-599).
   - A start very near a singular slope, where every partial is finite and huge. At `1e-10` to `1e-14`
     from the zero of an angle `atan(w, u)`, `Rodas5P` ended up to 15,200 tolerances off without a sign,
-    where `BS3` stayed under one. The method as published does the same. No cure is known (D-597,
+    where `BS3` stayed under two. The method as published does the same. No cure is known (D-597,
     `studies/conference/near.jl`).
   - The attempt budget at a very fast state. At a fast rate times tick period of 1e4 some steps still
     spend it, under the fivefold shrink too (D-594).
