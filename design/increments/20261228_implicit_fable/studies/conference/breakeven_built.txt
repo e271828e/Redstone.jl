@@ -1,0 +1,67 @@
+over 1.0 s: µs per simulated second, Rodas5P's gain over BS3, and the product where it is 1
+tol=1e-03 n= 4 λT=  20  BS3    173.8 [  9.5 steps a tick]  Rodas5P    337.3 [  4.5]  gain  0.52
+tol=1e-03 n= 4 λT=  40  BS3    292.4 [ 17.2 steps a tick]  Rodas5P    422.1 [  5.0]  gain  0.69
+tol=1e-03 n= 4 λT=  80  BS3    561.0 [ 33.0 steps a tick]  Rodas5P    481.1 [  5.9]  gain  1.17
+    even at λT = 65
+tol=1e-03 n=12 λT=  80  BS3    824.0 [ 33.0 steps a tick]  Rodas5P   1452.0 [  5.9]  gain  0.57
+tol=1e-03 n=12 λT= 160  BS3   1646.7 [ 64.7 steps a tick]  Rodas5P   1267.9 [  5.0]  gain  1.30
+    even at λT = 129
+tol=1e-03 n=48 λT= 160  BS3   4215.8 [ 64.6 steps a tick]  Rodas5P   8254.9 [  5.0]  gain  0.51
+tol=1e-03 n=48 λT= 320  BS3   7904.5 [127.5 steps a tick]  Rodas5P   6987.3 [  4.2]  gain  1.13
+    even at λT = 287
+tol=1e-06 n= 4 λT=  40  BS3    930.7 [ 49.2 steps a tick]  Rodas5P   1342.4 [ 16.8]  gain  0.69
+tol=1e-06 n= 4 λT=  80  BS3   1164.5 [ 64.7 steps a tick]  Rodas5P   1321.9 [ 16.4]  gain  0.88
+tol=1e-06 n= 4 λT= 160  BS3   1763.4 [ 96.3 steps a tick]  Rodas5P   1499.0 [ 17.9]  gain  1.18
+    even at λT = 108
+tol=1e-06 n=12 λT= 160  BS3   2527.7 [ 96.5 steps a tick]  Rodas5P   4324.3 [ 18.0]  gain  0.58
+tol=1e-06 n=12 λT= 320  BS3   3904.0 [159.7 steps a tick]  Rodas5P   4062.2 [ 17.4]  gain  0.96
+    even at λT = 338
+tol=1e-06 n=48 λT= 640  BS3  17929.9 [285.8 steps a tick]  Rodas5P  29976.2 [ 19.0]  gain  0.60
+tol=1e-06 n=48 λT=1280  BS3  33592.1 [537.7 steps a tick]  Rodas5P  28697.6 [ 17.8]  gain  1.17
+    even at λT = 1088
+over 2.0 s: µs per simulated second, Rodas5P's gain over BS3, and the product where it is 1
+tol=1e-03 n= 4 λT=  20  BS3    192.7 [  9.1 steps a tick]  Rodas5P    251.1 [  3.0]  gain  0.77
+tol=1e-03 n= 4 λT=  40  BS3    327.6 [ 16.9 steps a tick]  Rodas5P    295.2 [  3.5]  gain  1.11
+tol=1e-03 n= 4 λT=  80  BS3    645.9 [ 32.7 steps a tick]  Rodas5P    326.4 [  4.1]  gain  1.98
+    even at λT = 33
+tol=1e-03 n=12 λT=  80  BS3    821.2 [ 32.7 steps a tick]  Rodas5P    978.5 [  4.1]  gain  0.84
+tol=1e-03 n=12 λT= 160  BS3   1614.0 [ 64.3 steps a tick]  Rodas5P    752.9 [  3.0]  gain  2.14
+    even at λT = 91
+tol=1e-03 n=48 λT= 160  BS3   3988.3 [ 64.3 steps a tick]  Rodas5P   4894.3 [  3.0]  gain  0.81
+tol=1e-03 n=48 λT= 320  BS3   7897.3 [127.7 steps a tick]  Rodas5P   4207.3 [  2.6]  gain  1.88
+    even at λT = 190
+tol=1e-06 n= 4 λT=  40  BS3    749.5 [ 37.7 steps a tick]  Rodas5P   1140.6 [ 14.3]  gain  0.66
+tol=1e-06 n= 4 λT=  80  BS3   1050.9 [ 53.4 steps a tick]  Rodas5P   1102.1 [ 13.9]  gain  0.95
+tol=1e-06 n= 4 λT= 160  BS3   1582.6 [ 85.0 steps a tick]  Rodas5P   1331.6 [ 15.3]  gain  1.19
+    even at λT = 93
+tol=1e-06 n=12 λT= 160  BS3   2094.5 [ 85.1 steps a tick]  Rodas5P   3610.4 [ 15.3]  gain  0.58
+tol=1e-06 n=12 λT= 320  BS3   3674.6 [148.6 steps a tick]  Rodas5P   3562.6 [ 14.9]  gain  1.03
+    even at λT = 308
+tol=1e-06 n=48 λT= 640  BS3  17106.5 [275.3 steps a tick]  Rodas5P  26231.0 [ 16.3]  gain  0.65
+tol=1e-06 n=48 λT=1280  BS3  32916.5 [528.7 steps a tick]  Rodas5P  25030.0 [ 15.3]  gain  1.32
+    even at λT = 976
+over 2.0 s: µs per simulated second, Rodas5P's gain over BS3, and the product where it is 1
+tol=1e-03 n= 4 λT=  20  BS3    186.5 [  9.1 steps a tick]  Rodas5P    244.2 [  3.0]  gain  0.76
+tol=1e-03 n= 4 λT=  40  BS3    310.4 [ 16.9 steps a tick]  Rodas5P    295.6 [  3.5]  gain  1.05
+tol=1e-03 n= 4 λT=  80  BS3    623.6 [ 32.7 steps a tick]  Rodas5P    330.8 [  4.1]  gain  1.89
+    even at λT = 36
+tol=1e-03 n=12 λT=  80  BS3    815.4 [ 32.7 steps a tick]  Rodas5P    960.4 [  4.1]  gain  0.85
+tol=1e-03 n=12 λT= 160  BS3   1566.8 [ 64.3 steps a tick]  Rodas5P    722.5 [  3.0]  gain  2.17
+    even at λT = 90
+tol=1e-03 n=48 λT= 160  BS3   3979.6 [ 64.3 steps a tick]  Rodas5P   4860.6 [  3.0]  gain  0.82
+tol=1e-03 n=48 λT= 320  BS3   7909.1 [127.7 steps a tick]  Rodas5P   4198.1 [  2.6]  gain  1.88
+    even at λT = 189
+tol=1e-06 n= 4 λT=  40  BS3    711.7 [ 37.7 steps a tick]  Rodas5P   1194.9 [ 14.3]  gain  0.60
+tol=1e-06 n= 4 λT=  80  BS3   1011.6 [ 53.4 steps a tick]  Rodas5P   1164.6 [ 13.9]  gain  0.87
+tol=1e-06 n= 4 λT= 160  BS3   1562.0 [ 85.0 steps a tick]  Rodas5P   1313.4 [ 15.3]  gain  1.19
+    even at λT = 109
+tol=1e-06 n=12 λT= 160  BS3   2223.1 [ 85.1 steps a tick]  Rodas5P   3588.0 [ 15.3]  gain  0.62
+tol=1e-06 n=12 λT= 320  BS3   3863.0 [148.6 steps a tick]  Rodas5P   3528.8 [ 14.9]  gain  1.09
+    even at λT = 287
+tol=1e-06 n=48 λT= 640  BS3  17386.9 [275.3 steps a tick]  Rodas5P  26250.9 [ 16.3]  gain  0.66
+tol=1e-06 n=48 λT=1280  BS3  33404.8 [528.7 steps a tick]  Rodas5P  24936.2 [ 15.3]  gain  1.34
+    even at λT = 960
+the time of an attempt at ServiceDual over one at Float64, the plant still, λT = 160, 1e-3
+n= 4  BS3   1138.2 ->   2113.4 ( 1.9)  Rodas5P     79.4 ->    204.1 ( 2.6)
+n=12  BS3   1564.9 ->   4508.5 ( 2.9)  Rodas5P    219.0 ->    951.9 ( 4.3)
+n=48  BS3   4188.9 ->  16297.0 ( 3.9)  Rodas5P   1717.3 ->  11886.8 ( 6.9)

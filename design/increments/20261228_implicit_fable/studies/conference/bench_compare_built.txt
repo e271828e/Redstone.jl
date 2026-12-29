@@ -1,0 +1,39 @@
+old master, new ., in /Users/miguel/.cache/redstone-bench/c1be478cf3-tree_9a28bfbbe4-f9da5c3c
+
+first_run, 3.7 min
+
+row           figure                  old      new  new/old  spread old  spread new   runs  mark
+small         seconds              0.3206   0.3213     1.00    0.007312     0.01121  10+10  
+aircraft      seconds              0.3688   0.3688     1.00    0.008055    0.007553  10+10  
+repeated      seconds              0.6544   0.6594     1.01     0.01602     0.02658  10+10  
+distinct      seconds                2.13     2.13     1.00     0.05431     0.04757  10+10  
+
+load average 2.2 to 4.4
+
+step, 4.2 min
+
+row           figure                  old      new  new/old  spread old  spread new   runs  mark
+small         ns                    860.5    867.7     1.01        30.7        14.4    8+8  
+small         bytes                     0        0        -           0           0    8+8  
+aircraft      ns                    570.1    575.2     1.01        16.4        15.2    8+8  
+aircraft      bytes                     0        0        -           0           0    8+8  
+repeated      ns                     8194     8235     1.01       157.9       188.1    8+8  
+repeated      bytes                     0        0        -           0           0    8+8  
+distinct      ns                     5625     5600     1.00       160.4       386.1    8+8  
+distinct      bytes                     0        0        -           0           0    8+8  
+types_1       ns                    119.6      118     0.99         5.1         5.3    8+8  
+types_1       bytes                     0        0        -           0           0    8+8  
+types_16      ns                    207.5    207.2     1.00        11.5        17.4    8+8  
+types_16      bytes                     0        0        -           0           0    8+8  
+types_64      ns                    718.2    714.8     1.00        35.4        66.6    8+8  
+types_64      bytes                     0        0        -           0           0    8+8  
+types_300     ns                     3434     3430     1.00       299.6       356.3    8+8  
+types_300     bytes                     0        0        -           0           0    8+8  
+events_1      ns                    174.5    178.6     1.02        15.6        17.8    8+8  
+events_1      bytes                     0        0        -           0           0    8+8  
+events_20     ns                    745.3    737.1     0.99        81.8        72.3    8+8  
+events_20     bytes                     0        0        -           0           0    8+8  
+events_100    ns                     8281     8491     1.03       639.3       977.2    8+8  
+events_100    bytes                     0        0        -           0           0    8+8  
+
+load average 2.1 to 2.8

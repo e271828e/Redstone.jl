@@ -313,13 +313,17 @@ function test_rosenbrock()
         @test partials ≈ [exp(-t / 0.5) 0.0; 0.0 exp(-t / 0.25)] rtol = 1e-6
     end
 
-    @testset "under `Rodas5P` a model at a `Dual` nests two, so a pinned output takes `drop_partials`, and one that loses a layer alone is refused there (§9.4, §9.5, D-598)" begin
+    @testset "under `Rodas5P` a model at a `Dual` nests two, so a pinned output takes `drop_partials`, and a stage that drops a layer alone is refused there (§9.4, §9.5, D-598)" begin
         for T in (Float64, ServiceDual)
             @test Model(Deployment(single(Dipstick()); h_max = 1, algorithm = Rodas5P()), T) isa Model
         end
         deployment = Deployment(single(OneLayer()); h_max = 1, algorithm = Rodas5P())
         @test Model(deployment) isa Model
         @test only(diagnostics(failure(() -> Model(deployment, ServiceDual)))) isa ConformanceFailure
+        # What a stage strips of one layer and then multiplies meets the other scalar.
+        deployment = Deployment(single(Flow((t, x) -> -ForwardDiff.value(x) * x, 1.0)); h_max = 1, algorithm = Rodas5P())
+        @test Model(deployment) isa Model
+        @test failure(() -> Model(deployment, ServiceDual)) isa DiagnosticError{UserCodeFraming}
         nested = ForwardDiff.Dual{Nothing}(ServiceDual(2.0), one(ServiceDual))
         @test drop_partials(nested) === 2.0 && drop_partials(3) === 3
     end

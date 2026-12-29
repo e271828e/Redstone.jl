@@ -482,9 +482,10 @@ much faster than the rest, whose explicit steps stability holds short. Where the
 of that state does not matter, first try to replace the state by its steady value, and keep
 an explicit method. Otherwise take the product of the fastest state's rate and the period
 between [ticks](@ref g-tick). On models cheap to evaluate, the method pays against
-[`BS3`](@ref) from a product of about 40 at 4 states, 100 at 12 and 200 at 50. The figure
-is lower where the model is dear to evaluate, and at least three times higher at
-`reltol = 1e-6`.
+[`BS3`](@ref) from a product of about 35 at 4 states, 90 at 12 and 190 at 50, where the
+ticks hardly move the fast state. Where each moves it by many tolerances, the figure is up
+to twice that. At `reltol = 1e-6` it is about 100, 300 and 1000. It is lower where the
+model is dear to evaluate.
 
 Each [attempt](@ref g-attempt) evaluates the model eight times and solves a dense linear
 system eight times. The first attempt of a step also takes the Jacobian of the state's

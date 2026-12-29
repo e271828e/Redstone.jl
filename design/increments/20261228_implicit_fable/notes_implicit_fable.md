@@ -493,7 +493,7 @@ so the fault of `OrdinaryDiffEqSDIRK` does not touch it.
 |---|---|
 | The method: `ROS23`, or `Rodas5P` | R1 stands. On the older report's own plant `Rodas5P` is 1.5 to 13 times cheaper in wall time at the default tolerance from a rate times period of 100 on, and takes 5.2 attempts a tick against 12.4 or more |
 | The partials at a `Dual` | the older report is right on the principle. R11 is reworded |
-| The break-even | "about 30" holds at a few states alone. On a quiet machine and a very cheap model, against `BS3` at the default tolerance, the product is about 38 at 4 states, 105 at 12 and 220 at 48. At `1e-6` it is about 120 and 330, and past 320 at 48 (`studies/comparison/breakeven.out`). Counted in evaluations it is lower, near 10, 10 and 100 (`counts.out`), since the linear algebra makes the difference. The docstring takes the quiet figures |
+| The break-even | "about 30" holds at a few states alone. On a quiet machine and a very cheap model, against `BS3` at the default tolerance, the product is about 38 at 4 states, 105 at 12 and 220 at 48. At `1e-6` it is about 120 and 330, and past 320 at 48 (`studies/comparison/breakeven.out`). Section 11 has the combined design's. Counted in evaluations it is lower, near 10, 10 and 100 (`counts.out`), since the linear algebra makes the difference. The docstring takes the quiet figures |
 | Each tick restarts the transient and the error control resolves it | true of order 2. `Rodas5P` passes over a small kick in one step, and at `1e-6` it resolves it again |
 | The Jacobian kept across a rejection | R3 stands. Reading the attempt's ordinal would need no flag, so the hazard was overstated, but the saving stays at 6% |
 
@@ -562,7 +562,7 @@ holds the handover. Sections 6 to 10 describe the first form, and their figures 
 
 From `implicit_opus`: the walking `Source`, the nested scratch and its tag, the copies by leaf, the shared mode stores, the
 clock's direction, the end of an attempt at a stage that is not finite, the compile of the scratch's chunks at a door
-and the tie of the two scalars in `attempt!`. From here: the tableau, the control with its fivefold rule, the partials that
+and, at first, the tie of the two scalars in `attempt!`. From here: the tableau, the control with its fivefold rule, the partials that
 are not finite, the warnings and the kernel. The displaced pass of `implicit_opus` stays behind, since it failed two
 cases.
 
@@ -607,6 +607,32 @@ three runs, 16,993 of 16,993 in each.
 | 9. A model with no continuous state is refused where a block takes no `Dual` | no change. The spec's rule covers it, and an exception would need a rule of its own |
 
 Its accepted survivor is `chunk_size_of_its_own`, since the width of a chunk changes no result.
+
+### The closing measurements, 2026-12-29
+
+Taken on the branch with master at `c1be478c` in it. The outputs are in `studies/conference/`.
+
+- `mutants.py`: 72 of 74 caught. `one_tag_for_both` showed a missing pin. A stage that drops one layer and multiplies meets the two
+  scalars, which ForwardDiff refuses under two tags and gets wrong in silence under one. The pin is in `test_rosenbrock.jl`.
+- `stepper_untied_from_the_model` showed that the tie of the two scalars in `attempt!` does nothing in this form. `test_precompile.jl`
+  passes without it, and `count_discards.jl` gives the same counts beside Measurements, Unitful, Symbolics and
+  OrdinaryDiffEq, 8, 23, 29 and 28. The tie, its comment and its mutant are gone.
+- The 12 trajectory hashes of the explicit methods equal master's. The suite passes 17,002 of 17,002 under `nansafe_mode`. The docs
+  build, their doctests included.
+- `compare.py master .` marks no row. The first runs agree within 1% and the steps within 3%, and a step allocates nothing
+  (`bench_compare_built.txt`).
+- `first_session.jl`: `Rodas5P` shares under 10 ms with the image, where the first form had 88. `h_max_start` stands at 93 to 96 against
+  99 to 103 on master, beside the limit of 100, and is not this unit's (`bench_first_session_built.txt`).
+- The break-even against `BS3`, as the rate times the tick period, at 4, 12 and 48 states (`breakeven_built.txt`):
+
+  | the run | `reltol = 1e-3` | `1e-6` |
+  |---|---|---|
+  | two seconds, over half of which the ticks hardly move the actuator | 35, 90, 190 | 100, 300, 970 |
+  | the first second alone, where they kick it hard | 65, 130, 290 | 110, 340, 1090 |
+
+  `BS3` is held by stability and takes the same steps in both, and `Rodas5P` takes 3 to 4 a tick in the first row and 5 to 6 in the
+  second at `1e-3`. The first form's figures, 38, 105 and 220, are of the first row.
+- An attempt at `ServiceDual` costs 1.9, 2.9 and 3.9 times one at `Float64` under `BS3`, and 2.6, 4.3 and 6.9 times under `Rodas5P`.
 
 ## 12. The handover of the closing work, 2026-12-29
 

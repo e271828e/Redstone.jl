@@ -30590,7 +30590,9 @@ What stood against the nested scratch was the library. `Freeze` dropped one `Dua
 documented rule, and `Source` one of the clock's. The run-time helper that drops every layer already
 existed for boundary zero, so it became public and `Freeze` uses it. `Source` drops none ([D-600][d-600]). A user's
 stage that drops one layer into a pinned output is refused at a `Dual` under an implicit method, and its
-cure is the same function.
+cure is the same function. The tag of its own makes the same refusal of a stage that drops one layer in
+mid-expression. ForwardDiff orders no two such tags, so the product of the two scalars throws. Under one
+tag it takes them for one scalar and gives wrong partials without a sign.
 
 **Rejected.**
 - *Approximate partials, stated in the docstring:* the figures above.

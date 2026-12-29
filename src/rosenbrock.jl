@@ -36,9 +36,8 @@ end
 
 # Design: §10.2, §13.4, §14.10, D-594, D-595, D-596, D-598, D-600.
 # The first stage's evaluation comes before the Jacobian, so a throw on the values alone is
-# framed as the stage's. `T` ties the model's scalar to the stepper's, or a model of unknown
-# type would infer the linear algebra over unknown numbers, whose operators any package extends.
-@generated function attempt!(stepper::RosenbrockStepper{A,T,S}, model::Model{T}, h) where {A,T,S}
+# framed as the stage's.
+@generated function attempt!(stepper::RosenbrockStepper{A,T,S}, model::Model, h) where {A,T,S}
     (; γ, c, a, g, c_t, b) = _tableau(A)
     stages = Expr[]
     for s in 1:S::Int

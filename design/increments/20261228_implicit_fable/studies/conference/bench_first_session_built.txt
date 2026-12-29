@@ -1,0 +1,150 @@
+== /Users/miguel/.julia/dev/Redstone.jl-worktrees/implicit_fable
+call, ms compiling                first  second  shared
+setup, first build to first run     124      90      33
+a session the workload covers        42      41       1
+paced run                            15       0      15
+pause, resume, pace                  43       4      39
+device that stages                  133     110      23
+device that reads                   109      88      21
+detach!                              32      19      12
+selected log                         14       0      14
+gather                               18       7      10
+trim!                               105      71      34
+linearize                            40      21      19
+linearize about a condition          15      15       0
+Model and step!                      11       6       5
+Deployment, shown                     8       3       5
+descriptor of a build                28       0      28
+descriptor of a deployment            0       0       0
+BS3                                   6       4       2
+DP5                                   6       4       1
+Rodas5P                              26      19       7
+h_max_start                          98       5      93
+Heun                                  7       5       1
+land_at                              17       0      17
+replay, checkpoint, restore          16       9       7
+error: unknown wire                  26      12      15
+error: algebraic loop                80       4      76
+error: no input value                19       6      12
+error: unknown path                  20       5      15
+error: unknown read                  15       8       7
+error: non-finite state              52      15      37
+library: StateSpace                  77      39      39
+library: DiscreteStateSpace          29      10      18
+library: Integrator, Source          11       6       4
+library: discrete blocks            608     627       0
+library: LQR trackers                84      57      27
+library: Pack, Unpack, Fn            58      38      20
+total shared                                        659
+== /Users/miguel/.julia/dev/Redstone.jl
+call, ms compiling                first  second  shared
+setup, first build to first run     126      89      36
+a session the workload covers        41      40       1
+paced run                            14       0      14
+pause, resume, pace                  42       3      39
+device that stages                  114     101      13
+device that reads                   108      88      20
+detach!                              31      19      12
+selected log                         13       0      13
+gather                               18       7      10
+trim!                               102      72      30
+linearize                            42      21      20
+linearize about a condition          15      15       0
+Model and step!                      11       6       4
+Deployment, shown                     8       3       5
+descriptor of a build                29       0      29
+descriptor of a deployment            0       0       0
+BS3                                   6       4       2
+DP5                                   6       4       1
+h_max_start                         104       5      99
+Heun                                  7       5       2
+land_at                              17       0      17
+replay, checkpoint, restore          17       9       7
+error: unknown wire                  27      12      15
+error: algebraic loop                82       4      78
+error: no input value                18       6      12
+error: unknown path                  20       5      15
+error: unknown read                  15       8       7
+error: non-finite state              47      15      32
+library: StateSpace                  82      38      43
+library: DiscreteStateSpace          28      10      18
+library: Integrator, Source          10       6       4
+library: discrete blocks            601     636       0
+library: LQR trackers                81      55      26
+library: Pack, Unpack, Fn            56      37      19
+total shared                                        646
+== /Users/miguel/.julia/dev/Redstone.jl-worktrees/implicit_fable
+call, ms compiling                first  second  shared
+setup, first build to first run     125      88      37
+a session the workload covers        40      39       1
+paced run                            14       0      14
+pause, resume, pace                  45       4      41
+device that stages                  138     110      27
+device that reads                   107      87      20
+detach!                              31      19      12
+selected log                         13       0      13
+gather                               17       7      10
+trim!                               104      72      31
+linearize                            42      22      20
+linearize about a condition          16      15       1
+Model and step!                      11       7       4
+Deployment, shown                     9       3       5
+descriptor of a build                31       0      31
+descriptor of a deployment            0       0       0
+BS3                                   6       5       1
+DP5                                   6       5       2
+Rodas5P                              29      20       9
+h_max_start                         100       5      95
+Heun                                  7       5       2
+land_at                              17       0      17
+replay, checkpoint, restore          17       9       7
+error: unknown wire                  27      12      15
+error: algebraic loop                84       4      80
+error: no input value                20       7      14
+error: unknown path                  21       5      16
+error: unknown read                  16       8       7
+error: non-finite state              52      15      37
+library: StateSpace                  76      38      38
+library: DiscreteStateSpace          28      10      18
+library: Integrator, Source          10       6       4
+library: discrete blocks            610     628       0
+library: LQR trackers                81      55      25
+library: Pack, Unpack, Fn            58      39      19
+total shared                                        676
+== /Users/miguel/.julia/dev/Redstone.jl
+call, ms compiling                first  second  shared
+setup, first build to first run     127      91      36
+a session the workload covers        41      39       1
+paced run                            14       0      14
+pause, resume, pace                  44       3      42
+device that stages                  119      97      22
+device that reads                   108      88      21
+detach!                              32      19      13
+selected log                         14       0      14
+gather                               17       7      10
+trim!                               103      71      31
+linearize                            41      22      19
+linearize about a condition          16      16       0
+Model and step!                      11       6       4
+Deployment, shown                     8       3       5
+descriptor of a build                31       0      31
+descriptor of a deployment            0       0       0
+BS3                                   7       5       2
+DP5                                   7       5       2
+h_max_start                         109       5     103 *
+Heun                                  8       6       2
+land_at                              19       0      19
+replay, checkpoint, restore          18      10       8
+error: unknown wire                  29      14      16
+error: algebraic loop                90       4      86
+error: no input value                21       7      14
+error: unknown path                  22       5      17
+error: unknown read                  17       9       8
+error: non-finite state              53      17      36
+library: StateSpace                  91      44      47
+library: DiscreteStateSpace          31      11      20
+library: Integrator, Source          12       7       5
+library: discrete blocks            654     692       0
+library: LQR trackers                87      61      26
+library: Pack, Unpack, Fn            54      41      14
+total shared                                        688
