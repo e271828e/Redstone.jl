@@ -240,6 +240,29 @@ breaking user code, and each may benefit from user feedback first.
   could skip the counts where nothing was reported. Not started, and it needs its own
   design and measurement. The figures are in
   `design/increments/20261226_abandoned_device/notes_abandoned_device.md`.
+- **A fixed-step form of `Rodas5P`** (§10.2, §10.5). `Rodas5P` is the adaptive implicit method on the
+  branch `implicit-fable`, which is not merged, and this item follows it. The form takes one step a tick,
+  with no error test, so its cost is the same whatever the stiffness. With 10 ms ticks and a fast
+  rate of 1e4 rad/s, `BS3`, the adaptive form and the fixed one cost 698, 370 and 70 µs per simulated second
+  at 4 states, and 2600, 8148 and 1523 at 48. The machine was loaded. The fixed form's end
+  error was 5 to 6 times the adaptive one's. Nothing bounds it, and in a step of 10 ms the form keeps 0.75
+  of a mode at 350 rad/s without a sign. Not started. It is a public choice, so it needs a ruling.
+  The figures are in section 8 of
+  `design/increments/20261228_implicit_fable/notes_implicit_fable.md`, on that branch.
+- **A better treatment of partials that are not finite under `Rodas5P`** (§10.2, §14.10). It follows the same
+  branch. One `sqrt` or `norm` at zero makes a whole row of the Jacobian `NaN`. The method reads such
+  partials as zero and warns, and the warning names ForwardDiff's preference `nansafe_mode`. The steps
+  can then be shorter than an explicit method's. A parked body with a fast airspeed lag took
+  173,759 attempts at `reltol = 1e-6`, to 22,566 of `BS3` and 3,808 under the preference.
+  - The candidate evaluates the row again beside the state. One such pass moved every state by a part of
+    its tolerance. It took 3,707 attempts on that body, but it failed two cases that `BS3` runs. An angle
+    of attack `atan(w, u)` from rest ended 5e-4 off at both tolerances tried, without a
+    sign, and `1 - sqrt(level)` from an empty tank threw.
+  - Both failures come from the huge slope found beside the singular point, so a pass needs a cutoff
+    on what it accepts. A second prototype has one, and moves only the states that are exactly zero.
+    It ran both cases right, but it cannot part two equal states that are not zero. It is
+    `design/increments/20261228_implicit_fable/studies/prototype/j8.jl`, on that branch.
+  - A new pass is judged on those two cases, the parked body, two equal states, and a root input at zero.
 
 ## Deviations
 
