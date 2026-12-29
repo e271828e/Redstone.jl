@@ -1435,11 +1435,31 @@ x_init(::DirectRequester) = nothing
 y_types(::DirectRequester) = (halt = StopFlag,)
 y_state(::DirectRequester, _) = (halt = NO_STOP,)
 
+# A publisher whose `stop_reason` is the value given.
+struct ReasonedRequester{R} <: AbstractComponent
+    reason::R
+end
+x_init(::ReasonedRequester) = nothing
+y_types(::ReasonedRequester) = StopFlag
+y_state(::ReasonedRequester, _) = NO_STOP
+stop_reason(c::ReasonedRequester) = c.reason
+
 # A `StopRequest` fed by a constant, as one subtree.
 requested(value, reason) = Group((; src = Constant(value), stop = StopRequest(reason = reason));
                                  local_wires = ("src/y" => "stop/u",))
 
 function build_stop_roster()
+    @testset "a `stop_reason` that is no string is refused at its component, and any string is taken as a `String` (§8.2, §9.5)" begin
+        for (reason, observed) in ((:fell, Symbol), (3, Int), (nothing, Nothing))
+            err = @test_throws DiagnosticError build(Group((; a = ReasonedRequester(reason))))
+            d = diagnostic(err.value)
+            @test d isa ConformanceFailure && (d.path, d.what, d.reason, d.shape, d.observed) ==
+                  ("a", "stop_reason", :return_type, :string, observed)
+        end
+        model_build = build(ReasonedRequester(SubString("a fell", 3)))
+        @test only(activation(model_build, Float64).layout.requesters).reason === "fell"
+    end
+
     @testset "the layout rosters every `StopFlag` port, aligned with its buffer, with its reason, at every activation (§9.7, §13.5, D-316)" begin
         # Two `StopRequest`s in two subtrees and a direct publisher:
         # build order, each entry at its own offset, their reasons and

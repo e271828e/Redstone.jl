@@ -1241,7 +1241,7 @@ the `StepError` carrier, never the diagnostic.
     path::String
     what::String                             # the function or stage at fault
     reason::Symbol                           # :return_type | :field_set | :field_type
-    shape::Symbol                            # :ports|:namedtuple|:state|:x_init|:s_init|:stores|:mode
+    shape::Symbol                            # :ports|:namedtuple|:state|:x_init|:s_init|:stores|:mode|:string
     observed::Any = nothing
     declared::Any = nothing
     field::Union{Nothing,Symbol} = nothing   # the field or port, a bare one's letter (D-437, D-438)
@@ -1261,8 +1261,10 @@ _conformance_expect(shape::Symbol) =
     shape === :s_init     ? "must return a NamedTuple shaped like `s_init`" :
     shape === :stores     ? "must return a NamedTuple of the stores it writes" :
     shape === :mode       ? "must return `m` as a NamedTuple" :
+    shape === :string     ? "must return a `String`" :
                         "must return a NamedTuple"
-_conformance_section(shape::Symbol) = (shape === :stores || shape === :mode) ? " (§5.2)" : ""
+_conformance_section(shape::Symbol) =
+    (shape === :stores || shape === :mode) ? " (§5.2)" : shape === :string ? " (§8.2)" : ""
 
 # Design: §9.5, D-263.
 _pin(d::ConformanceFailure) =

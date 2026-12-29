@@ -12,7 +12,7 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **The faults that the docstring pass found.** Three are left of six, each reproduced by a probe on
+- **The faults that the docstring pass found.** Two are left of six, each reproduced by a probe on
   2026-12-29. They come first because one concerns chapters 5, 6 and 9 of the tutorial, which the user has yet
   to review.
   - **The tutorial's cascade passes a code of the wrong sign** from `q_ctl` to `θ_ctl`. `q_ctl` has negative
@@ -28,9 +28,6 @@ item changes what the spec says, the spec edit is part of the item.
     none. The throw counts as shutdown, so nothing is reported. §12.4 says that publishing first "guarantees
     that output devices can flush the true final state", which does not hold for such a device. The cure needs a
     ruling, in the tail or in the contract of `unblock!`.
-  - **A `stop_reason` that returns no `String` escapes the build as a raw `MethodError`** (§13.5, D-316), from
-    the conversion in `_as_type`, with no component named. A `Symbol` and an `Int` do so, and a `SubString`
-    converts.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

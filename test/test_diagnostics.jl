@@ -1282,6 +1282,9 @@ function diagnostics_kind_set()
                                          declared = Float64)) ==
               "`g`: y_state returns `y`::Int64, declared Float64 — an integer " *
               "literal where a real was declared: return `zero(…)` of a value at the activation, not `0`"
+        @test message(ConformanceFailure(path = "c", what = "stop_reason", reason = :return_type,
+                                         shape = :string, observed = Symbol)) ==
+              "`c`: stop_reason must return a `String`, got Symbol (§8.2)"
         @test message(ConformanceFailure(path = "c", what = "handler", reason = :return_type,
                                          shape = :mode, observed = Int, event = :fire)) ==
               "`c`: event `fire`'s handler must return `m` as a NamedTuple, got Int64 (§5.2)"

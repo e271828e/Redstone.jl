@@ -372,6 +372,8 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
         flag_ports = Symbol[port_name for (port_name, P) in pairs(decl.outs) if P === StopFlag]
         isempty(flag_ports) && continue
         reason = at_component(() -> invoke_declaration(stop_reason, entry.instance), entry.path)
+        reason isa AbstractString || refuse(ConformanceFailure(path = entry.path, what = "stop_reason",
+            reason = :return_type, shape = :string, observed = typeof(reason)))
         for port_name in flag_ports
             requesters[addr[(entry.path, port_name)].offsets[1]::Int + 1] =
                 Requester(entry.path, port_name, _as_type(String, reason))

@@ -3614,7 +3614,8 @@ names the field `x`, `s` or `m` ([D-438][d-438]).
 A `StopFlag` output entry is a [stop request](#g-stop-request) (a port that
 ends the run when it reads `STOP_REQUESTED`, [§13.5][s13-5]). Its companion
 declaration is optional. **`stop_reason(c)` returns the `String` a
-component's stop requests report, and it defaults to `""`** ([D-316][d-316]). The
+component's stop requests report, and it defaults to `""`** ([D-316][d-316]). A return that is
+no string is `ConformanceFailure` ([§9.5][s9-5]). The
 build reads it for every component that publishes a `StopFlag` port, and all
 of a component's requests share it. The reason is instance data, never a
 port value, so the isbits rule never meets it. It is a family name, in the
@@ -18163,8 +18164,8 @@ activation):
   (missing / unexpected / per-field expected-vs-observed, order-insensitive,
   fields pairing by name). A `reason` names the failed clause, `:return_type`,
   `:field_set` or `:field_type`, and a `shape` the form it was held to:
-  `:ports`, `:namedtuple`, `:state`, `:x_init`, `:s_init`, `:stores` or
-  `:mode`. The activation scalar rides for the pin hint. Simulation time rides the runtime carrier ([D-249][d-249]).
+  `:ports`, `:namedtuple`, `:state`, `:x_init`, `:s_init`, `:stores`,
+  `:mode` or `:string`, the last for a `stop_reason`. The activation scalar rides for the pin hint. Simulation time rides the runtime carrier ([D-249][d-249]).
 - **`GuardForm`** ([§9.5][s9-5]). Error · build, at probe; runtime
   thereafter · fail-fast, a `StepError` species at runtime. Component path,
   event name, declared policy and observed return type; the message names the
