@@ -504,6 +504,7 @@ third run.
 
 Split a test function by subject before it passes 5000 basic blocks, half the
 size above which Julia 1.13 can miscompile it (llvm/llvm-project#138208).
+`design/tools/count_blocks.jl` counts them.
 
 CI (`.github/workflows/CI.yml`) runs the suite under both versions and both
 sets of flags, each a job, on Linux and Windows for every push to master and
