@@ -71,11 +71,17 @@ restore_stepper!(stepper::RiggedStepper, carried) =
 # Two functions, since Julia 1.13 miscompiles one past 10,000 basic blocks
 # (llvm/llvm-project#138208).
 function test_lifecycle()
-    _test_lifecycle_1()
-    _test_lifecycle_2()
+    lifecycle_origins_and_bounds()
+    lifecycle_states_and_gates()
+    lifecycle_run_ends()
+    lifecycle_advisories()
+    lifecycle_stepping()
+    lifecycle_throws()
+    lifecycle_doors()
+    lifecycle_spawned_runs()
 end
 
-function _test_lifecycle_1()
+function lifecycle_origins_and_bounds()
     @testset "an origin that is not finite or not exact is refused before any write, and no finite one for its size (§10.5, §14.5, Appendix C, D-457)" begin
         point = set(u = (ref = 0.0,))
         # `1e-4` and `big"0.1"` are floats whose exact values `Rational{Int}`
@@ -288,7 +294,9 @@ function _test_lifecycle_1()
             @test d.argument === argument && sim.model.steps == 0
         end
     end
+end
 
+function lifecycle_states_and_gates()
     @testset "the five states, and the gates between them (§12.6)" begin
         sim = Simulation(feedback_model(); h_max = 1//50)
         @test lifecycle(sim) === :built
@@ -482,7 +490,9 @@ function _test_lifecycle_1()
         steps!(unclaimed, 2)
         @test unclaimed.consistent && unclaimed.executor.clock.t == 0.04
     end
+end
 
+function lifecycle_run_ends()
     @testset "t_end is the advance's own bound, validated per call (§13.5)" begin
         sim = Simulation(feedback_model(); h_max = 1//50)
         init!(sim, set(u = (ref = 0.0,)))
@@ -680,9 +690,7 @@ function _test_lifecycle_1()
         run!(sim; t_end = 1.0)                           # every request honoured: the default
         @test termination(sim).source isa ModelRequestedStop
     end
-end
 
-function _test_lifecycle_2()
     @testset "the override is per requester, or all (§13.5, D-316)" begin
         # `a` holds from boundary 2, `b` from boundary 4.
         sim = Simulation(two_ramps(0.15, 0.35); h_max = 1//10)
@@ -780,7 +788,9 @@ function _test_lifecycle_2()
         run!(sim; t_end = 0.1)
         @test isempty(termination(sim).policy.ignored)
     end
+end
 
+function lifecycle_advisories()
     @testset "an unbounded run raises the advisory into the loop's cell (§13.5, §11.8)" begin
         # `t_end = Inf` with no honoured stop request is allowed and is the
         # interactive shape: nothing but a control-plane stop can end it, so the
@@ -890,7 +900,9 @@ function _test_lifecycle_2()
         run!(sim; t_end = 0.3)
         @test writer_status(latest(sim), "loop").totals.thread_budget == 0
     end
+end
 
+function lifecycle_stepping()
     @testset "step! advances whole steps and returns the count actually advanced (§12.6, D-580)" begin
         sim = Simulation(feedback_model(); h_max = 1//50)
         init!(sim, set(u = (ref = 0.0,)))
@@ -1124,7 +1136,9 @@ function _test_lifecycle_2()
         @test lifecycle(sim) === :stopped
         @test termination(sim).source === ModelRequestedStop("stop", :y, "ramp at level")
     end
+end
 
+function lifecycle_throws()
     @testset "§13.6: a loop-side throw discards the failed boundary and promotes the last one" begin
         sim = Simulation(fed(Exploder(), "arm"); h_max = 1//10)
         probe = TailProbe()
@@ -1223,7 +1237,9 @@ function _test_lifecycle_2()
         @test_throws StepError{Exploded} run!(unattended)
         @test lifecycle(unattended) === :errored
     end
+end
 
+function lifecycle_doors()
     @testset "the resume identity: `restore!` continues a sampled trajectory bitwise (§12.6, D-274)" begin
         sim = Simulation(resume_pend(); h_max = 1//10, Δt_base = 1//10)
         init!(sim, resume_condition())
@@ -1427,7 +1443,9 @@ function _test_lifecycle_2()
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} overlay!(sim.model, set()))
         @test d.reason === :claimed && d.call === :overlay!
     end
+end
 
+function lifecycle_spawned_runs()
     # In processes of their own, since the layout is the claim: one default
     # thread, without an interactive one and beside one. A caller that never
     # comes back, or an `exit` that never returns, is killed and fails.
