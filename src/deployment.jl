@@ -483,7 +483,7 @@ of that state does not matter, first try to replace the state by its steady valu
 an explicit method. Otherwise take the product of the fastest state's rate and the period
 between [ticks](@ref g-tick). On models cheap to evaluate, the method pays against
 [`BS3`](@ref) from a product of about 40 at 4 states, 100 at 12 and 200 at 50. The figure
-is lower where the model is dear to evaluate, and about three times higher at
+is lower where the model is dear to evaluate, and at least three times higher at
 `reltol = 1e-6`.
 
 Each [attempt](@ref g-attempt) evaluates the model nine times, and once more at
@@ -497,7 +497,8 @@ The Jacobian must be right for the method to be accurate. An output declared
 [`Pinned`](@ref) carries no partials, so a dependence on the state through it is missing
 there. The deployment warns `FrozenOutput` for each such output of a stage that takes the
 state or an input that can carry partials. It does not see a `ForwardDiff.value` inside a
-component, and the steps then shorten without a warning.
+component. The steps can then shorten, or the error can pass the tolerance, without a
+warning.
 
 A function with no finite slope at a point gives partials there that are not finite, as
 `norm(v)` does at rest, or the square root of an input or of the clock at zero. They are
@@ -507,7 +508,7 @@ steps to the tolerance, but they can be shorter than an explicit method's. A fas
 the speed of a body at rest took 8 times the attempts of [`BS3`](@ref) at `reltol = 1e-6`.
 
 First set ForwardDiff's preference `nansafe_mode`, which keeps the partials that such a
-function would spoil. That lag then takes 5 steps a second. Put these lines in the
+function would spoil. That lag then took a sixth of `BS3`'s attempts. Put these lines in the
 `Project.toml` of the project you run in, and start a new session.
 
 ```toml

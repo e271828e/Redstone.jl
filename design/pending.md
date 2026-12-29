@@ -137,8 +137,9 @@ item changes what the spec says, the spec edit is part of the item.
   gives regular instants.
   It owes a section on stiff models (§10.2, D-594). The remedy that comes first, which is to replace a
   fast state by its steady value. When to pick `Rodas5P`, by the fast rate times the tick period and the
-  number of states. The guard that misses an overshoot inside a step. A jump in a forcing written as
-  `t < t_s` or `t ≥ t_s`, which has a hazard of its own at the end of the step before `t_s`. The
+  number of states. The guard that misses an overshoot inside a step. A jump in a forcing, which
+  belongs on a boundary, by a discrete component's output or an event, since a comparison with `t`
+  reads the wrong side on one of the two steps that meet there. The
   clock at a Unix time, which rounds each step too coarsely for a tight tolerance under any
   method.
 

@@ -313,13 +313,13 @@ what a reversal would touch.
   from `sqrt(-x)` at rest, and heuristics of that kind are the ground on which
   R2 left finite differences. The first cure is a setting of the user's project,
   ForwardDiff's preference `nansafe_mode`, under which `0·Inf` is 0. It keeps the
-  finite partials of the row: the parked body then takes 2 attempts at `1e-3` and
+  finite partials of the row: a parked body that no tick kicks then takes 2 attempts at `1e-3` and
   5 at `1e-6`, against 5251 and 26859 without it (`studies/review/p9.jl`, its
   figures in `notes.txt` there). It costs nothing measurable. The
   package cannot set it for its users, so the docstring and the warning name it,
   and smoothing comes second. The bad partial need not be the state's. A `sqrt` of
   an input or of a clock that stands at zero spoils the row as well, since both
-  reach the scratch as `Dual`s. A reversal touches `_check_partials` and the kind.
+  reach the scratch as `Dual`s. A reversal touches `_zero_nonfinite!` and the kind.
 - **R8. A declared zero on a path that follows the state is reported when the
   deployment is made.** A `Pinned` real leaf of a continuous output, written
   by a stage that takes `x` or `u`, is such a zero. Under `Rodas5P` the

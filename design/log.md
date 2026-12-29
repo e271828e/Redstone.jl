@@ -30517,9 +30517,10 @@ for `BS3`, and 173,759 at `1e-6` against 22,566 (`j7.txt`). The warning is the s
 row and not the column, since a column can blame a state that has no part in the fault. The clock and
 the inputs reach the scratch as `Dual`s too, so a square root of either at zero spoils the row as well.
 
-`nansafe_mode` takes `0·Inf` as 0 and keeps the finite partials of the row. The parked body then took
-2 attempts at `1e-3` and 5 at `1e-6`, against 5251 and 26,859, at no cost that could be measured (the
-folder's notes, ruling R7). It is a setting of the user's project, so the package can only name it.
+`nansafe_mode` takes `0·Inf` as 0 and keeps the finite partials of the row. That parked body then took
+about 1,500 attempts at `1e-3` and 3,800 at `1e-6` (`studies/review/c2.jl`). The same lag with no tick to
+kick it took 2 and 5, against 5251 and 26,859 without the setting (`studies/review/p9.jl`). The setting
+had no cost that could be measured. It is a setting of the user's project, so the package can only name it.
 
 **Rejected.**
 - *Refusing the run:* it stops models that every explicit method runs, on the false ground that no
@@ -30592,7 +30593,7 @@ fall to an explicit method's length. A loop of rate `1e4` closed through `Freeze
 where the plain loop took 12 (`studies/comparison/b_holes.out`).
 
 The declared contracts alone show the pin, so the check derives no activation and adds nothing to a
-step. In the library only `Freeze` meets it. The sources and the event-driven blocks write their pinned
+step. In the library `Freeze` meets it, and so does a `Junction` or an `Fn` whose author pins an output. The sources and the event-driven blocks write their pinned
 outputs from stages that take neither the state nor an input.
 
 The warning can be idle, since an output that changes at events alone has a true zero. Its message

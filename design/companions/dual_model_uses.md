@@ -46,7 +46,7 @@ method solves with the Jacobian of the state's derivative, and `Rodas5P` takes t
 Jacobian over the values alone. The partials then miss how the Jacobian itself
 changes along the seeded directions. Their error falls with the square of the
 step, and the error test does not see it. It is nothing where the Jacobian is
-constant, and small on a nearly linear model. On a stiff cubic drag at the
+constant, and small on a nearly linear model. On a cubic drag at the
 default tolerance one entry of the Jacobian over one period was 38% off, so a
 strongly nonlinear model needs a check (section 6). A shorter `h_max` lowers the
 error. The runs of this note take the default method, `RK4()`, which is
