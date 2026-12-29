@@ -1,0 +1,1693 @@
+diff --git a/src/Redstone.jl b/src/Redstone.jl
+index e649b4ae..a495913a 100644
+--- a/src/Redstone.jl
++++ b/src/Redstone.jl
+@@ -27,6 +27,7 @@ include("devices.jl")
+ include("conditions.jl")
+ include("model.jl")
+ include("stepper.jl")
++include("implicit.jl")
+ include("step.jl")
+ include("trim.jl")
+ include("linearize.jl")
+diff --git a/src/build.jl b/src/build.jl
+index 36de5bd0..caee3738 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -1070,8 +1070,11 @@ _event_names(build::Build) =
+                          for name in keys(row.policies)]
+ 
+ # Design: §9.2, §12.7, D-261, D-534.
+-# `schedule` is untyped because `deployment.jl` is included after this file.
+-function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 16) where {T}
++# `schedule` is untyped because `deployment.jl` is included after this file. The
++# executor writes the declared modes into the `mstores` it is given.
++function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 16,
++                 mstores::Vector{Any} = _mstores(build.structure),
++                 cursor::ExecutionCursor = ExecutionCursor()) where {T}
+     structure, outputs, decls, layout = build.structure, build.outputs, act.decls, act.layout
+     components = structure.components
+     D_c, Φ_c, Δt_c = _gates(schedule, structure)
+@@ -1079,7 +1082,6 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
+     # Three homes for state, and no store mirrors another (§5.2).
+     sstores = Any[entry.tier === DISCRETE && decl.s !== nothing ? Ref(decl.s) : nothing
+                   for (decl, entry) in zip(decls, components)]
+-    mstores = _mstores(structure)
+     workspaces = _workspaces(structure, T)
+ 
+     table = SignalTable(initial_blocks(layout.sizes))
+@@ -1090,7 +1092,6 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
+     establish_defaults!(xbuf, sstores, mstores, components, decls)
+     ẋbuf = zeros(T, n_x)
+     clock = Clock{T}()               # the origin is the model's to set (D-457)
+-    cursor = ExecutionCursor()
+ 
+     # A bare side's one address, or a named side's group (§5.2, D-437).
+     entry_addrs(decl, path, names) = spelled_value(
+diff --git a/src/checkpoint.jl b/src/checkpoint.jl
+index ec90d09d..3a63b35b 100644
+--- a/src/checkpoint.jl
++++ b/src/checkpoint.jl
+@@ -21,8 +21,8 @@ fields hold the state.
+ - `prior`: the event [priors](@ref g-prior).
+ - `stepper`: what the integration method carries from one step to the next,
+   such as its next step's length, and `nothing` for a method that carries
+-  nothing, `RK4()` and `Heun()` among them. Under [`BS3`](@ref) and
+-  [`DP5`](@ref) it is the proposal and the controller's memory, two `Float64`s.
++  nothing, `RK4()` and `Heun()` among them. Under [`BS3`](@ref),
++  [`DP5`](@ref) and [`Rodas5P`](@ref) it is the proposal and the controller's memory, two `Float64`s.
+ - `t` and `t₀`: the clock's time and origin, the origin exact.
+ - `deployment`: the [`Deployment`](@ref), compared as a value on restore, and
+   through it the build, whose [fingerprint](@ref g-fingerprint) is compared with
+diff --git a/src/deployment.jl b/src/deployment.jl
+index de7e6844..a8cc584a 100644
+--- a/src/deployment.jl
++++ b/src/deployment.jl
+@@ -458,7 +458,7 @@ A tolerance that is not a positive finite real is refused as
+ - `reltol`: the relative tolerance, dimensionless.
+ - `abstol`: the absolute tolerance, in the state's units.
+ 
+-See also [`BS3`](@ref), [`RK4`](@ref), [`Heun`](@ref).
++See also [`BS3`](@ref), [`Rodas5P`](@ref) for a stiff model, [`RK4`](@ref).
+ """
+ struct DP5 <: AbstractAlgorithm
+     reltol::Float64
+@@ -470,6 +470,80 @@ struct DP5 <: AbstractAlgorithm
+ end
+ DP5(; reltol::Real = 1e-3, abstol::Real = 1e-6) = DP5(reltol, abstol)
+ 
++# Design: §10.2, §10.4, D-461, D-590, D-594.
++"""
++    Rodas5P(; reltol = 1e-3, abstol = 1e-6) -> Rodas5P
++
++Steinebach's Rosenbrock method of order 5, an adaptive and implicit method for
++stiff models.
++
++Pass it as the `algorithm` keyword of [`Deployment`](@ref). A model is stiff
++when its fastest dynamics die out much sooner than the run ends, as a motor's
++winding or a contact do beside a vehicle's motion. An explicit method such as
++[`BS3`](@ref) or [`DP5`](@ref) must then follow the fast dynamics with short steps,
++even after they have died out. This one takes the steps the tolerance allows.
++
++The method suits offline studies. Each step evaluates the Jacobian of the model's
++continuous dynamics, factors a matrix of the size of the continuous state and
++evaluates the model eight times. It solves no nonlinear equation, so no iteration
++can fail to converge. On a model that is not stiff, `DP5` is cheaper.
++
++A step's length is proposed, shaped and tested as under `BS3`, against the
++same scale `abstol + reltol·max(|xₙ|, |xₙ₊₁|)`. The first step after `init!` is
++estimated as `BS3`'s is, under the deployment's `h_max_start`. From a start at rest or
++in trim that nothing drives yet, the first [attempt](@ref g-attempt) takes all that
++`h_max_start` and the [span](@ref g-span) allow. Its stages reach that far ahead, where
++the model's own code may throw. Give such a start a short `h_max_start`.
++
++The Jacobian comes from dual numbers, at [`ServiceDual`](@ref) for a model at
++`Float64`, as in [`linearize`](@ref). Three limits follow.
++
++- Every continuous [component](@ref g-component) must run at that scalar. One that
++  cannot is refused when the [`Model`](@ref) is built.
++- A leaf declared [`Pinned`](@ref) hides its coupling from the Jacobian, and so does the
++  block [`Freeze`](@ref Redstone.Library.Freeze). The method then falls to order 2. The result still
++  meets the error test, but the steps can be many times shorter than an explicit
++  method's, the more so at a tight tolerance. On such a model compare it with `DP5`.
++- Where a derivative of a state's rate is not finite, as that of `sqrt` or `norm` at
++  zero, the Jacobian takes that rate's row at a state displaced by a small part of the
++  tolerance, to one side and then to the other. Where neither side gives finite
++  derivatives, or the model throws there, the couplings of that rate are left out,
++  with the same effect as above.
++
++With nothing discrete, the steps end at no regular instants. For a series at regular
++ones, declare them to [`init!`](@ref), as in `land_at = 0:0.1:10`.
++
++A [localized](@ref g-localized) event adds an error of its own, which the
++tolerance does not control. Under a tight one, set the deployment's
++`localization_abstol` too.
++
++The method does not suit a [paced](@ref g-pacing) run, whose work per second it
++bounds only by `1 / h_min` steps.
++
++`abstol` is in the units of the state and has no universal value. A state
++whose meaningful scale is far below `1e-6` integrates with no error control
++under the default, so such a model sets its own `abstol`.
++
++A tolerance that is not a positive finite real is refused as
++`ArgumentInvalid`.
++
++# Keywords
++
++- `reltol`: the relative tolerance, dimensionless.
++- `abstol`: the absolute tolerance, in the state's units.
++
++See also [`DP5`](@ref), [`BS3`](@ref), [`RK4`](@ref).
++"""
++struct Rodas5P <: AbstractAlgorithm
++    reltol::Float64
++    abstol::Float64
++    function Rodas5P(reltol::Real, abstol::Real)
++        _check_tolerances(:Rodas5P, reltol, abstol)
++        new(Float64(reltol), Float64(abstol))
++    end
++end
++Rodas5P(; reltol::Real = 1e-3, abstol::Real = 1e-6) = Rodas5P(reltol, abstol)
++
+ """Throw one `ArgumentInvalid` for each tolerance of `method` that is not a positive finite real."""
+ function _check_tolerances(method::Symbol, reltol::Real, abstol::Real)
+     diags = Diagnostic[]
+@@ -490,11 +564,12 @@ proposes(::RK4) = false
+ proposes(::Heun) = false
+ proposes(::BS3) = true
+ proposes(::DP5) = true
++proposes(::Rodas5P) = true
+ 
+ # The token prints by its bare name, so a trace header or a mismatch message
+ # reads the same from any module. `==` and `hash` are the field-wise fallbacks.
+ Base.show(io::IO, algorithm::Union{RK4,Heun}) = print(io, nameof(typeof(algorithm)), "()")
+-Base.show(io::IO, algorithm::Union{BS3,DP5}) =
++Base.show(io::IO, algorithm::Union{BS3,DP5,Rodas5P}) =
+     print(io, nameof(typeof(algorithm)), "(reltol = ", repr(algorithm.reltol),
+           ", abstol = ", repr(algorithm.abstol), ")")
+ 
+@@ -591,7 +666,7 @@ One throw reports the faults found together. Exhausting `firing_budget` warns
+   absent. A fixed-step method leaves it unused, and so does a model with no continuous
+   state.
+ - `algorithm`: the integration method, [`RK4`](@ref), [`Heun`](@ref),
+-  [`BS3`](@ref) or [`DP5`](@ref), bound to the state [buffer](@ref g-buffer)
++  [`BS3`](@ref), [`DP5`](@ref) or [`Rodas5P`](@ref), bound to the model's executor
+   when the `Model` is built.
+ - `firing_budget`: how many times one event may fire at one
+   [boundary](@ref g-boundary), an integer of at least 1.
+@@ -635,7 +710,7 @@ function Deployment(build::Build; h_max = nothing, Δt_base = nothing, h_min = n
+     diags = Diagnostic[]
+     algorithm isa AbstractAlgorithm ||
+         push!(diags, _parameter_range(:algorithm, algorithm,
+-            "must be an algorithm — `RK4()`, `Heun()`, `BS3()` or `DP5()`", "§10.2"))
++            "must be an algorithm — `RK4()`, `Heun()`, `BS3()`, `DP5()` or `Rodas5P()`", "§10.2"))
+     _is_count(firing_budget) ||
+         push!(diags, _parameter_range(:firing_budget, firing_budget,
+             "must be an integer ≥ 1 within `Int`", "§10.6"))
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index dcb8ef58..e70b56db 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -241,6 +241,7 @@ _phase_text(cursor::CursorFrame) =
+     cursor.phase === :integrate  ? string(cursor.index == 0 ? "integration" :
+                                                          "integration stage $(cursor.index)",
+                                           cursor.attempt > 1 ? " in attempt $(cursor.attempt)" : "") :
++    cursor.phase === :jacobian   ? "Jacobian pass $(cursor.index)" :
+     cursor.phase === :start      ? "starting estimate, evaluation $(cursor.index)" :
+     cursor.phase === :arrival    ? "arrival sweep" :
+     cursor.phase === :validation ? "θ = 0 validation" :
+diff --git a/src/executor.jl b/src/executor.jl
+index e5ed2961..af2183bb 100644
+--- a/src/executor.jl
++++ b/src/executor.jl
+@@ -32,11 +32,11 @@ const ESTABLISH = -2
+ mutable struct ExecutionCursor
+     comp::Int        # the component's index in the flat, 0 = none
+     fn::CursorFn     # the function the dispatch runs, FN_NONE = none
+-    phase::Symbol    # :drain | :start | :integrate | :arrival | :validation | :trial | :project | :round | :ticks |
++    phase::Symbol    # :drain | :start | :integrate | :jacobian | :arrival | :validation | :trial | :project | :round | :ticks |
+                      # :evaluation, a service's bare evaluation | :restore
+     index::Int       # the RK stage, the event round, the trial ordinal, the evaluation ordinal;
+                      # 0 where none applies
+-    attempt::Int     # the step's attempt ordinal, from 1 inside `:integrate`; 0 elsewhere
++    attempt::Int     # the step's attempt ordinal, from 1 inside `:integrate` and `:jacobian`; 0 elsewhere
+     tick::Int        # the tick the boundary walk's gates read (see `_walk`)
+ end
+ ExecutionCursor() = ExecutionCursor(0, FN_NONE, :drain, 0, 0, OFF_TICK)
+@@ -316,7 +316,10 @@ end
+ function _compile_chunks!(executor)
+     (; guards, handlers, projections) = executor.events
+     bodies = Iterators.flatten((body.interior, body.boundary) for body in executor.bodies)
+-    for chunks in Iterators.flatten((bodies, (guards, handlers, projections))), chunk in chunks
++    _compile_walks!(Iterators.flatten((bodies, (guards, handlers, projections))))
++end
++function _compile_walks!(walks)
++    for chunks in walks, chunk in chunks
+         precompile(_run_chunk, (typeof(chunk),))
+     end
+     nothing
+diff --git a/src/implicit.jl b/src/implicit.jl
+new file mode 100644
+index 00000000..c5575afa
+--- /dev/null
++++ b/src/implicit.jl
+@@ -0,0 +1,387 @@
++# The implicit method (§10.2, D-594, D-595): the Jacobian of a model's flow, from the
++# seeded evaluation the services use (`ServiceDual`, model.jl), the dense
++# factorization, and the stepper of `Rodas5P`. The seam it answers to, and the
++# step control it shares with the adaptive explicit methods, are `stepper.jl`'s.
++
++# --- the Jacobian (§7.2, §10.2, D-595) ------------------------------------------
++
++# Design: §10.2, §14.10, D-595.
++# A model at a `Dual` nests, and a tag of its own keeps its partials apart from
++# those of the model's scalar.
++"""The tag of the partials that seed the Jacobian of a model at a `Dual`."""
++struct JacobianTag end
++"""The scalar whose partials give the Jacobian of a model at `T`."""
++_jacobian_scalar(::Type{Float64}) = ServiceDual
++_jacobian_scalar(::Type{T}) where {T} = ForwardDiff.Dual{JacobianTag,T,SERVICE_WIDTH}
++
++# Types above the leaves' would compile per model, so the copies go by leaf.
++"""The leaves of one type that a table takes from another's, `source[from[k]]` to `target[to[k]]`."""
++struct LeafCopies{L,M}
++    source::Vector{L}
++    target::Vector{M}
++    from::Vector{Int}
++    to::Vector{Int}
++end
++function _copy_leaves!((; source, target, from, to)::LeafCopies)
++    @inbounds for k in eachindex(from, to)
++        target[to[k]] = source[from[k]]
++    end
++    nothing
++end
++
++"""The block and the index in it of each leaf at `addr`, in walk order."""
++function _leaf_slots(@nospecialize(addr::CellAddr))
++    P = _port_type(addr)
++    eltypes, taken = leaf_eltypes(P), collect(Int, addr.offsets)
++    map(cell_types(P)) do L
++        k = findfirst(==(L), eltypes)::Int
++        (_cell_key(L), taken[k] += 1)
++    end
++end
++
++# Design: §9.4, §10.2, D-213, D-595.
++"""
++The copies that give `target` the cells it computes none of, the root inputs and
++the discrete components' outputs, from the model's `source`.
++"""
++function _held_copies(target::Executor, source::Executor, structure::Structure)
++    copies = Dict{Tuple{Symbol,Symbol},LeafCopies}()
++    discrete = Set(entry.path for entry in structure.components if entry.tier === DISCRETE)
++    for (key, addr) in source.act.layout.addr
++        isempty(first(key)) || first(key) in discrete || continue
++        for ((from_block, from), (to_block, to)) in zip(_leaf_slots(addr),
++                                                       _leaf_slots(target.act.layout.addr[key]))
++            group = get!(copies, (from_block, to_block)) do
++                LeafCopies(source.table.blocks[from_block], target.table.blocks[to_block], Int[], Int[])
++            end
++            push!(group.from, from); push!(group.to, to)
++        end
++    end
++    collect(LeafCopies, values(copies))
++end
++
++# Design: §10.2, D-595.
++# The seeded executor holds the model's own mode stores and cursor, so a mode is
++# never copied and a throw inside an evaluation is framed as any other (§13.4).
++"""
++The derivatives of a model's flow by its state, `by_state`, and by the time,
++`by_time`, at the clock `t`, `NaN` for none, with the executor that gives them.
++"""
++mutable struct FlowJacobian{T,E<:Executor}
++    const executor::E
++    const held::Vector{LeafCopies}
++    const by_state::Matrix{T}
++    const by_time::Vector{T}
++    const lost::Vector{Int}     # by row, the last try that left a partial of it not finite
++    t::Float64
++end
++function FlowJacobian(deployment::Deployment, executor::Executor{T}) where {T}
++    (; build, schedule) = deployment
++    seeded = compile(build, activation(build, _jacobian_scalar(T)), schedule;
++                     executor.chunk_size, executor.mstores, executor.cursor)
++    n_x = length(executor.xbuf)
++    FlowJacobian(seeded, _held_copies(seeded, executor, build.structure), zeros(T, n_x, n_x),
++                 zeros(T, n_x), zeros(Int, n_x), NaN)
++end
++
++"""`value` with a unit partial in `slot`, or with none where `slot` is past the width."""
++@inline _seed_slot(::Type{D}, value::T, slot::Int) where {Tag,T,W,D<:ForwardDiff.Dual{Tag,T,W}} =
++    D(value, ForwardDiff.Partials(ntuple(j -> j == slot ? one(T) : zero(T), Val(W))))
++
++# At a `Dual` the value can be finite and a partial of it not.
++"""`partial` with zero in place of what is not finite in it."""
++_finite_part(partial::Float64) = isfinite(partial) ? partial : 0.0
++_finite_part(partial::ForwardDiff.Dual{Tag}) where {Tag} =
++    isfinite(ForwardDiff.value(partial)) ?
++    ForwardDiff.Dual{Tag}(_finite_part(ForwardDiff.value(partial)),
++                          ForwardDiff.Partials(map(_finite_part, ForwardDiff.partials(partial).values))) :
++    zero(partial)
++
++# Design: §10.2, §13.4, D-595.
++# One `sqrt` or `norm` at zero makes its whole row `NaN`, stiff couplings included, so
++# the row is taken beside the state. The model may throw there, past the edge of a
++# domain, though it runs at the state itself. The row then keeps zeros.
++"""Set `jacobian` at the state and the clock of `model`, for an attempt of length `h`."""
++function _evaluate_jacobian!(jacobian::FlowJacobian, model::Model, control::StepController, h::Float64)
++    (; held, lost) = jacobian
++    (; clock, cursor) = model.executor
++    foreach(_copy_leaves!, held)
++    (; index, attempt) = cursor
++    _phase!(cursor, :jacobian)          # §13.4: `evaluate!` counts the passes from 1
++    cursor.attempt = attempt
++    fill!(lost, 0)
++    _differentiate!(jacobian, model, control, h, 1, 0.0)
++    for (ordinal, side) in ((2, 1.0), (3, -1.0))
++        any(==(ordinal - 1), lost) || break
++        try
++            _differentiate!(jacobian, model, control, h, ordinal, side)
++        catch err
++            err isa InterruptException && rethrow()
++            _clear_dispatch!(cursor)
++            replace!(lost, ordinal - 1 => ordinal)
++        end
++    end
++    _phase!(cursor, :integrate, index)
++    cursor.attempt = attempt
++    jacobian.t = _seconds(clock.t)
++    nothing
++end
++
++# Equal states must part, or `norm(x₁ - x₂)` stays at zero, so each takes a fraction of
++# its own. Those of the squares cancel in no short combination of neighbours, as an
++# even spacing does in `x₁ - 2x₂ + x₃`.
++"""The displacement of the state `i`, of the error scale `scale`, too little for the error test to tell."""
++_displacement(i::Int, scale::Float64) = 5e-4 * scale * (1 + mod(i^2 * Base.MathConstants.golden, 1))
++
++"""
++Set the rows of `jacobian` that the try before `ordinal` lost, one pass per eight
++directions, with the states displaced to `side` and the time into the step.
++"""
++function _differentiate!(jacobian::FlowJacobian{T,<:Executor{D}}, model::Model{T}, control::StepController,
++                         h::Float64, ordinal::Int, side::Float64) where {T,D}
++    (; executor, by_state, by_time, lost) = jacobian
++    (; xbuf, clock) = model.executor
++    n_x = length(xbuf)
++    # far less than a state's, since no tolerance bounds what it does to the derivative by the time
++    time_shift = abs(side) * max(1e-8h, eps(_seconds(clock.t)))
++    for before in 0:SERVICE_WIDTH:n_x      # the time is the direction after the states
++        @inbounds for i in eachindex(xbuf)
++            scale = control.abstol + control.reltol * abs(_seconds(xbuf[i]))
++            executor.xbuf[i] = _seed_slot(D, xbuf[i] + side * _displacement(i, scale), i - before)
++        end
++        executor.clock.t = _seed_slot(D, clock.t + time_shift, n_x + 1 - before)
++        evaluate!(executor)
++        for slot in 1:min(SERVICE_WIDTH, n_x + 1 - before)
++            column = before + slot
++            @inbounds for i in eachindex(xbuf)
++                lost[i] >= ordinal - 1 || continue
++                partial = ForwardDiff.partials(executor.ẋbuf[i], slot)
++                isfinite(partial) || (lost[i] = ordinal)
++                partial = _finite_part(partial)
++                column > n_x ? (by_time[i] = partial) : (by_state[i, column] = partial)
++            end
++        end
++    end
++    nothing
++end
++
++# --- the factorization (§10.2, D-595) -------------------------------------------
++
++# In house, since LAPACK takes no `Dual` and its threads can change the last bits
++# of a run. A zero pivot leaves nonfinite stages, which the error test rejects.
++"""Factor `W` in place into its triangles under partial pivoting, the row swaps in `pivots`."""
++function _factor!(W::Matrix, pivots::Vector{Int})
++    n = size(W, 1)
++    @inbounds for k in 1:n
++        pivot = k
++        for i in k+1:n
++            abs(_seconds(W[i, k])) > abs(_seconds(W[pivot, k])) && (pivot = i)
++        end
++        pivots[k] = pivot
++        if pivot != k
++            for j in 1:n
++                W[k, j], W[pivot, j] = W[pivot, j], W[k, j]
++            end
++        end
++        for i in k+1:n
++            W[i, k] /= W[k, k]
++        end
++        for j in k+1:n
++            factor = W[k, j]
++            iszero(factor) && continue            # most of a model's couplings are absent
++            @simd for i in k+1:n
++                W[i, j] -= W[i, k] * factor
++            end
++        end
++    end
++    nothing
++end
++
++"""Solve for the column `s` of `U` in place, with `W` and `pivots` as `_factor!` left them."""
++function _solve!(U::Matrix, s::Int, W::Matrix, pivots::Vector{Int})
++    n = size(W, 1)
++    @inbounds begin
++        for k in 1:n
++            pivot = pivots[k]
++            U[k, s], U[pivot, s] = U[pivot, s], U[k, s]
++        end
++        for k in 1:n
++            u = U[k, s]
++            @simd for i in k+1:n
++                U[i, s] -= W[i, k] * u
++            end
++        end
++        for k in n:-1:1
++            u = (U[k, s] /= W[k, k])
++            @simd for i in 1:k-1
++                U[i, s] -= W[i, k] * u
++            end
++        end
++    end
++    nothing
++end
++
++# --- the Rosenbrock method (§10.2, D-594) ----------------------------------------
++
++# Design: §10.2, D-594.
++# Steinebach (2023), doi:10.1007/s10543-023-00967-x, in the form of Hairer and
++# Wanner's RODAS. STATE weighs the earlier stages in a stage's state, COUPLING over
++# the step in its right-hand side, and TIME the derivative by the time.
++const RODAS5P_STAGES = 8
++const RODAS5P_GAMMA = 0.21193756319429014
++const RODAS5P_NODES = (0.0, 0.6358126895828704, 0.4095798393397535, 0.9769306725060716,
++                       0.4288403609558664, 1.0, 1.0, 1.0)
++const RODAS5P_TIME = (0.21193756319429014, -0.42387512638858027, -0.3384627126235924,
++                      1.8046452872882734, 2.325825639765069, 0.0, 0.0, 0.0)
++const RODAS5P_STATE = [0.0 0.0 0.0 0.0 0.0 0.0 0.0;
++    3.0 0.0 0.0 0.0 0.0 0.0 0.0;
++    2.849394379747939 0.45842242204463923 0.0 0.0 0.0 0.0 0.0;
++    -6.954028509809101 2.489845061869568 -10.358996098473584 0.0 0.0 0.0 0.0;
++    2.8029986275628964 0.5072464736228206 -0.3988312541770524 -0.04721187230404641 0.0 0.0 0.0;
++    -7.502846399306121 2.561846144803919 -11.627539656261098 -0.18268767659942256 0.030198172008377946 0.0 0.0;
++    -7.502846399306121 2.561846144803919 -11.627539656261098 -0.18268767659942256 0.030198172008377946 1.0 0.0;
++    -7.502846399306121 2.561846144803919 -11.627539656261098 -0.18268767659942256 0.030198172008377946 1.0 1.0]
++const RODAS5P_COUPLING = [0.0 0.0 0.0 0.0 0.0 0.0 0.0;
++    -14.155112264123755 0.0 0.0 0.0 0.0 0.0 0.0;
++    -17.97296035885952 -2.859693295451294 0.0 0.0 0.0 0.0 0.0;
++    147.12150275711716 -1.41221402718213 71.68940251302358 0.0 0.0 0.0 0.0;
++    165.43517024871676 -0.4592823456491126 42.90938336958603 -5.961986721573306 0.0 0.0 0.0;
++    24.854864614690072 -3.0009227002832186 47.4931110020768 5.5814197821558125 -0.6610691825249471 0.0 0.0;
++    30.91273214028599 -3.1208243349937974 77.79954646070892 34.28646028294783 -19.097331116725623 -28.087943162872662 0.0;
++    37.80277123390563 -3.2571969029072276 112.26918849496327 66.9347231244047 -40.06618937091002 -54.66780262877968 -9.48861652309627]
++const RODAS5P_DENSE = [25.948786856663858 -2.5579724845846235 10.433815404888879 -2.3679251022685204 0.524948541321073 1.1241088310450404 0.4272876194431874 -0.17202221070155493;
++    -9.91568850695171 -0.9689944594115154 3.0438037242978453 -24.495224566215796 20.176138334709044 15.98066361424651 -6.789040303419874 -6.710236069923372;
++    11.419903575922262 2.8879645146136994 72.92137995996029 80.12511834622643 -52.072871366152654 -59.78993625266729 -0.15582684282751913 4.883087185713722]
++
++"""The stepper of `Rodas5P`, the stage `s` of its last attempt in the column `s` of `U`."""
++struct RosenbrockStepper{T,J<:FlowJacobian{T}} <: AbstractStepper
++    x₀::Vector{T}
++    ẋ₀::Vector{T}
++    U::Matrix{T}
++    xnext::Vector{T}
++    jacobian::J
++    W::Matrix{T}
++    pivots::Vector{Int}
++    control::StepController
++end
++function bind_stepper(algorithm::Rodas5P, deployment::Deployment, executor::Executor{T}) where {T}
++    n_x = length(executor.xbuf)
++    RosenbrockStepper(zeros(T, n_x), zeros(T, n_x), zeros(T, n_x, RODAS5P_STAGES), zeros(T, n_x),
++                      FlowJacobian(deployment, executor), zeros(T, n_x, n_x), zeros(Int, n_x),
++                      StepController(algorithm))
++end
++
++_control_constants(::RosenbrockStepper) = (order = 5, pi_error = 0.7 / 5, pi_memory = 0.4 / 5)
++
++start_point(stepper::RosenbrockStepper) = (stepper.x₀, stepper.ẋ₀)
++end_point(stepper::RosenbrockStepper) = stepper.xnext
++propose(stepper::RosenbrockStepper) = stepper.control.proposal
++checkpoint_stepper((; control)::RosenbrockStepper) = (control.proposal, control.memory)
++restore_stepper!((; control, jacobian)::RosenbrockStepper, carried) =
++    ((control.proposal, control.memory) = carried; jacobian.t = NaN; nothing)
++reset_stepper!(stepper::RosenbrockStepper) = restore_stepper!(stepper, (Inf, 0.0))
++discontinuity!((; control, jacobian)::RosenbrockStepper) =
++    (control.memory = 0.0; jacobian.t = NaN; nothing)
++start!(stepper::RosenbrockStepper, model::Model, reach::Float64, h_limit::Float64) =
++    _estimate_start!(stepper, model, reach, h_limit)
++# A pass walks no event, no projection and no tick.
++function _compile_chunks!(stepper::RosenbrockStepper)
++    (; sweep_1, sweep_2, rhs) = stepper.jacobian.executor.bodies
++    _compile_walks!((sweep_1.interior, sweep_2.interior, rhs.interior))
++end
++
++# Design: §10.2, D-594, D-595.
++# `T` ties the two scalars, or a model of unknown type would infer the factorization
++# over unknown numbers, whose operators any package extends.
++function attempt!(stepper::RosenbrockStepper{T}, model::Model{T}, h) where {T}
++    (; x₀, ẋ₀, U, xnext, jacobian, W, pivots) = stepper
++    x, ẋ, clock = model.executor.xbuf, model.executor.ẋbuf, model.executor.clock
++    (; by_state, by_time) = jacobian
++    t = clock.t
++    copyto!(x₀, x)
++    evaluate!(model); copyto!(ẋ₀, ẋ)
++    # A retry keeps the Jacobian. The clock alone tells one, since every substep taken
++    # advances it, and a write at a standing clock comes with a notice, a reset or a restore.
++    jacobian.t == _seconds(t) || _evaluate_jacobian!(jacobian, model, stepper.control, _seconds(h))
++    W .= .-by_state
++    diagonal = inv(h * RODAS5P_GAMMA)
++    @inbounds for i in eachindex(x)
++        W[i, i] += diagonal
++    end
++    _factor!(W, pivots)
++    @inbounds for s in 1:RODAS5P_STAGES
++        if s > 1
++            copyto!(x, x₀)
++            for j in 1:s-1
++                _add_stage!(x, RODAS5P_STATE[s, j], U, j)
++            end
++            clock.t = t + RODAS5P_NODES[s] * h
++            evaluate!(model)
++        end
++        time_weight = RODAS5P_TIME[s] * h
++        for i in eachindex(x)
++            xnext[i] = ẋ[i] + time_weight * by_time[i]
++        end
++        for j in 1:s-1
++            _add_stage!(xnext, RODAS5P_COUPLING[s, j] / h, U, j)
++        end
++        copyto!(U, (s - 1) * length(x) + 1, xnext, 1, length(x))
++        _solve!(U, s, W, pivots)
++        # the model's code never sees a state built from such a stage, and the end holds it
++        # for the floor's acceptance to refuse (§13.4)
++        if !_finite_stage(U, s)
++            copyto!(xnext, x)
++            _add_stage!(xnext, 1.0, U, s)
++            return _decide!(stepper, _seconds(h), Inf)
++        end
++    end
++    copyto!(xnext, x)
++    _add_stage!(xnext, 1.0, U, RODAS5P_STAGES)
++    _decide!(stepper, _seconds(h), _scaled_error(stepper))
++end
++
++"""Whether every value in the column `s` of `U` is finite."""
++@inline function _finite_stage(U::Matrix, s::Int)
++    finite = true
++    @inbounds for i in axes(U, 1)
++        finite &= isfinite(U[i, s])
++    end
++    finite
++end
++
++"""Add `weight` times the column `j` of `U` to `target`."""
++@inline function _add_stage!(target::Vector, weight, U::Matrix, j::Int)
++    @inbounds @simd for i in eachindex(target)
++        target[i] += weight * U[i, j]
++    end
++    nothing
++end
++
++# Design: §14.10, D-461, D-594.
++function _scaled_error((; x₀, U, xnext, control)::RosenbrockStepper)
++    scaled_error = 0.0
++    @inbounds for i in eachindex(xnext)
++        estimate = _seconds(U[i, RODAS5P_STAGES])
++        scaled_error = max(scaled_error, _over_scale(control, estimate, x₀[i], xnext[i]))
++    end
++    scaled_error
++end
++
++# Design: §10.4, D-534, D-594.
++# The method's own fourth-order one, from its stages alone. A Hermite's end
++# derivatives would carry the stiff poles' rates into the interior of a step.
++function dense!(stepper::RosenbrockStepper, x̂, ẋ₁, θ::Float64, h′)
++    (; x₀, U, xnext) = stepper
++    @inbounds for i in eachindex(x̂)
++        bend = zero(eltype(x̂))
++        for power in 3:-1:1
++            term = zero(bend)
++            for s in 1:RODAS5P_STAGES
++                term += RODAS5P_DENSE[power, s] * U[i, s]
++            end
++            bend = θ * bend + term
++        end
++        x̂[i] = (1 - θ) * x₀[i] + θ * (xnext[i] + (1 - θ) * bend)
++    end
++    nothing
++end
+diff --git a/src/model.jl b/src/model.jl
+index e1d7813d..61b17903 100644
+--- a/src/model.jl
++++ b/src/model.jl
+@@ -140,7 +140,7 @@ function _materialize(deployment::Deployment, ::Type{T}, chunk_size::Int, algori
+     executor = compile(deployment.build, activation(deployment.build, T), deployment.schedule;
+                        chunk_size)
+     _set_origin!(executor.clock, 0//1, deployment)   # a zero origin until `init!` (D-457)
+-    stepper = algorithm === nothing ? nothing : bind_stepper(algorithm, T, length(executor.xbuf))
++    stepper = algorithm === nothing ? nothing : bind_stepper(algorithm, deployment, executor)
+     Model{T,typeof(executor),typeof(stepper)}(deployment, executor, stepper,
+                                               Position(_grid(deployment).bound, 0, 0, 1, 1, Inf),
+                                               DiagCell(EMPTY_DIAG), false, false, 0, NO_STEP, false)
+@@ -166,12 +166,12 @@ const SERVICE_WIDTH = 8
+ """
+     ServiceDual
+ 
+-The scalar that [`trim!`](@ref) and [`linearize`](@ref) evaluate a model at, the
+-concrete `ForwardDiff.Dual{ServiceTag,Float64,8}`.
++The scalar that [`trim!`](@ref) and [`linearize`](@ref) evaluate a model at, and
++[`Rodas5P`](@ref) its Jacobian, the concrete `ForwardDiff.Dual{ServiceTag,Float64,8}`.
+ 
+ Its eight partials carry the derivatives along eight directions, the decisions
+-of a trim or the taps of a linearization. A call with more directions evaluates
+-once per eight. A build that lists it, as in
++of a trim, the taps of a linearization or the states of a step. A call with more
++directions evaluates once per eight. A build that lists it, as in
+ `build(root; activations = (Float64, ServiceDual))`, holds the
+ [activation](@ref g-activation) of both services, which neither then makes at
+ its first call.
+diff --git a/src/precompile.jl b/src/precompile.jl
+index fe065116..49a48275 100644
+--- a/src/precompile.jl
++++ b/src/precompile.jl
+@@ -39,9 +39,9 @@ function loop_workload()
+     state(sim, "plant")
+     series(sim, reads(y = get_output("plant")))
+     restore!(sim, checkpoint(sim))
+-    # `foreach` keeps each element's type, where a loop over four types infers none.
++    # `foreach` keeps each element's type, where a loop over five types infers none.
+     foreach(((algorithm = BS3(),), (h_min = 1//10^6, algorithm = BS3()), (algorithm = DP5(),),
+-             (algorithm = Heun(),))) do keywords
++             (algorithm = Rodas5P(),), (algorithm = Heun(),))) do keywords
+         other = Simulation(loop_build; h_max = 1//1000, keywords...)
+         init!(other, set(u = (disturbance = 0.0,)))
+         step!(other)
+diff --git a/src/sim.jl b/src/sim.jl
+index 822e7c05..6fc38ead 100644
+--- a/src/sim.jl
++++ b/src/sim.jl
+@@ -638,6 +638,7 @@ function _open!(@nospecialize(settle), sim::Simulation, op::Symbol, recording::R
+                 inherited = NO_SCHEMAS, feed = nothing)
+     plane, table = sim.data_plane, sim.model.executor.table
+     _compile_chunks!(sim.model.executor)
++    _compile_chunks!(sim.model.stepper)
+     @lock plane.claimedby.lock begin
+         run_log = _reserve_log(sim, op, recording)
+         run_trace = _reserve_trace(sim, op, recording, inherited)
+diff --git a/src/stepper.jl b/src/stepper.jl
+index 9e5c9edb..3255d44e 100644
+--- a/src/stepper.jl
++++ b/src/stepper.jl
+@@ -1,13 +1,13 @@
+-# The stepper seam (§10.2, §10.4, D-017, D-442, D-449, D-452) and the one
+-# explicit Runge–Kutta stepper that `RK4`, `Heun`, `BS3` and `DP5` bind to, each by
+-# its tableau. A backend is the token `deployment.jl` records and the stepper it
+-# binds to here at `Model` construction. The Model's side of the
+-# seam is `integrate_substep!` in `model.jl`.
++# The stepper seam (§10.2, §10.4, D-017, D-442, D-449, D-452), the step control
++# of the adaptive methods and the one explicit Runge–Kutta stepper that `RK4`,
++# `Heun`, `BS3` and `DP5` bind to, each by its tableau. `implicit.jl` holds
++# `Rodas5P`'s. A token of `deployment.jl` binds to its stepper at `Model`
++# construction. The Model's side of the seam is `integrate_substep!` in `model.jl`.
+ 
+ abstract type AbstractStepper end
+ 
+ # Design: §10.2, D-442, D-449.
+-"""The stepper `algorithm` binds to, its scratch over `n_x` scalars of type `T`."""
++"""The stepper `algorithm` binds to for the model of `deployment` that `executor` runs."""
+ function bind_stepper end
+ 
+ # Design: §10.2, D-449, D-452, D-460.
+@@ -73,6 +73,9 @@ writes back.
+ function checkpoint_stepper end
+ function restore_stepper! end
+ 
++# Design: §9.7, D-556, D-594.
++_compile_chunks!(::AbstractStepper) = nothing
++
+ # Design: §10.2, D-452.
+ # A default would let a forgotten method carry one run's proposal into the next.
+ """Put the backend's carried state back as it was bound."""
+@@ -139,6 +142,8 @@ mutable struct StepController
+     proposal::Float64
+     memory::Float64
+ end
++StepController(algorithm::AbstractAlgorithm) =
++    StepController(algorithm.reltol, algorithm.abstol, Inf, 0.0)
+ 
+ """The stepper of the method `A`, `control` a `StepController` or `nothing` under fixed steps."""
+ struct RKStepper{A,T,S,C<:Union{Nothing,StepController}} <: AbstractStepper
+@@ -154,13 +159,16 @@ function RKStepper{A}(::Type{T}, n_x::Int, control) where {A,T}
+     invokelatest(stepper_type, zeros(T, n_x), ntuple(_ -> zeros(T, n_x), S), zeros(T, n_x),
+                  control)::stepper_type
+ end
+-bind_stepper(::A, ::Type{T}, n_x::Int) where {A<:Union{RK4,Heun},T} = RKStepper{A}(T, n_x, nothing)
+-bind_stepper(algorithm::A, ::Type{T}, n_x::Int) where {A<:Union{BS3,DP5},T} =
+-    RKStepper{A}(T, n_x, StepController(algorithm.reltol, algorithm.abstol, Inf, 0.0))
++bind_stepper(::A, ::Deployment, executor::Executor{T}) where {A<:Union{RK4,Heun},T} =
++    RKStepper{A}(T, length(executor.xbuf), nothing)
++bind_stepper(algorithm::A, ::Deployment, executor::Executor{T}) where {A<:Union{BS3,DP5},T} =
++    RKStepper{A}(T, length(executor.xbuf), StepController(algorithm))
+ 
+ start_point(stepper::RKStepper) = (stepper.x₀, first(stepper.k))
+ end_point(stepper::RKStepper) = stepper.xnext
+ 
++_control_constants(::RKStepper{A}) where {A} = _control_constants(A)
++
+ propose((; control)::RKStepper) = control === nothing ? nothing : control.proposal
+ checkpoint_stepper((; control)::RKStepper) =
+     control === nothing ? nothing : (control.proposal, control.memory)
+@@ -217,6 +225,14 @@ end
+     end
+ end
+ 
++# Design: §14.10, D-461.
++"""A state's error `estimate` over its scale, `Inf` where its end `x₁` is not finite."""
++@inline function _over_scale(control::StepController, estimate::Float64, x₀, x₁)
++    size = abs(_seconds(x₁))
++    isfinite(size) || return Inf
++    abs(estimate) / (control.abstol + control.reltol * max(abs(_seconds(x₀)), size))
++end
++
+ # Design: §14.10, D-461.
+ # Over the values alone. `max` keeps a `NaN`.
+ """The largest error estimate of the last attempt over its scale, `Inf` past a nonfinite state."""
+@@ -225,11 +241,8 @@ end
+         (; x₀, k, xnext, control) = stepper
+         scaled_error = 0.0
+         @inbounds for i in eachindex(xnext)
+-            x₁ = _seconds(xnext[i])
+             estimate = h * $(_stage_sum(_tableau(A).e, _seconds))
+-            scale = control.abstol + control.reltol * max(abs(_seconds(x₀[i])), abs(x₁))
+-            scaled_error = max(scaled_error, abs(estimate) / scale)
+-            isfinite(x₁) || (scaled_error = Inf)
++            scaled_error = max(scaled_error, _over_scale(control, estimate, x₀[i], xnext[i]))
+         end
+         scaled_error
+     end
+@@ -237,9 +250,9 @@ end
+ 
+ # Design: §10.2, D-461, D-589.
+ """Accept or reject the attempt of length `h`, and set the next proposal."""
+-function _decide!(stepper::RKStepper{A}, h::Float64, scaled_error::Float64) where {A}
++function _decide!(stepper::AbstractStepper, h::Float64, scaled_error::Float64)
+     control = stepper.control
+-    (; order, pi_error, pi_memory) = _control_constants(A)
++    (; order, pi_error, pi_memory) = _control_constants(stepper)
+     if !isfinite(scaled_error) || scaled_error > 1
+         shrink = isfinite(scaled_error) ?
+                  max(STEP_STRONGEST, STEP_SAFETY * scaled_error^(-1 / order)) : STEP_STRONGEST
+@@ -257,12 +270,14 @@ end
+ # Hairer's estimate, with a least scale of `abstol/reltol` for his fixed times. Where the
+ # start's derivative is not finite it proposes zero, and the floor's attempt reports it.
+ # Where only the probe's is not, it takes the bound of MATLAB's `ode23`.
+-function start!(stepper::RKStepper{A,T,S,StepController}, model::Model, reach::Float64,
+-                h_limit::Float64) where {A,T,S}
+-    (; x₀, k, control) = stepper
++start!(stepper::RKStepper{A,T,S,StepController}, model::Model, reach::Float64,
++       h_limit::Float64) where {A,T,S} = _estimate_start!(stepper, model, reach, h_limit)
++"""The body of `start!` for a stepper whose `control` is a `StepController`."""
++function _estimate_start!(stepper::AbstractStepper, model::Model, reach::Float64, h_limit::Float64)
++    control = stepper.control
+     (; reltol, abstol) = control
+     x, ẋ, clock = model.executor.xbuf, model.executor.ẋbuf, model.executor.clock
+-    k₁, order = first(k), _control_constants(A).order
++    (x₀, k₁), order = start_point(stepper), _control_constants(stepper).order
+     copyto!(x₀, x)
+     evaluate!(model); copyto!(k₁, ẋ)
+     rate = slope = 0.0
+diff --git a/test/RedstoneTests.jl b/test/RedstoneTests.jl
+index 6aed8520..6ff66acf 100644
+--- a/test/RedstoneTests.jl
++++ b/test/RedstoneTests.jl
+@@ -38,6 +38,7 @@ include(definitions, "test_events.jl")
+ include(definitions, "test_localization.jl")
+ include(definitions, "test_lattices.jl")
+ include(definitions, "test_adaptive.jl")
++include(definitions, "test_implicit.jl")
+ 
+ include(definitions, "test_dataplane.jl")
+ include(definitions, "test_roster.jl")
+diff --git a/test/files.jl b/test/files.jl
+index 0d57186c..6b356bc0 100644
+--- a/test/files.jl
++++ b/test/files.jl
+@@ -6,7 +6,7 @@
+ const FILES = (
+     "build", "show", "trace", "stepper", "descriptor", "library_continuous",
+     "library_controllers", "linearize", "devices", "failures", "discrete",
+-    "adaptive", "lifecycle", "readers", "log", "trim", "diagnostics",
++    "adaptive", "implicit", "lifecycle", "readers", "log", "trim", "diagnostics",
+     "lattices", "assembly", "dataplane", "library_linear", "conditions",
+     "library", "executor", "library_junctions", "library_discrete", "events",
+     "localization", "roster", "library_sources", "library_discontinuities",
+diff --git a/test/imports.jl b/test/imports.jl
+index daf83594..22560c3d 100644
+--- a/test/imports.jl
++++ b/test/imports.jl
+@@ -3,7 +3,8 @@
+ # including module, so the same file imports into `RedstoneTests` and into `Main`.
+ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, AbstractComponent,
+     AbstractStepper, attempt!, bind_stepper, checkpoint_stepper, discontinuity!, propose, start!,
+-    reset_stepper!, restore_stepper!, _start_stepper!, start_point, end_point, dense!, proposes, BS3, DP5, RKStepper,
++    reset_stepper!, restore_stepper!, _start_stepper!, start_point, end_point, dense!, proposes, BS3, DP5, Rodas5P, RKStepper,
++    RosenbrockStepper, FlowJacobian, _evaluate_jacobian!, _factor!, _finite_part, _seconds, _solve!,
+     StepFloor, _at_floor, _seed, _shaped,
+     _established, _establish_condition!, _flat, _gather_entries, _lifted, _rebase,
+     _finish!, _interrupt_source, _report_failure!, _request_departure!,
+diff --git a/test/test_adaptive.jl b/test/test_adaptive.jl
+index 64e5ec61..3eab4f7d 100644
+--- a/test/test_adaptive.jl
++++ b/test/test_adaptive.jl
+@@ -10,16 +10,16 @@
+ # forwarded. Per attempt it keeps the start's clock, the length, the verdict, the
+ # controller's memory before and after, and the proposal after, all values. Past
+ # 10 000 attempts it throws, so a step loop that never ends fails its test.
+-struct Watched{A<:Union{BS3,DP5}} <: AbstractAlgorithm
++struct Watched{A<:Union{BS3,DP5,Rodas5P}} <: AbstractAlgorithm
+     inner::A
+ end
+ Watched() = Watched(BS3())
+-struct WatchedStepper{S<:RKStepper} <: AbstractStepper
++struct WatchedStepper{S<:AbstractStepper} <: AbstractStepper
+     inner::S
+     attempts::Vector{NTuple{6,Any}}
+ end
+-bind_stepper(algorithm::Watched, ::Type{T}, n_x::Int) where {T} =
+-    WatchedStepper(bind_stepper(algorithm.inner, T, n_x), NTuple{6,Any}[])
++bind_stepper(algorithm::Watched, deployment::Deployment, executor::Executor) =
++    WatchedStepper(bind_stepper(algorithm.inner, deployment, executor), NTuple{6,Any}[])
+ proposes(::Watched) = true
+ propose(stepper::WatchedStepper) = propose(stepper.inner)
+ start!(stepper::WatchedStepper, model, reach, h_limit) = start!(stepper.inner, model, reach, h_limit)
+@@ -740,7 +740,7 @@ function test_adaptive()
+             @test other != adaptive() && hash(other) != hash(adaptive())
+         end
+         # A token refuses a tolerance that is not positive and finite, by its own name.
+-        for (method, call) in ((BS3, :BS3), (DP5, :DP5))
++        for (method, call) in ((BS3, :BS3), (DP5, :DP5), (Rodas5P, :Rodas5P))
+             for (kw, argument) in (((; reltol = 0), :reltol), ((; abstol = -1e-6), :abstol),
+                                    ((; reltol = Inf), :reltol))
+                 d = only(diagnostics(failure(() -> method(; kw...))))
+@@ -1067,7 +1067,7 @@ function test_first_step()
+     end
+ 
+     @testset "a run from boundary zero starts alike however it is opened: from its checkpoint, a replay, under a `Dual`, and cut anywhere (§2.4, §12.6, §12.7, §14.10, D-274, D-579, D-590)" begin
+-        for method in (BS3, DP5), kw in ((;), (; h_max_start = 1//500))
++        for method in (BS3, DP5, Rodas5P), kw in ((;), (; h_max_start = 1//500))
+             deployed(; algorithm = Watched(method())) =
+                 Simulation(feedback_model(); h_max = 10, algorithm, kw...)
+             sim = deployed()
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index 9a1ec734..e221eaa2 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -358,6 +358,7 @@ function argument_refusals()
+      () -> run!(opened(); t_end = -1.0), () -> run!(opened(); ignore_stop_requests = :foo),
+      () -> Absolute(0.02), () -> Absolute(1//50, 0.5), () -> Absolute(big(1)//big(2)^70),
+      () -> Relative(big(2)^70), () -> Relative(0.5), () -> BS3(; abstol = Inf), () -> DP5(; abstol = Inf),
++     () -> Rodas5P(; abstol = Inf),
+      () -> step!(opened(); steps = 1, t_plus = 0.1), () -> step!(opened(); steps = 0),
+      () -> step!(opened(); t_plus = -1.0), () -> step!(opened(); t_until = -1.0),
+      () -> init!(fresh(), initial; land_at = NaN), () -> init!(fresh(), initial; land_at = "x"),
+@@ -2091,7 +2092,7 @@ function diagnostics_kind_set()
+         rendered = refusal(() -> run!(opened(); ignore_stop_requests = "nope"))
+         @test startswith(rendered, "`ignore_stop_requests` must be `:all` or an iterable")
+         @test occursin("got \"nope\"", rendered)
+-        for (method, name) in ((BS3, "BS3"), (DP5, "DP5"))
++        for (method, name) in ((BS3, "BS3"), (DP5, "DP5"), (Rodas5P, "Rodas5P"))
+             rendered = refusal(() -> method(; reltol = -1.0))
+             @test startswith(rendered, "`reltol` must be a positive finite real, a tolerance of `$name`")
+             @test occursin("got -1.0", rendered)
+diff --git a/test/test_executor.jl b/test/test_executor.jl
+index be4aaff0..cb8543a7 100644
+--- a/test/test_executor.jl
++++ b/test/test_executor.jl
+@@ -283,8 +283,9 @@ function test_executor()
+     end
+ 
+     @testset "a door compiles every chunk the loop calls, so no step of the first run compiles, a first event's included (§9.7, D-556)" begin
+-        for G in (Bool, Float64)
+-            sim = Simulation(Group((; late = LateTrip{G}(), sampler = CompileSampler())); h_max = 1//10)
++        # `Rodas5P` walks chunks of its own, at `ServiceDual`.
++        for G in (Bool, Float64), algorithm in (RK4(), Rodas5P())
++            sim = Simulation(Group((; late = LateTrip{G}(), sampler = CompileSampler())); h_max = 1//10, algorithm)
+             Base.cumulative_compile_timing(true)
+             init!(sim)
+             counts = specialization_counts((_run_chunk,))
+diff --git a/test/test_implicit.jl b/test/test_implicit.jl
+new file mode 100644
+index 00000000..83a611b8
+--- /dev/null
++++ b/test/test_implicit.jl
+@@ -0,0 +1,684 @@
++# --- the implicit method (§10.2, D-594, D-595) -----------------------------------
++# `Rodas5P`, a Rosenbrock method of order 5(4) whose Jacobian comes from seeded
++# passes over a second executor. The claims: its steps are the published method's,
++# its Jacobian is the flow's at the start of the step, a stiff pole costs it no
++# steps, and it keeps the seam's guarantees. `test_adaptive.jl` holds what it
++# shares with the adaptive explicit methods, and `Watched`.
++
++# A state of `N` components from `x₀` under any flow `f(t, x)`.
++struct VectorFlow{N,F} <: AbstractComponent
++    f::F
++    x₀::SVector{N,Float64}
++end
++x_init(c::VectorFlow) = c.x₀
++y_types(::VectorFlow{N}) where {N} = SVector{N,Float64}
++y_state(::VectorFlow, (; x)) = x
++x_deriv(c::VectorFlow, (; x, t)) = c.f(t, x)
++
++# `N` states whose rate reads each kind of cell a flow can: another component's
++# output, two root inputs, a discrete output, a `Bool` and a mode, which its event
++# sets at `t_on`.
++struct Coupled{N} <: AbstractComponent
++    t_on::Float64
++end
++x_init(::Coupled{N}) where {N} = SVector(ntuple(i -> 0.3 + i / 10, Val(N)))
++m_init(::Coupled) = (on = false,)
++u_types(::Coupled) = (other = Float64, drive = Float64, held = Float64, valve = Bool)
++y_types(::Coupled) = (head = Float64,)
++y_state(::Coupled, (; x)) = (head = x[1],)
++function x_deriv(::Coupled{N}, (; x, m, u, t)) where {N}
++    k = m.on ? 3.0 : 1.0
++    SVector(ntuple(i -> -k * i * x[i]^2 + u.drive * sin(t) * x[mod1(i + 1, N)] + u.held * x[1] +
++                        (u.valve ? u.other : zero(u.other)), Val(N)))
++end
++coupled_guard(c::Coupled, (; t)) = t ≥ c.t_on
++coupled_handler(::Coupled, _) = (m = (on = true,),)
++state_events(::Coupled) = (turn = StateEvent(coupled_guard, coupled_handler; localized = false),)
++
++# Nine states in two components, so the time is the tenth direction and falls in
++# the second pass. `a` reads the root's `valve`, and `b` a discrete `Bool`.
++coupled(; period = 1//8, t_on = 0.25) =
++    Group((; a = Coupled{4}(t_on), b = Coupled{5}(Inf), acc = DiscreteAccumulator(0.5), tick = TickCounter());
++          local_wires = ("b/head" => "a/other", "a/head" => "b/other", "acc/u" => "a/held",
++                         "acc/u" => "b/held", "tick/even" => "b/valve"),
++          input_wires = ("drive" => ("a/drive", "b/drive"), "valve" => "a/valve", "feed" => "acc/e"),
++          sample_times = (; acc = Absolute(period), tick = Absolute(period)))
++
++# The derivatives of `coupled`'s flow by its state and by the time, by hand.
++function coupled_derivatives(x, t; on, held, drive, valve, even)
++    by_state, by_time = zeros(9, 9), zeros(9)
++    for (N, before, other, k, open) in ((4, 0, 5, on ? 3.0 : 1.0, valve), (5, 4, 1, 1.0, even)), i in 1:N
++        row, next = before + i, before + mod1(i + 1, N)
++        by_state[row, row] += -2 * k * i * x[row]
++        by_state[row, next] += drive * sin(t)
++        by_state[row, before + 1] += held
++        by_state[row, other] += open
++        by_time[row] = drive * cos(t) * x[next]
++    end
++    (; by_state, by_time)
++end
++
++# A port of several leaves, of types that repeat and mix, and nested.
++struct Trimmer{T}
++    engaged::Bool
++    offset::T
++end
++struct Command{T}
++    armed::Bool
++    gains::SVector{2,T}
++    count::Int
++    trimmer::Trimmer{T}
++    limit::T
++end
++command(T, k) = Command{T}(isodd(k), SVector{2,T}(1 + k, 2.5k), 3 + k, Trimmer{T}(iseven(k), T(7 + k)), T(11k))
++probe_value(::Type{Command{Float64}}) = command(Float64, 1)
++struct Commander <: AbstractComponent end
++s_init(::Commander) = 1
++y_types(::Commander) = (spare = Bool, command = Command{Float64})
++y_state(::Commander, (; s)) = (spare = isodd(s), command = command(Float64, s))
++s_update(::Commander, (; s)) = s + 1
++struct Commanded <: AbstractComponent end
++x_init(::Commanded) = SVector(0.2, 0.4)
++u_types(::Commanded) = (inner = Command{Float64}, outer = Command{Float64})
++y_types(::Commanded) = (head = Float64,)
++y_state(::Commanded, (; x)) = (head = x[1],)
++# Two rates that weigh every leaf, and so does the Jacobian, which is diagonal.
++command_rates(c) = SVector(c.gains[1] + 10c.count + 100c.limit + (c.armed ? 1000 : 0),
++                           c.gains[2] + 10c.trimmer.offset + (c.trimmer.engaged ? 1000 : 0))
++x_deriv(::Commanded, (; x, u)) = -1e-3 .* (command_rates(u.inner) .+ 2 .* command_rates(u.outer)) .* x
++
++# The model's state set to `x` at the clock `t`, as a step from there finds it.
++function place!(model, x, t = model.executor.clock.t)
++    copyto!(model.executor.xbuf, x)
++    model.executor.clock.t = t
++    model.fresh = false
++    nothing
++end
++
++# A stiff pole beside a square root that stays at zero, so the first row is lost.
++at_a_root() = VectorFlow((t, x) -> SVector(-1e4 * (x[1] - cos(t)) + 0.1sqrt(x[2]^2), -x[2]), SVector(1.0, 0.0))
++
++# A flow that counts in `passes` its evaluations at a `Dual`.
++counting(passes, f) = (t, x) -> (eltype(x) <: ForwardDiff.Dual && (passes[] += 1); f(t, x))
++
++# The method in its classical form, from the published weights alone. The stages'
++# nodes and time weights are the row sums of the two matrices, so the package's own
++# are checked by them. `f(t, x)` takes and returns vectors.
++const PUBLISHED_GAMMA = 0.21193756319429014
++const PUBLISHED_A = [
++    0 0 0 0 0 0 0 0
++    3.0 0 0 0 0 0 0 0
++    2.849394379747939 0.45842242204463923 0 0 0 0 0 0
++    -6.954028509809101 2.489845061869568 -10.358996098473584 0 0 0 0 0
++    2.8029986275628964 0.5072464736228206 -0.3988312541770524 -0.04721187230404641 0 0 0 0
++    -7.502846399306121 2.561846144803919 -11.627539656261098 -0.18268767659942256 0.030198172008377946 0 0 0
++    -7.502846399306121 2.561846144803919 -11.627539656261098 -0.18268767659942256 0.030198172008377946 1 0 0
++    -7.502846399306121 2.561846144803919 -11.627539656261098 -0.18268767659942256 0.030198172008377946 1 1 0]
++const PUBLISHED_C = [
++    0 0 0 0 0 0 0 0
++    -14.155112264123755 0 0 0 0 0 0 0
++    -17.97296035885952 -2.859693295451294 0 0 0 0 0 0
++    147.12150275711716 -1.41221402718213 71.68940251302358 0 0 0 0 0
++    165.43517024871676 -0.4592823456491126 42.90938336958603 -5.961986721573306 0 0 0 0
++    24.854864614690072 -3.0009227002832186 47.4931110020768 5.5814197821558125 -0.6610691825249471 0 0 0
++    30.91273214028599 -3.1208243349937974 77.79954646070892 34.28646028294783 -19.097331116725623 -28.087943162872662 0 0
++    37.80277123390563 -3.2571969029072276 112.26918849496327 66.9347231244047 -40.06618937091002 -54.66780262877968 -9.48861652309627 0]
++function rosenbrock_reference(f, t₀, x₀, h)
++    γ = big(PUBLISHED_GAMMA)
++    Γ = inv(I / γ - big.(PUBLISHED_C))
++    α, t, x, step = big.(PUBLISHED_A) * Γ, big(t₀), big.(x₀), big(h)
++    J = ForwardDiff.jacobian(x -> f(t, x), x)
++    slope = ForwardDiff.derivative(t -> f(t, x), t)
++    k = zeros(BigFloat, length(x), 8)
++    for s in 1:8
++        earlier = 1:s-1
++        rate = f(t + sum(α[s, :]) * step, x + k[:, earlier] * α[s, earlier])
++        k[:, s] = (I - step * γ * J) \ (step * rate + step * J * (k[:, earlier] * Γ[s, earlier]) +
++                                         step^2 * sum(Γ[s, :]) * slope)
++    end
++    estimate = k * Γ[8, :]
++    (x₁ = x + k * (α[8, :] + Γ[8, :]), estimate)
++end
++
++# Two states that each other and the time drive, for the attempt in literals.
++coupled_pair(t, x) = [x[1] * x[2] * cos(t) - x[1]^2, sin(3t) * x[1] - 2x[2]^2]
++coupled_pair(t, x::SVector) = SVector(x[1] * x[2] * cos(t) - x[1]^2, sin(3t) * x[1] - 2x[2]^2)
++
++function test_implicit()
++    implicit_tableau()
++    implicit_jacobian()
++    implicit_factorization()
++    implicit_stiff()
++    implicit_seam()
++end
++
++function implicit_tableau()
++    loose = Rodas5P(reltol = 1e6, abstol = 1e6)       # no error reaches it
++
++    @testset "`Rodas5P` is of order 5 at the end of a step and 4 inside it, on a nonlinear flow that reads the time (§10.2, §10.4, D-594)" begin
++        # A tick at each step's end keeps the steps equal.
++        function stepped_error(h)
++            sim = Simulation(Group((; w = Wave(), a = TickCounter()); sample_times = (; a = Absolute(h)));
++                             h_max = h, algorithm = loose)
++            init!(sim)
++            run!(sim; t_end = 3.0)
++            @test length(series(sim, reads()).t) == 3 / h + 1
++            abs(state(sim, "w") - wave_exact(3.0))
++        end
++        errs = [stepped_error(h) for h in (1//5, 1//10, 1//20, 1//40)]
++        @test all(o -> abs(o - 5) < 0.4, [log2(errs[i] / errs[i+1]) for i in 1:3])
++        # Over one step a method of order 4 leaves an error that falls as h⁵.
++        function widest_error(h)
++            model = Model(single(Wave()); h_max = 1, algorithm = loose)
++            init!(model)
++            attempt!(model.stepper, model, h)
++            x̂, unread = [0.0], [NaN]
++            maximum(0.1:0.1:0.9) do θ
++                dense!(model.stepper, x̂, unread, θ, h)
++                abs(x̂[1] - wave_exact(θ * h))
++            end
++        end
++        errs = [widest_error(h) for h in (1/8, 1/16, 1/32)]
++        @test all(o -> abs(o - 5) < 0.25, [log2(errs[i] / errs[i+1]) for i in 1:2])
++    end
++
++    @testset "a `Rodas5P` attempt's end, its error estimate and the controller's three factors are the published method's, against its classical form in `BigFloat` (§10.2, D-594)" begin
++        h, t₀ = 0.25, 0.5
++        # The state whose error decides falls from the first start and grows from the
++        # second, so each end of the step sets the scale once.
++        for (x₀, grows) in (([0.5, 0.8], false), ([0.5, 0.1], true))
++            (; x₁, estimate) = rosenbrock_reference(coupled_pair, t₀, x₀, h)
++            worst, decides = findmax(Float64.(abs.(estimate) ./ max.(abs.(x₀), abs.(x₁))))
++            @test (abs(x₁[decides]) > abs(x₀[decides])) == grows
++            # Rejected, accepted with no history, and accepted after an error of 0.3.
++            for (scaled_error, memory, factor) in ((1.5, 0.0, 0.9 * 1.5^(-1/5)), (0.5, 0.0, 0.9 * 0.5^(-1/5)),
++                                                   (0.5, 0.3, 0.9 * 0.5^(-0.7/5) * 0.3^(0.4/5)))
++                model = Model(VectorFlow(coupled_pair, SVector(x₀...)); h_max = 1,
++                              algorithm = Rodas5P(reltol = worst / scaled_error, abstol = 1e-300))
++                init!(model; t0 = t₀)
++                stepper = model.stepper
++                restore_stepper!(stepper, (h, memory))
++                @test attempt!(stepper, model, h) == (scaled_error < 1)
++                @test end_point(stepper) ≈ Float64.(x₁) rtol = 1e-13
++                @test stepper.U[:, 8] ≈ Float64.(estimate) rtol = 1e-9
++                @test stepper.control.proposal ≈ h * factor rtol = 1e-8
++                @test stepper.control.memory ≈ (scaled_error < 1 ? scaled_error : memory) rtol = 1e-8
++                # The start is kept for the retry, and the interpolant meets both ends.
++                @test first(start_point(stepper)) == x₀ && last(start_point(stepper)) == coupled_pair(t₀, x₀)
++                x̂ = zeros(2)
++                @test (dense!(stepper, x̂, x̂, 0.0, h); x̂ == x₀)
++                @test (dense!(stepper, x̂, x̂, 1.0, h); x̂ == end_point(stepper))
++            end
++        end
++    end
++
++    @testset "`Rodas5P`'s token refuses a tolerance by its name, prints it, and compares and hashes by both (§10.2, §12.7, D-461, D-594)" begin
++        for (kw, argument) in (((; reltol = 0), :reltol), ((; abstol = -1e-6), :abstol), ((; reltol = Inf), :reltol))
++            d = only(diagnostics(failure(() -> Rodas5P(; kw...))))
++            @test d isa ArgumentInvalid && d.call === :Rodas5P && d.argument === argument
++        end
++        @test Rodas5P() == Rodas5P(1//1000, 1e-6) && hash(Rodas5P()) == hash(Rodas5P(1//1000, 1e-6))
++        for other in (Rodas5P(reltol = 1e-4), Rodas5P(abstol = 1e-9), DP5())
++            @test other != Rodas5P() && hash(other) != hash(Rodas5P())
++        end
++        deployment = Deployment(feedback_model(); h_max = 1//100, algorithm = Rodas5P(abstol = 1e-9))
++        @test sprint(show, deployment) == "Deployment(Rodas5P(reltol = 0.001, abstol = 1.0e-9), " *
++                                          "h_max = 1//100, h_min = 1//100000000, h_max_start = 1//100)"
++        @test descriptor(deployment).deployment.algorithm == (text = "Rodas5P(reltol = 0.001, abstol = 1.0e-9)", proposes = true)
++    end
++end
++
++function implicit_jacobian()
++    @testset "the Jacobian and the derivative by the time are the flow's at the start of each step, over two passes, through a mode, root inputs, discrete outputs and `Bool` leaves (§7.2, §9.4, §10.2, D-595)" begin
++        sim = Simulation(coupled(); h_max = 1//16, algorithm = Rodas5P())
++        init!(sim, set(u = (drive = 0.7, valve = false, feed = 0.4)))
++        model = sim.model
++        seen = Set{Any}()
++        # Take one step and compare what it used with the derivatives by hand. The
++        # root inputs are read after it, since its start drains them.
++        function step_and_compare!()
++            x, t = copy(model.executor.xbuf), model.executor.clock.t
++            on, held, even = modes(sim, "a").on, signal(sim, "acc", "u"), signal(sim, "tick", "even")
++            step!(sim)
++            drive, valve = signal(sim, "", "drive"), signal(sim, "", "valve")
++            reference = coupled_derivatives(x, t; on, held, drive, valve, even)
++            (; by_state, by_time) = model.stepper.jacobian
++            @test by_state ≈ reference.by_state rtol = 1e-14
++            @test by_time ≈ reference.by_time rtol = 1e-14
++            push!(seen, (; on, held, even, drive, valve))
++            on
++        end
++        foreach(_ -> step_and_compare!(), 1:9)          # past the event at 0.25 s and three ticks
++        stage!(sim, "drive" => -1.3)
++        stage!(sim, "valve" => true)
++        @test step_and_compare!()
++        overlay!(sim, at("a", set(m = (on = false,))))
++        @test !step_and_compare!()
++        # Each of them moved, so none was compared at one value alone.
++        for name in (:on, :even, :drive, :valve)
++            @test length(unique(map(s -> s[name], collect(seen)))) == 2
++        end
++        @test length(unique(map(s -> s.held, collect(seen)))) ≥ 3
++    end
++
++    @testset "every leaf of a structured port reaches the Jacobian, from a root input and from a discrete output, at Float64 and at a `Dual` (§9.4, §10.2, D-595)" begin
++        root = Group((; ticks = Commander(), flow = Commanded()); local_wires = ("ticks/command" => "flow/inner",),
++                     input_wires = ("outer" => "flow/outer",), sample_times = (; ticks = Absolute(1//8)))
++        for T in (Float64, ServiceDual)
++            model = Model(root, T; h_max = 1//8, algorithm = Rodas5P())
++            init!(model, set(u = (outer = command(T, 5),)))
++            # The tick under way as each step starts. A `Dual` freezes the outputs at their first values.
++            ticks = Set{Int}()
++            while _seconds(model.executor.clock.t) < 0.3
++                k = T === Float64 ? 1 + floor(Int, 8 * model.executor.clock.t) : 1
++                step!(model)
++                expected = -1e-3 .* (command_rates(command(Float64, k)) .+ 2 .* command_rates(command(Float64, 5)))
++                @test _seconds.(model.stepper.jacobian.by_state) ≈ Diagonal(expected) rtol = 1e-14
++                push!(ticks, k)
++            end
++            @test length(ticks) == (T === Float64 ? 3 : 1)
++        end
++    end
++
++    @testset "a retry keeps the Jacobian, and a new step, a notice, a restore and an `init!` evaluate it again, one pass to eight directions with the time (§10.2, D-595)" begin
++        for (n, n_passes) in ((1, 1), (7, 1), (8, 2), (15, 2), (16, 3))
++            passes = Ref(0)
++            # A pole of -50 per second, which a tight tolerance rejects at 1/2 s.
++            flow = counting(passes, (t, x) -> -50 .* (x .- cos(5t)))
++            model = Model(VectorFlow(flow, zero(SVector{n,Float64})); h_max = 1,
++                          algorithm = Rodas5P(reltol = 1e-8, abstol = 1e-10))
++            init!(model)
++            passes[] = 0
++            counted(f) = (before = passes[]; f(); passes[] - before)
++            @test counted(() -> integrate!(model, 0.5)) == n_passes
++            @test model.executor.cursor.attempt > 1            # so the substep was retried
++            @test counted(() -> integrate!(model, 1e-3)) == n_passes
++            x, t = copy(model.executor.xbuf), model.executor.clock.t
++            again() = (place!(model, x, t); attempt!(model.stepper, model, 1e-3))
++            @test counted(again) == n_passes
++            @test counted(again) == 0
++            discontinuity!(model.stepper)
++            @test counted(again) == n_passes
++            restore_stepper!(model.stepper, checkpoint_stepper(model.stepper))
++            @test counted(again) == n_passes
++            reset_stepper!(model.stepper)
++            @test counted(again) == n_passes
++        end
++        # Through the doors: a second run from the origin of the first's only step,
++        # from other values, is a fresh model's to the bit, and so is a restore's.
++        inputs(drive) = set(u = (; drive, valve = true, feed = 0.4))
++        opened_at(drive) = (model = Model(coupled(); h_max = 1//16, algorithm = Rodas5P());
++                            init!(model, inputs(drive)); model)
++        used, fresh = opened_at(0.7), opened_at(-2.0)
++        cp = checkpoint(fresh)
++        step!(used); step!(fresh)
++        init!(used, inputs(-2.0))
++        step!(used)
++        @test used.executor.xbuf == fresh.executor.xbuf
++        used = opened_at(0.7)
++        step!(used)
++        restore!(used, cp)
++        step!(used)
++        @test used.executor.xbuf == fresh.executor.xbuf
++    end
++
++    @testset "a throw that only a seeded pass meets is a `StepError` framed by the pass and the attempt, and the stages around the passes keep their ordinals (§13.4, D-595)" begin
++        # Eight states, so the time is alone in the second pass.
++        seeded(t) = t isa ForwardDiff.Dual && !iszero(ForwardDiff.partials(t))
++        for (n, pass) in ((8, 2), (7, 1))
++            flow = (t, x) -> (seeded(t) && t > 0.15 && throw(Detonated()); -x)
++            sim = Simulation(single(VectorFlow(flow, ones(SVector{n,Float64}))); h_max = 1//10, algorithm = Rodas5P())
++            init!(sim)
++            err = failure(() -> run!(sim; t_end = 1.0))
++            @test err isa StepError{Detonated} && err.host === :loop && err.t == err.t_entry > 0.15
++            @test err.cursor == CursorFrame("c", :x_deriv, :jacobian, pass, 1)
++            @test startswith(sprint(showerror, err),
++                             "StepError: in `c` x_deriv, Jacobian pass $pass of the step from t = $(err.t_entry) (t = $(err.t)):\n" *
++                             "  replay!(sim2, trc); step!(sim2; t_until = $(err.t_entry)); step!(sim2) reproduces it")
++        end
++        # The `nominal`-th nominal evaluation throws: the first attempt holds eight,
++        # and the tolerance rejects it.
++        for (nominal, index, attempt) in ((1, 1, 1), (2, 2, 1), (8, 8, 1), (9, 1, 2), (11, 3, 2))
++            calls = Ref(typemin(Int))
++            flow = (t, x) -> (eltype(x) === Float64 && (calls[] += 1) == nominal && throw(Detonated()); -50 .* (x .- cos(5t)))
++            model = Model(VectorFlow(flow, zero(SVector{2,Float64})); h_max = 1,
++                          algorithm = Rodas5P(reltol = 1e-8, abstol = 1e-10))
++            init!(model)
++            calls[] = 0
++            @test_throws Detonated integrate!(model, 0.5)
++            (; cursor) = model.executor
++            @test (cursor.phase, cursor.index, cursor.attempt) == (:integrate, index, attempt)
++        end
++    end
++end
++
++function implicit_factorization()
++    @testset "the factorization and the solve agree with `\\`, through row swaps, at Float64 and at a `Dual`, down to one state (§10.2, D-595)" begin
++        pivoting = [0.0 2.0 1.0; 1e-20 1.0 -3.0; 4.0 1.0 1.0]          # a zero pivot, then a tiny one
++        dense = [sin(3.0i * j) + (i + j == 8) * 5 for i in 1:7, j in 1:7]
++        sparse = [0.0 1.0 0.0 0.0; -4.0 -0.2 0.0 1.0; 0.0 0.0 1e6 0.0; 2.0 0.0 0.0 0.5]
++        for A in ([-3.0;;], pivoting, dense, sparse)
++            n = size(A, 1)
++            B = [cos(i + 2.0k) for i in 1:n, k in 1:3]
++            W, U, pivots = copy(A), copy(B), zeros(Int, n)
++            _factor!(W, pivots)
++            _solve!(U, 2, W, pivots)
++            @test U[:, 2] ≈ A \ B[:, 2] rtol = 1e-13
++            @test U[:, [1, 3]] == B[:, [1, 3]]                          # its own column alone
++            # d(A⁻¹b) = A⁻¹(db − dA·A⁻¹b), in one direction of the eight.
++            dA, db = [cos(2.0i - j) for i in 1:n, j in 1:n], [sin(i + 0.5) for i in 1:n]
++            lifted(value, slope) = ServiceDual(value, ForwardDiff.Partials(ntuple(k -> k == 3 ? slope : 0.0, 8)))
++            W, U = lifted.(A, dA), lifted.(B, [zeros(n) db zeros(n)])
++            _factor!(W, pivots)
++            _solve!(U, 2, W, pivots)
++            @test ForwardDiff.value.(U[:, 2]) ≈ A \ B[:, 2] rtol = 1e-13
++            @test ForwardDiff.partials.(U[:, 2], 3) ≈ A \ (db - dA * (A \ B[:, 2])) rtol = 1e-12
++        end
++    end
++
++    @testset "a tie of two pivots falls alike at Float64 and at a `Dual`, whatever the partials (§10.2, §14.10, D-595)" begin
++        A = [1.0 2.0; -1.0 1.0]
++        seeded = ServiceDual.(A)
++        seeded[2, 1] = ServiceDual(-1.0, ForwardDiff.Partials(ntuple(_ -> -1.0, 8)))     # `abs` turns them to 1
++        pivots, seeded_pivots = zeros(Int, 2), zeros(Int, 2)
++        _factor!(A, pivots)
++        _factor!(seeded, seeded_pivots)
++        @test pivots == seeded_pivots == [1, 2]
++    end
++
++    @testset "a singular matrix rejects the attempt and the retry integrates (§10.2, D-594)" begin
++        # A growth rate of 1/(γh) cancels the diagonal at the length `h`.
++        h = 0.25
++        λ = inv(h * PUBLISHED_GAMMA)
++        for (rates, x₀) in ((SVector(λ), SVector(1.0)), (SVector(λ, -1.0), SVector(1.0, 1.0)))
++            model = Model(VectorFlow((t, x) -> rates .* x, x₀); h_max = 1, algorithm = Rodas5P(reltol = 1e-8, abstol = 1e-10))
++            init!(model)
++            @test !attempt!(model.stepper, model, h)
++            @test model.stepper.control.proposal == 0.2h
++            place!(model, x₀, 0.0)
++            integrate!(model, h)
++            t = model.executor.clock.t
++            @test 0 < t < h
++            @test model.executor.xbuf ≈ exp.(rates .* t) .* x₀ rtol = 1e-7
++        end
++    end
++
++    @testset "a stage that is not finite ends the attempt as a rejection at the strongest shrink, the model's code never meets it, and the floor refuses it as `NonfiniteState` (§10.2, §13.4, D-460, D-594)" begin
++        # `floor` throws on a state that is not finite. The first flow's matrix is
++        # singular at the length `h`, so its first stage is lost. The second's rate is
++        # infinite at the second stage, at 0.64h.
++        h, calls = 0.25, Ref(0)
++        λ = inv(h * PUBLISHED_GAMMA)
++        for (flow, n_stages) in (((t, x) -> λ * x, 1), ((t, x) -> t > 0.5h ? oftype(x, Inf) : -x, 2))
++            guarded = (t, x) -> (x isa Float64 && (calls[] += 1); floor(Int, x); flow(t, x))
++            model = Model(single(Flow(guarded, 1.0)); h_max = 1, h_min = 1//4, algorithm = Rodas5P())
++            init!(model)
++            calls[] = 0
++            @test !attempt!(model.stepper, model, h)
++            @test calls[] == n_stages
++            @test propose(model.stepper) == 0.2h
++            # At the floor no shorter length is left, so the attempt is taken as it is.
++            place!(model, 1.0, 0.0)
++            d = diagnostic(failure(() -> integrate!(model, h)))
++            @test d isa NonfiniteState && d.path == "c" && !isfinite(d.value) && d.t == h
++        end
++    end
++end
++
++function implicit_stiff()
++    implicit_count(sim) = length(series(sim, reads()).t) - 1
++
++    @testset "a pole of -1e6 per second costs `Rodas5P` no steps once its transient is over, and the error stays within the tolerance (§10.2, D-594)" begin
++        # x = cos t + e^(λt) from 2.
++        solved(λ, algorithm) = (sim = Simulation(Flow((t, x) -> λ * (x - cos(t)) - sin(t), 2.0); h_max = 1, algorithm);
++                                init!(sim); run!(sim; t_end = 2.0); sim)
++        λ = -1e5
++        for tol in (1e-3, 1e-6)
++            sim = solved(λ, Rodas5P(reltol = tol, abstol = tol))
++            @test state(sim, "") ≈ cos(2.0) atol = 5tol
++            cells = logged_cells(sim)
++            values = only(cells.columns)
++            @test maximum(abs.(values .- cos.(cells.t) .- exp.(λ .* cells.t))) < 10tol
++            @test implicit_count(sim) < 200
++            @test abs(implicit_count(solved(10λ, Rodas5P(reltol = tol, abstol = tol))) - implicit_count(sim)) < 20
++        end
++        explicit = solved(λ, BS3())
++        @test implicit_count(explicit) > 100 * implicit_count(solved(λ, Rodas5P()))
++        # The method is L-stable: one step far past a pole's decay ends at rest.
++        model = Model(Flow((t, x) -> -1e12 * x, 1.0); h_max = 1, algorithm = Rodas5P(reltol = 1e6, abstol = 1e6))
++        init!(model)
++        attempt!(model.stepper, model, 1.0)
++        @test abs(only(end_point(model.stepper))) < 1e-9
++    end
++
++    @testset "a coupling hidden by `Freeze` counts as none, and the result keeps the tolerance (§8.6, §10.2, D-595)" begin
++        # ẋ = -2x from 1, with the loop closed through a `Pinned` port or not.
++        tols = (reltol = 1e-6, abstol = 1e-9)
++        relaxing(hold) = Group((; flow = BareFlow(), scale = BareScale(), hold);
++                               local_wires = ("flow/y" => "scale/u", "scale/y" => "hold/u", "hold/y" => "flow/u"))
++        for (hold, partial) in ((Freeze{Float64}(), 0.0), (Fn{Float64}(identity), -2.0))
++            sim = Simulation(relaxing(hold); h_max = 1, algorithm = Rodas5P(; tols...))
++            init!(sim)
++            run!(sim; t_end = 2.0)
++            @test only(sim.model.stepper.jacobian.by_state) == partial
++            @test state(sim, "flow") ≈ exp(-4.0) atol = 1e-5
++        end
++    end
++
++    @testset "a row with a partial that is not finite is taken beside the state, on the side where the model runs, and a stiff pole in it still costs no steps (§10.2, D-595)" begin
++        λ, tols = 1e4, (reltol = 1e-3, abstol = 1e-6)
++        # The first state follows cos t through a stiff pole, and `extra` is 0 along the
++        # run. The second's rate is not linear, so its row beside the state is another.
++        stiff(extra) = (t, x) -> SVector(-λ * (x[1] - cos(t)) + extra(t, x), -x[1]^2 * x[2])
++        solved(extra, x₂) = (sim = Simulation(VectorFlow(stiff(extra), SVector(1.0, x₂)); h_max = 1, algorithm = Rodas5P(; tols...));
++                             init!(sim); run!(sim; t_end = 2.0); sim)
++        held(edge) = (t, x) -> edge(one(x[2]) + x[2] * exp(t))         # `edge` at 1, where x₂ = 0
++        smooth = implicit_count(solved((t, x) -> 0.0, 0.0))
++        for (extra, side) in (((t, x) -> 0.1sqrt(x[2]^2), 1), ((t, x) -> 0.1norm(SVector(x[2], 2x[2])), 1),
++                              (held(z -> sqrt(z - 1)), 1), (held(z -> sqrt(1 - z)), -1))
++            sim = solved(extra, 0.0)
++            (; by_state, by_time, lost) = sim.model.stepper.jacobian
++            @test lost == [side == 1 ? 1 : 2, 0]                       # the last try that lost it
++            @test by_state[1, 1] ≈ -λ rtol = 1e-9
++            @test isfinite(by_state[1, 2]) && by_state[1, 2] != 0
++            @test by_state[2, 1] == 0 && by_state[2, 2] < 0 && by_time[2] == 0     # the other row is the state's own
++            @test implicit_count(sim) ≤ smooth + 3
++            @test state(sim, "")[1] ≈ cos(2.0) atol = 1e-3
++        end
++        # Equal states part, in a difference and in a second difference.
++        for apart in (x -> x[2] - x[3], x -> x[4] - 2x[5] + x[6], x -> x[2] - 2x[3] + x[4])
++            flow = (t, x) -> SVector(-λ * (x[1] - cos(t)) + 0.1sqrt(apart(x)^2), zeros(SVector{5,typeof(t)})...)
++            sim = Simulation(VectorFlow(flow, ones(SVector{6,Float64})); h_max = 1, algorithm = Rodas5P(; tols...))
++            init!(sim)
++            run!(sim; t_end = 2.0)
++            @test sim.model.stepper.jacobian.lost == [1, 0, 0, 0, 0, 0]
++            @test implicit_count(sim) ≤ smooth + 3
++        end
++        # A row lost all along keeps a derivative by the time that a tight tolerance bears.
++        tight(k) = (sim = Simulation(VectorFlow((t, x) -> SVector(-λ * (x[1] - cos(3t)) + x[1] * sin(t) + k * sqrt(x[2]^2), -x[2]),
++                                                SVector(1.0, 0.0)); h_max = 1, algorithm = Rodas5P(reltol = 1e-8, abstol = 1e-11));
++                    init!(sim); run!(sim; t_end = 2.0); implicit_count(sim))
++        @test tight(0.1) ≤ tight(0.0) + 5
++        # A row lost by the time alone, at an origin whose ulp passes a small part of the step.
++        for t₀ in (0.0, 1e6)
++            model = Model(VectorFlow((t, x) -> SVector(sqrt(abs(t - t₀))), SVector(0.0)); h_max = 1, algorithm = Rodas5P())
++            init!(model; t0 = t₀)
++            attempt!(model.stepper, model, 1/1024)
++            (; by_time, lost) = model.stepper.jacobian
++            @test lost == [1]
++            @test only(by_time) ≈ 0.5 / sqrt(max(1e-8/1024, eps(t₀))) rtol = 1e-12
++        end
++        # Where the model throws on both sides the row counts as zero, the run goes on,
++        # and the cursor is back at the stages.
++        walled = (t, x) -> sqrt(x[2]) + sqrt(-x[2])
++        model = Model(VectorFlow(stiff(walled), SVector(1.0, 0.0)); h_max = 1, algorithm = Rodas5P(; tols...))
++        init!(model)
++        integrate!(model, 1e-3)
++        (; by_state, by_time, lost) = model.stepper.jacobian
++        @test lost == [3, 0] && by_state == [0.0 0.0; 0.0 -1.0] && by_time == [0.0, 0.0]
++        @test (model.executor.cursor.phase, model.executor.cursor.index) == (:integrate, 8)
++        @test model.executor.xbuf[1] ≈ cos(model.executor.clock.t) atol = 1e-3
++        # The caught throw's component is not left for a later throw to name.
++        _evaluate_jacobian!(model.stepper.jacobian, model, model.stepper.control, 1e-3)
++        @test model.stepper.jacobian.lost == [3, 0] && model.executor.cursor.comp == 0
++        # An interrupt is no edge.
++        interrupted = (t, x) -> (_seconds(x[2]) > 0 && throw(InterruptException()); sqrt(x[2]))
++        model = Model(VectorFlow(stiff(interrupted), SVector(1.0, 0.0)); h_max = 1, algorithm = Rodas5P(; tols...))
++        init!(model)
++        @test_throws InterruptException integrate!(model, 1e-3)
++        # ẋ = 1 - √x from 0 solves -2√x - 2log(1 - √x) = t, its partial at the start
++        # -Inf, and ẋ = √t has an infinite one by the time.
++        for (flow, defect) in (((t, x) -> 1 - sqrt(abs(x)), (t, x) -> -2sqrt(x) - 2log(1 - sqrt(x)) - t),
++                               ((t, x) -> sqrt(t), (t, x) -> x - 2/3 * t^1.5))
++            sim = Simulation(Flow(flow, 0.0); h_max = 1, algorithm = Rodas5P(reltol = 1e-6, abstol = 1e-9))
++            init!(sim)
++            run!(sim; t_end = 1.0)
++            @test abs(defect(1.0, state(sim, ""))) < 1e-4
++        end
++    end
++
++    @testset "at a `Dual`, a partial of the Jacobian's own that is not finite is dropped alone, and the run's partials stay finite and right (§9.4, §10.2, D-595)" begin
++        mixed = ServiceDual(2.0, ForwardDiff.Partials((NaN, 3.0, Inf, -4.0, 0.0, 0.0, 0.0, 0.0)))
++        @test _finite_part(mixed) === ServiceDual(2.0, ForwardDiff.Partials((0.0, 3.0, 0.0, -4.0, 0.0, 0.0, 0.0, 0.0)))
++        @test _finite_part(ServiceDual(NaN, ForwardDiff.partials(mixed))) === zero(ServiceDual)
++        # ẋ = f(x) = c + |x|^1.5 from 0, where f′ is 0 and f″ infinite, has
++        # ∂x/∂x₀ = f(x)/f(0). The second state reads the first.
++        c = 1e-3
++        flow = (t, x) -> SVector(c + abs(x[1])^1.5, x[1] - x[2])
++        model = Model(VectorFlow(flow, SVector(0.0, 1.0)), ServiceDual; h_max = 1, algorithm = Rodas5P(reltol = 1e-8, abstol = 1e-10))
++        init!(model)
++        place!(model, [_seed(0.0, 1, 1:8), _seed(1.0, 2, 1:8)])
++        step_to!(model, 1.0)
++        x, t = model.executor.xbuf, ForwardDiff.value(model.executor.clock.t)
++        @test all(value -> all(isfinite, ForwardDiff.partials(value)), x)
++        @test ForwardDiff.partials(x[1], 1) ≈ (c + ForwardDiff.value(x[1])^1.5) / c rtol = 1e-5
++        @test ForwardDiff.partials(x[2], 2) ≈ exp(-t) rtol = 1e-6
++    end
++end
++
++function implicit_seam()
++    @testset "an attempt, a rejection, a dense output, a pass of the Jacobian and a step allocate nothing, at Float64 and at ServiceDual (§9.8, D-594)" begin
++        for T in (Float64, ServiceDual)
++            deployed() = (model = Model(coupled(), T; h_max = 1//8, algorithm = Rodas5P(reltol = 1e-8, abstol = 1e-10));
++                          init!(model, set(u = (drive = T(0.7), valve = true, feed = 0.4))); model)
++            model = deployed()
++            step_to!(model, 0.25)
++            @test sum(_ -> allocated_bytes(step!, model), 1:40) == 0
++            model = deployed()
++            stepper, x₀ = model.stepper, copy(model.executor.xbuf)
++            h_long, h_short = T(1//2), T(1//1024)
++            verdict(h) = (place!(model, x₀, zero(T)); attempt!(stepper, model, h))
++            @test !verdict(h_long) && verdict(h_short)
++            for h in (h_long, h_short), seeds in (true, false)
++                place!(model, x₀, zero(T))
++                seeds && discontinuity!(stepper)
++                @test isnan(stepper.jacobian.t) == seeds
++                @test allocated_bytes(attempt!, stepper, model, h) == 0
++            end
++            place!(model, x₀, zero(T))
++            integrate!(model, h_long)
++            @test model.executor.cursor.attempt > 1
++            @test allocated_bytes(integrate!, model, h_long) == 0
++            x̂, ẋ₁ = copy(model.executor.xbuf), copy(model.executor.ẋbuf)
++            dense!(stepper, x̂, ẋ₁, 0.3, h_short)
++            @test allocated_bytes(dense!, stepper, x̂, ẋ₁, 0.3, h_short) == 0
++            # A row taken beside the state.
++            model = Model(at_a_root(), T; h_max = 1, algorithm = Rodas5P())
++            init!(model)
++            step!(model)
++            @test sum(_ -> allocated_bytes(step!, model), 1:20) == 0
++            @test model.stepper.jacobian.lost == [1, 0]
++        end
++    end
++
++    @testset "a run at a `Dual` takes the `Float64` run's steps, in value to the bit, and carries the derivatives of an attempt's end (§9.4, §14.10, D-461, D-594)" begin
++        # The discrete outputs hold over the run, as a `Dual` freezes them, and the
++        # mode's event, which it has none of, stays off.
++        still = coupled(; period = 100, t_on = Inf)
++        seed(value, k) = _seed(value, k, 1:8)
++        function opened_at(T, x₆, drive)
++            model = Model(still, T; h_max = 1, algorithm = Rodas5P(reltol = 1e-8, abstol = 1e-10))
++            init!(model, set(u = (; drive, valve = true, feed = 0.4)))
++            x₀ = copy(model.executor.xbuf)
++            x₀[6] = x₆
++            place!(model, x₀)
++            model
++        end
++        nominal, dual = opened_at(Float64, 0.5, 0.7), opened_at(ServiceDual, seed(0.5, 1), seed(0.7, 3))
++        # Each step's end, state, proposal and memory, then a substep that is retried.
++        function trail(model)
++            values() = (ForwardDiff.value(model.executor.clock.t), ForwardDiff.value.(model.executor.xbuf),
++                        checkpoint_stepper(model.stepper), model.executor.cursor.attempt)
++            steps = [(step!(model); values()) for _ in 1:30]
++            integrate!(model, oftype(model.executor.clock.t, 5.0))
++            push!(steps, values())
++        end
++        steps = trail(nominal)
++        @test trail(dual) == steps
++        @test last(steps)[4] > 1
++        # So does a run whose Jacobian takes a row beside the state.
++        beside(T) = (model = Model(at_a_root(), T; h_max = 1, algorithm = Rodas5P(reltol = 1e-6, abstol = 1e-9));
++                     init!(model); model)
++        nominal, dual = beside(Float64), beside(ServiceDual)
++        for _ in 1:20
++            step!(nominal); step!(dual)
++            @test _seconds.(dual.executor.xbuf) == nominal.executor.xbuf && _seconds(dual.executor.clock.t) == nominal.executor.clock.t
++            @test checkpoint_stepper(dual.stepper) == checkpoint_stepper(nominal.stepper)
++            @test dual.stepper.jacobian.lost == nominal.stepper.jacobian.lost == [1, 0]
++        end
++        # One attempt's partials against central differences of the `Float64` one, by
++        # a state in the second pass, by the root input and by the length.
++        function attempt_end(T, x₆, drive, h)
++            model = opened_at(T, x₆, drive)
++            place!(model, copy(model.executor.xbuf), T(0.3))
++            attempt!(model.stepper, model, h)
++            copy(end_point(model.stepper))
++        end
++        seeded = attempt_end(ServiceDual, seed(0.5, 1), seed(0.7, 3), seed(0.25, 5))
++        @test ForwardDiff.value.(seeded) == attempt_end(Float64, 0.5, 0.7, 0.25)
++        δ = 1e-5
++        for (slot, shifted) in ((1, s -> (0.5 + s, 0.7, 0.25)), (3, s -> (0.5, 0.7 + s, 0.25)),
++                                (5, s -> (0.5, 0.7, 0.25 + s)))
++            difference = (attempt_end(Float64, shifted(δ)...) - attempt_end(Float64, shifted(-δ)...)) / 2δ
++            @test ForwardDiff.partials.(seeded, slot) ≈ difference rtol = 1e-8
++        end
++    end
++
++    @testset "a `Rodas5P` run with localized events and rejected attempts, restored from a checkpoint and replayed, publishes the original's snapshots bit for bit (§10.4, §12.6, §12.7, D-452, D-594)" begin
++        # The state recharges to its reset every ln 2.5 = 0.92 s beside an orbit whose
++        # pericentres, 6.28 s apart, reject attempts, and a counter's ticks.
++        deployed() = Simulation(Group((; c = Recharger(), k = Kepler(), a = TickCounter()); sample_times = (; a = Absolute(3//4)));
++                                h_max = 1, algorithm = Watched(Rodas5P(reltol = 1e-6, abstol = 1e-9)))
++        original = deployed()
++        init!(original)
++        step!(original; t_until = 6.1)
++        cp = checkpoint(original)
++        @test cp.state.stepper[2] > 0          # the controller has a history to carry
++        at_cp = length(original.model.stepper.attempts)
++        step!(original; t_until = 7.0)
++        @test modes(original, "c").count == 7
++        attempts = original.model.stepper.attempts
++        @test any(attempt -> !attempt[3], attempts[1:at_cp]) && any(attempt -> !attempt[3], attempts[at_cp+1:end])
++        cells = logged_cells(original)
++        resumed, replayed = deployed(), deployed()
++        restore!(resumed, cp)
++        step!(resumed; t_until = 7.0)
++        @test resumed.model.stepper.attempts == attempts[at_cp+1:end]
++        from_cp = retained_part(cells, cells.boundary .≥ first(series(resumed, reads()).boundary))
++        @test same_snapshots(logged_cells(resumed), from_cp)
++        replay!(replayed, trace(original))
++        run!(replayed)
++        @test replayed.model.stepper.attempts == attempts && same_snapshots(logged_cells(replayed), cells)
++    end
++
++    @testset "a localized event under `Rodas5P` lands on its crossing by the method's own dense output (§10.4, D-582, D-594)" begin
++        for level in (0.6, 2/3, 0.75)
++            sim = Simulation(Group((; src = Wave(), s = Stamper(level)); local_wires = ("src/y" => "s/sig",));
++                             h_max = 1, localization_abstol = 1e-12, algorithm = Rodas5P(reltol = 1e-9, abstol = 1e-9))
++            init!(sim)
++            run!(sim; t_end = 1.0)
++            @test modes(sim, "s").count == 1
++            @test modes(sim, "s").t_fired ≈ asin(2 - 1 / level) atol = 2e-8
++        end
++    end
++end
+diff --git a/test/test_lattices.jl b/test/test_lattices.jl
+index a3b57166..1f40e8cf 100644
+--- a/test/test_lattices.jl
++++ b/test/test_lattices.jl
+@@ -26,8 +26,8 @@ struct RecorderStepper{T} <: AbstractStepper
+     lengths::Vector{Float64}
+     fresh::Vector{Bool}
+ end
+-bind_stepper(::Recorder, ::Type{T}, n_x::Int) where {T} =
+-    RecorderStepper{T}(zeros(T, n_x), zeros(T, n_x), zeros(T, n_x), Float64[], Bool[])
++bind_stepper(::Recorder, ::Deployment, executor::Executor{T}) where {T} =
++    RecorderStepper{T}(ntuple(_ -> zero(executor.xbuf), 3)..., Float64[], Bool[])
+ propose(::RecorderStepper) = nothing
+ checkpoint_stepper(::RecorderStepper) = nothing
+ restore_stepper!(::RecorderStepper, ::Nothing) = nothing
+diff --git a/test/test_lifecycle.jl b/test/test_lifecycle.jl
+index 62b3e8a1..d903f380 100644
+--- a/test/test_lifecycle.jl
++++ b/test/test_lifecycle.jl
+@@ -54,8 +54,8 @@ struct RiggedStepper{S<:RKStepper{Heun}} <: AbstractStepper
+     inner::S
+     rig::Rigged
+ end
+-bind_stepper(rig::Rigged, ::Type{T}, n_x::Int) where {T} =
+-    RiggedStepper(bind_stepper(Heun(), T, n_x), rig)
++bind_stepper(rig::Rigged, deployment::Deployment, executor::Executor) =
++    RiggedStepper(bind_stepper(Heun(), deployment, executor), rig)
+ proposes(::Rigged) = false
+ propose(stepper::RiggedStepper) = propose(stepper.inner)
+ attempt!(stepper::RiggedStepper, model::Model, h) = attempt!(stepper.inner, model, h)
+diff --git a/test/test_stepper.jl b/test/test_stepper.jl
+index 0c34c075..0a99266a 100644
+--- a/test/test_stepper.jl
++++ b/test/test_stepper.jl
+@@ -44,10 +44,9 @@ mutable struct ScheduledStepper{T,N} <: AbstractStepper
+     const lengths::Vector{Float64}
+     const notices::Vector{Int}
+ end
+-bind_stepper(algorithm::Scheduled{N}, ::Type{T}, n_x::Int) where {T,N} =
+-    ScheduledStepper{T,N}(algorithm, zeros(T, n_x), zeros(T, n_x), zeros(T, n_x), zeros(T, n_x),
+-                          algorithm.h, 0,
+-                        Tuple{Float64,Vector{T}}[], Float64[], Int[])
++bind_stepper(algorithm::Scheduled{N}, ::Deployment, executor::Executor{T}) where {T,N} =
++    ScheduledStepper{T,N}(algorithm, ntuple(_ -> zero(executor.xbuf), 4)..., algorithm.h, 0,
++                          Tuple{Float64,Vector{T}}[], Float64[], Int[])
+ propose(stepper::ScheduledStepper) = stepper.proposal
+ # It estimates nothing, so an infinite proposal stands.
+ start!(stepper::ScheduledStepper, model, reach, h_limit) = (copyto!(stepper.x₀, model.executor.xbuf); nothing)
+@@ -89,8 +88,8 @@ end
+ struct Tallied <: AbstractAlgorithm
+     binds::Base.RefValue{Int}
+ end
+-bind_stepper(algorithm::Tallied, ::Type{T}, n_x::Int) where {T} =
+-    (algorithm.binds[] += 1; bind_stepper(Heun(), T, n_x))
++bind_stepper(algorithm::Tallied, deployment::Deployment, executor::Executor) =
++    (algorithm.binds[] += 1; bind_stepper(Heun(), deployment, executor))
+ proposes(::Tallied) = false
+ 
+ # A backend that records what `dense!` is handed: the wrapped method, every call
+@@ -109,10 +108,10 @@ mutable struct RecordedStepper{T,S} <: AbstractStepper
+     turn::Int
+     const calls::Vector{Tuple{Float64,Vector{T},Vector{T}}}   # (θ, ẋ₁, x₁)
+ end
+-function bind_stepper(algorithm::Recorded, ::Type{T}, n_x::Int) where {T}
+-    inner = bind_stepper(algorithm.inner, T, n_x)
++function bind_stepper(algorithm::Recorded, deployment::Deployment, executor::Executor{T}) where {T}
++    inner = bind_stepper(algorithm.inner, deployment, executor)
+     RecordedStepper{T,typeof(inner)}(inner, algorithm.alternate,
+-                                     ntuple(_ -> ntuple(_ -> zeros(T, n_x), 3), 2), 1,
++                                     ntuple(_ -> ntuple(_ -> zero(executor.xbuf), 3), 2), 1,
+                                      Tuple{Float64,Vector{T},Vector{T}}[])
+ end
+ proposes(algorithm::Recorded) = proposes(algorithm.inner)
+@@ -741,7 +740,7 @@ function test_seam_protocol()
+         @test all(isequal(ẋ₁, recharger_flow(x₁)) for (_, ẋ₁, x₁) in calls)
+         # The default over literal ends of `t³` and `1 + t - t³/4` on a step of
+         # 2 s, whose cubic Hermite is each cubic itself.
+-        stepper = bind_stepper(RK4(), Float64, 2)
++        stepper = RKStepper{RK4}(Float64, 2, nothing)
+         (x₀, ẋ₀) = start_point(stepper)
+         copyto!(x₀, [0.0, 1.0]); copyto!(ẋ₀, [0.0, 1.0]); copyto!(end_point(stepper), [8.0, 1.0])
+         x̂ = zeros(2)

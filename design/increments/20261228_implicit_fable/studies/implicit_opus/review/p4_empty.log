@@ -1,0 +1,16 @@
+discrete alone: t 2.0 nx 0 steps 9
+   dual model: nothing
+DP5 on a stateless Float64-only component: built
+Rodas5P on a stateless Float64-only component: SubString{String}["DiagnosticError: UserCodeFraming: `c`: `y_feedthrough` threw during the build's probe — bundle {u, t}, inputs Dual{Redstone.ServiceTag}(0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0) (§13.2)", "  cause: MethodError: no method matching only64(::ForwardDiff.Dual{Redstone.ServiceTag, Float64, 8})", "The function `only64` exists, but no method is defined for this combination of argument types.", ""]
+--- field: StepError: in `c` x_deriv, Jacobian pass 1 of the step from t = 0.30000000000000004 (t = 0.30000000000000004):
+  replay!(sim2, trc); step!(sim2; t_until = 0.30000000000000004); step!(sim2) reproduces it
+  cause: BundleFieldError: `c`: `x_deriv` destructures `nope`, which no `x_deriv` bundle carries on the continuous tier — the bundle carries {x, y, t} (§5.2)
+--- keys: StepError: in `c` x_deriv, Jacobian pass 1 of the step from t = 0.30000000000000004 (t = 0.30000000000000004):
+  replay!(sim2, trc); step!(sim2; t_until = 0.30000000000000004); step!(sim2) reproduces it
+  cause: ConformanceFailure: `c`: x_deriv returns fields (:a,), state has (:a, :b) — derivative completeness is structural (§7.1)
+--- type: StepError: in `c` x_deriv, Jacobian pass 1 of the step from t = 0.30000000000000004 (t = 0.30000000000000004):
+  replay!(sim2, trc); step!(sim2; t_until = 0.30000000000000004); step!(sim2) reproduces it
+  cause: ConformanceFailure: `c`: derivative field `a` is Float32, state field is ForwardDiff.Dual{Redstone.ServiceTag, Float64, 8}
+--- interrupt: StepError: in `c` x_deriv, Jacobian pass 1 of the step from t = 0.30000000000000004 (t = 0.30000000000000004):
+  an interrupt cut the step, so nothing reproduces it; replay!(sim2, trc); step!(sim2; t_until = 0.30000000000000004) resumes from the boundary it started at
+  cause: InterruptException:

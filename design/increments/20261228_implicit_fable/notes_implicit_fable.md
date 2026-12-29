@@ -665,6 +665,9 @@ CI passed on it, in all eight jobs of the suite.
 The record needs nothing more of `implicit_fable_probes/`. The survey's private copy of `OrdinaryDiffEqSDIRK` 2.11.4 is kept as
 `studies/survey/sdirk_2.11.4.patch`.
 
+The record of the other solution is in `studies/implicit_opus/`: its notes, its mutants, the probes of its author and its two reviews,
+and the branch `implicit_opus` as two patches on `9ef0b0f5`. The head of its notes says how to read them.
+
 ## 13. The handover of what is left, 2026-12-29
 
 Written by `implicit-sandbox-opus-5` for `implicit-sandbox-opus-6`. `Rodas5P` is merged and published. What is left is to bring the

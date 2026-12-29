@@ -1,0 +1,8 @@
+events (n = 2, up = true) ref (n = 2, up = true)
+  (q = [0.19359857339271333, 0.9810808286682124], f = -0.9900583756999416, z = -0.6670805748770677)
+  (q = [0.19359857186571441, 0.9810808289695381], f = -0.9900583762884139, z = -0.6670805757592535)
+  steps 143
+Test Summary: | Pass  Total  Time
+paths         |    7      7  2.0s
+Test Summary:                                  | Pass  Total  Time
+a throw in the pass, then the same model again |    3      3  0.2s

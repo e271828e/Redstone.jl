@@ -1,0 +1,30 @@
+μ=1.0  reference gap 2.4620583349843628e-12  ref [2.079540421918429, -0.20651459464478317]
+  rtol 0.001  Rodas5P exact   error [0.00082, 0.0012]  steps 97
+  rtol 0.001  Rodas5P pinned  error [0.0026, 0.0062]  steps 291
+  rtol 0.001  DP5             error [0.0007, 0.004]  steps 53
+  rtol 1.0e-6  Rodas5P exact   error [4.0e-7, 7.3e-7]  steps 358
+  rtol 1.0e-6  Rodas5P pinned  error [2.8e-7, 5.5e-7]  steps 17067
+  rtol 1.0e-6  DP5             error [1.4e-6, 3.1e-6]  steps 195
+  rtol 1.0e-8  Rodas5P exact   error [4.4e-9, 8.7e-9]  steps 894
+  rtol 1.0e-8  Rodas5P pinned  error [2.5e-9, 5.4e-9]  steps 172053
+  rtol 1.0e-8  DP5             error [1.3e-8, 2.1e-8]  steps 470
+μ=5.0  reference gap 6.197264923457624e-13  ref [-1.565075939472644, 0.2548241335817185]
+  rtol 0.001  Rodas5P exact   error [0.00017, 6.3e-5]  steps 126
+  rtol 0.001  Rodas5P pinned  error [0.00068, 0.00017]  steps 563
+  rtol 0.001  DP5             error [0.0012, 0.00048]  steps 113
+  rtol 1.0e-6  Rodas5P exact   error [1.9e-7, 7.1e-8]  steps 476
+  rtol 1.0e-6  Rodas5P pinned  error [2.6e-7, 1.8e-7]  steps 22282
+  rtol 1.0e-6  DP5             error [5.7e-7, 1.6e-7]  steps 378
+  rtol 1.0e-8  Rodas5P exact   error [2.2e-9, 8.2e-10]  steps 1203
+  rtol 1.0e-8  Rodas5P pinned  error [3.8e-10, 8.5e-10]  steps 228842
+  rtol 1.0e-8  DP5             error [6.5e-9, 1.9e-9]  steps 916
+μ=100.0  reference gap 1.738106186754962e-14  ref [1.9664956207650424, -0.00515399928493798]
+  rtol 0.001  Rodas5P exact   error [1.4e-7, 3.1e-9]  steps 21
+  rtol 0.001  Rodas5P pinned  error [1.3e-7, 6.3e-8]  steps 1023
+  rtol 0.001  DP5             error [2.4e-9, 7.0e-7]  steps 449
+  rtol 1.0e-6  Rodas5P exact   error [1.6e-10, 8.0e-10]  steps 61
+  rtol 1.0e-6  Rodas5P pinned  error [5.5e-10, 4.7e-9]  steps 7537
+  rtol 1.0e-6  DP5             error [4.7e-12, 1.3e-9]  steps 631
+  rtol 1.0e-8  Rodas5P exact   error [9.5e-15, 2.0e-13]  steps 237
+  rtol 1.0e-8  Rodas5P pinned  error [1.3e-12, 2.0e-11]  steps 135442
+  rtol 1.0e-8  DP5             error [4.0e-14, 1.0e-11]  steps 1381

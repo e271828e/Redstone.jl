@@ -1,0 +1,651 @@
+diff --git a/design/companions/step_walkthrough.md b/design/companions/step_walkthrough.md
+index c374e72c..038eda06 100644
+--- a/design/companions/step_walkthrough.md
++++ b/design/companions/step_walkthrough.md
+@@ -193,7 +193,8 @@ event skips the call.
+ the `Model`'s attempt loop. It sets the cursor phase to `:integrate` and the
+ attempt to 1, and crosses the stepper seam ([§10.2][s10-2]) to the backend's `attempt!`
+ in `stepper.jl`. That is one generated method for `RK4`, `Heun`, `BS3` and `DP5`,
+-built from each method's tableau. For `RK4` it expands to this:
++built from each method's tableau. `Rodas5P`, the implicit method, has its own in
++`implicit.jl` ([D-594][d-594]). For `RK4` it expands to this:
+ 
+ ```julia
+ copyto!(x₀, x)
+@@ -282,7 +283,8 @@ _sample_guards!(model)
+ 
+ `dense!` in `stepper.jl` writes `x̂(θ)` from the `start_point` pair, the
+ `end_point` state and the `ẋ₁` it is handed. `DP5` has its own method, which adds a
+-quartic term over the substep's stages ([D-589][d-589]). A trial is an interior sweep on
++quartic term over the substep's stages ([D-589][d-589]), and `Rodas5P` builds its own
++from the ends and the stages, without `ẋ₁` ([D-594][d-594]). A trial is an interior sweep on
+ raw, unprojected state, and the discrete cells hold through every trial. The
+ cursor phase `:trial` with the iteration's ordinal is what a `StepError` reports
+ if a guard throws here ([§13.4][s13-4]).
+@@ -643,7 +645,7 @@ original proposed ([§12.6][s12-6]). `init!` calls `reset_stepper!` before bound
+ which sets the pair to `(Inf, 0.0)`. The infinite proposal marks a run with no
+ attempt behind it, and the first line of the loop's branch above tests for it.
+ `_start_stepper!` in `model.jl` sets the cursor phase to `:start` and calls the
+-backend's `start!`. `BS3` and `DP5` evaluate the model twice there, at the run's
++backend's `start!`. `BS3`, `DP5` and `Rodas5P` evaluate the model twice there, at the run's
+ start and at a probe within `h_min` of it. From the two derivatives they set the
+ proposal, no longer than the deployment's `h_max_start` ([D-590][d-590]).
+ `_start_stepper!` then puts the state buffer and the clock back, and `_shaped`
+@@ -679,6 +681,7 @@ steps its `Float64` twin takes, since the error reads values alone.
+ [d-584]: ../log.md#d-584--key-the-trace-by-the-time-of-the-drain-and-carry-the-last-drain-in-a-checkpoint
+ [d-589]: ../log.md#d-589--ship-dormandprince-54-as-the-second-adaptive-backend-for-offline-studies-of-smooth-models
+ [d-590]: ../log.md#d-590--estimate-an-adaptive-runs-first-step-from-the-model-and-bound-it-by-h_max_start
++[d-594]: ../log.md#d-594--ship-rodas5p-in-house-as-the-implicit-backend-for-stiff-models
+ [s10-2]: ../spec.md#102-the-stepper-seam
+ [s10-4]: ../spec.md#104-localization-mechanics
+ [s10-5]: ../spec.md#105-multi-rate-execution-sweeps-spans-and-the-clock
+diff --git a/design/companions/store_at_rest_walkthrough.md b/design/companions/store_at_rest_walkthrough.md
+index 5e827e7a..572e07e7 100644
+--- a/design/companions/store_at_rest_walkthrough.md
++++ b/design/companions/store_at_rest_walkthrough.md
+@@ -370,10 +370,11 @@ alone is not enough:
+   republished now, and the held cell stays until the next due tick. Running
+   the updates would consume a sample that no tick took.
+ - **The stepper.** RK4 and Heun carry nothing from one step to the next.
+-  BS3 and DP5 carry their next proposal and their controller's memory, which
++  BS3, DP5 and Rodas5P carry their next proposal and their controller's memory, which
+   `restore_stepper!` puts back. The overlay raises the stepper's
+   discontinuity notice, and each backend decides what the notice clears.
+-  BS3 and DP5 clear their controller's memory.
++  BS3, DP5 and Rodas5P clear their controller's memory, and Rodas5P drops its
++  Jacobian.
+ - **Publication.** One snapshot at the stopped run's `t`, a second at that
+   time, which is already what `restore!` does at a trajectory's start.
+ 
+diff --git a/design/increments/roadmap_api_audit.md b/design/increments/roadmap_api_audit.md
+index 9d1cf7eb..977e6899 100644
+--- a/design/increments/roadmap_api_audit.md
++++ b/design/increments/roadmap_api_audit.md
+@@ -331,12 +331,8 @@ lines, so only that sweep finds them.
+   struct root input, is in neither Appendix A, Appendix B nor the API
+   page and has no docstring.
+ - **Whether the stepper seam is public** (§10.2), so that a user can write a
+-  backend. If it is, `bind_stepper` widens before the release from
+-  `(algorithm, T, n_x)` to `(algorithm, deployment, exec)`, which an
+-  implicit method needs
+-  (`design/reports/20261216_implicit_methods/report.md`, section 4). If it
+-  stays internal, the change waits for that method. Ruled on 2026-12-16, in
+-  `design/increments/20261216_model_stepper/notes_model_stepper.md`.
++  backend. `bind_stepper` takes the algorithm, the deployment and the executor
++  since D-595.
+ - **The operator side.** `condition`, `set`, `at` and `combine`
+   (§14.2) are generic names that share a namespace with user domain code,
+   and whether the condition algebra ships behind a submodule is the
+diff --git a/design/log.md b/design/log.md
+index 59228c45..3a0701a3 100644
+--- a/design/log.md
++++ b/design/log.md
+@@ -590,6 +590,8 @@ were derived.
+ | [D-591][d-591] | Promise nothing past the start of the first step that an instant cuts | ratified |
+ | [D-592][d-592] | Leave the task that calls a paced run to the caller, and advise the root task | ratified |
+ | [D-593][d-593] | Count the loop's own thread in the thread budget | ratified |
++| [D-594][d-594] | Ship Rodas5P in house as the implicit backend for stiff models | ratified |
++| [D-595][d-595] | Take an implicit method's Jacobian from a second executor at the services' scalar | ratified |
+ 
+ ### D-001 — Hybrid causal formalism with two-tier events and projection
+ 
+@@ -945,6 +947,9 @@ Annotation (2026-11-15): an in-house adaptive backend joins the two
+ fixed-step ones, `BS3`, Bogacki–Shampine 3(2) under proportional-integral
+ control ([D-461][d-461]). The `OrdinaryDiffEq` adapter stays a possible extension.
+ 
++Annotation (2026-12-28): amended by [D-594][d-594]. The implicit method for stiff models is in house, and no
++`OrdinaryDiffEq` extension is planned.
++
+ **Rejected.**
+ - *`OrdinaryDiffEq` as substrate with `CallbackSet` choreography:* semantics by
+   convention in a foreign event loop; demonstrated churn — the
+@@ -21228,6 +21233,9 @@ estimated from two evaluations of the model, and the starting bound serves only
+ probe's derivative is not finite. The infinite proposal still marks a run's
+ start. [D-590][d-590] answers both reasons given below against Hairer's estimate.
+ 
++Annotation (2026-12-28): under the implicit method a retry keeps the Jacobian ([D-595][d-595]), told by
++the clock, which every substep taken advances. The first stage is still evaluated again.
++
+ **Rejected.**
+ - *Dormand–Prince 5(4) first:* its order is what a piecewise-smooth
+   right-hand side starves, and its interpolant reopens [D-018][d-018]. It waits for
+@@ -27034,6 +27042,9 @@ writes the derivative buffer. So the value the arrival evaluation leaves there
+ outlives every trial, and a copy of it protects nothing while `dense!` keeps
+ off the `Model`.
+ 
++Annotation (2026-12-28): the implicit method exists ([D-594][d-594]), and [D-595][d-595] binds a stepper against the
++deployment and the executor.
++
+ Annotation (2026-12-28): `DP5`'s `dense!` reads the substep's stages too, which its stepper holds
+ ([D-589][d-589]). It never evaluates the `Model` either.
+ 
+@@ -30274,6 +30285,152 @@ thread does not enter it ([D-592][d-592]).
+   device runs on the others.
+ - *The old count:* it is a warning and stops nothing, but its advice is wrong there.
+ 
++### D-594 — Ship Rodas5P in house as the implicit backend for stiff models
++
++**Status.** ratified
++
++**Position.** The implicit backend is `Rodas5P(; reltol = 1e-3, abstol = 1e-6)`,
++Steinebach's Rosenbrock method of order 5(4), for offline studies of stiff models. The
++bundled rulings:
++
++- A step factors one matrix and solves eight linear systems with it. It iterates on
++  nothing.
++- The token, its refusals, the error test, the controller, the starting estimate, the
++  carried state and the notice's effect on them are `BS3`'s, as [D-461][d-461] and [D-590][d-590] have
++  them. The order is 5 and the gains are [D-461][d-461]'s rule at that order, `7/(10·5)` and
++  `2/(5·5)`.
++- The dense output is the method's own, from the stages alone, of order 4.
++- A stage that is not finite ends the attempt as a rejection at the strongest shrink.
++- A coupling that a pinned leaf hides from the Jacobian costs steps, never the error
++  test. The method falls to order 2 there. No warning says so.
++- No `OrdinaryDiffEq` extension is planned.
++
++Amends [D-017][d-017].
++
++**Spec.** [§7.2][s7-2], [§10.2][s10-2], [§10.4][s10-4], [§12.6][s12-6], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
++
++**Rationale.** [D-017][d-017] left stiff models to a possible extension over `OrdinaryDiffEq`. The
++user ruled the extension out and asked for an in-house method, aimed at offline studies.
++
++The method was chosen by a comparison of 13 one-step methods on 11 stiff problems, at
++eight tolerances each. The problems are Van der Pol's, Robertson's and HIRES, a loop with a fast
++actuator, a landing gear with a contact, a motor with a fast winding, a chain of 40
++thermal nodes, a lightly damped mode, a table with kinks, and the motor and the chain
++under a sampled command. The measure was the work to reach a given error, one
++evaluation of a Jacobian pass counted as four of the model. Relative to the cheapest
++method on each problem, `Rodas5P` cost 1.4 times as much on average for an error of
++1e-3, 1.2 times for 1e-4 and for 1e-6, and 1.8 times for 1e-2. No other method did better
++at the first three. Its largest error at a tolerance of 1e-6 was 1e-5.
++
++The ranking depends on the weight of a pass, which costs 4 to 10 evaluations
++([D-595][d-595]). At a weight of 7 Radau IIA draws level at 1e-3 and 1e-4, and at 10 it costs 9%
++and 11% less there. `KenCarp4` costs 16% less than `Rodas5P` at 1e-2 at a weight of 4, and 42%
++less at 10. At 1e-3 it costs 17% less at 10, on the ten problems where it reached that
++error. A study at loose errors would therefore pay less under `KenCarp4`, and one at tight
++errors could not rely on it. It reached 1e-6 on five problems of the eleven, and its error at
++a tolerance of 1e-6 was up to 4e-2. Radau IIA has neither fault, and its margin does not
++pay for a Newton iteration and a complex factorization.
++
++In the framework, a motor loop of four states with a 50 Hz controller takes 1596
++boundaries over 2 s at the default tolerances, to 17192 under `BS3` and 13076 under
++`DP5`, and runs 3.5 times as fast. A chain of 100 thermal nodes runs over 30 times as
++fast. The figures are in
++`design/increments/20261228_implicit_opus/notes_implicit_opus.md`.
++
++The low order that ticks reward ([D-461][d-461]) does not carry over. An implicit method is worth
++its cost where steps can be long against the fast dynamics, and the 100 Hz motor of the
++comparison favoured no order below 4.
++
++**Rejected.**
++- *An SDIRK method under a Newton iteration, such as `TRBDF2`, `KenCarp4` or
++  `Kvaerno5`:* at a tolerance of 1e-6 their errors reached 1e-2 to 3 on the harder problems.
++  They cost less for loose errors, on some models of a few states as on those of 40, since
++  they keep a Jacobian over many steps. `KenCarp4` had the best mean at 1e-2, 1.5 to
++  `Rodas5P`'s 1.8. The iteration adds a tolerance of its own, a rule for
++  reusing the Jacobian and a failure to converge that the step control must handle.
++- *Radau IIA of order 5:* it was the closest of the other families at 1e-4 and 1e-6. It needs a factorization in
++  complex numbers beside the real one, and a Newton iteration with the same costs.
++- *`Rosenbrock23`, `Rodas23W` or `Rodas3P`, of order 2 or 3:* they cost 2 to 3.5
++  times as much at 1e-3, and 7 to 32 times at 1e-6.
++- *A W-method, which keeps its order under any Jacobian:* it would serve models with
++  pinned couplings. `Rodas4PW` cost 1.4 to 2.2 times as much as `Rodas5P` over the
++  set. With the actuator of the motor loop behind a `Freeze`, `Rodas5P` still
++  met its tolerances, at three times the steps for the default ones. At tight ones it
++  pays far more. On Van der Pol's oscillator with its damping behind a `Freeze`, not
++  stiff, it took 17067 steps at 1e-6 to 195 of `DP5`.
++- *`Rodas4P2`, of six stages:* close at 1e-2 and 1e-3, and 1.6 times the cost at 1e-6.
++- *A second implicit token for loose tolerances:* it would save 16 to 42% at 1e-2, by the
++  weight of a pass, and nothing at 1e-4 and below. That is little for a second method,
++  with a Newton iteration of its own.
++- *A fixed-step implicit method, for paced runs:* outside the aim. The stages and the
++  factorization would serve it.
++
++### D-595 — Take an implicit method's Jacobian from a second executor at the services' scalar
++
++**Status.** ratified
++
++**Position.** An implicit backend evaluates the Jacobian and the derivative by the time
++on an executor of its own at `ServiceDual`, or at a `Dual` nested over the model's
++scalar. The bundled rulings:
++
++- `bind_stepper` takes the algorithm, the deployment and the executor.
++- The second executor shares the model's mode stores and execution cursor. It copies the
++  root inputs and the discrete outputs, leaf by leaf, before each evaluation.
++- The time is seeded as one more direction, so its derivative is exact too.
++- A retry keeps the Jacobian, told by the clock. A notice, a reset and a restore drop it.
++- A row with a partial that is not finite is evaluated again beside the state, to one side
++  and then to the other. Each state moves by a fraction of its own, from a half to one
++  thousandth of its error scale, and the clock by 1e-8 of the step or an ulp. A throw
++  there is caught, an interrupt excepted. What is still not finite counts as zero.
++- The evaluation stands at a cursor phase of its own, `:jacobian`.
++- The factorization is in house, dense, under partial pivoting.
++
++**Spec.** [§7.2][s7-2], [§10.2][s10-2], [§13.4][s13-4]
++
++**Rationale.** The seeded evaluation is the one linearization makes, so a model that
++linearizes integrates, and one build's activation serves both. Sharing the cursor
++frames a throw in the seeded evaluation as any other, with its component. Sharing the
++modes leaves nothing to copy for them, since a mode store's type does not follow the
++scalar.
++
++The retry's Jacobian is the one of [D-461][d-461]'s rejected reuses that pays. A pass over eight
++directions costs 4 to 10 evaluations of the model, and a state of 100 takes 13 passes.
++[D-461][d-461] found no way for a backend to tell a retry from a step that follows an attempt
++taken at the floor. The clock tells them apart, since every substep taken advances it.
++
++A partial that is not finite makes every stage `NaN` at any step length. Rejections would then
++end at the floor in a `NonfiniteState`, on a model that an explicit method runs. Zero in
++its place is not enough. An infinite slope times a zero partial is `NaN`, so one `sqrt` or
++`norm` at zero loses the rate's whole row, its stiff couplings included. A model with a
++pole of -1e5 per second took 99754 steps so, to 3 without the `sqrt` and 60478 under `DP5`.
++The displacement is below what the error test can tell from the state, and with it
++the model takes 3 again. One fraction for all states would leave equal states equal, so
++`norm(x₁ - x₂)` of two bodies at rest would stay lost. No tolerance bounds what the
++clock's displacement does to the derivative by the time. At a thousandth of the step a
++model at a tolerance of 1e-10 took 10391 steps to 445. The catch is there for a state at the edge of a domain, as in
++`sqrt(1 - x)` at 1, where the model runs and the displaced one throws.
++
++**Rejected.**
++- *Finite differences:* they need a step per state, and one evaluation per state where a
++  pass of eight costs four to ten.
++- *The scratch model of `linearize`, lifted before each evaluation:* it finds each cell
++  through a dictionary and allocates.
++- *LAPACK's factorization:* it takes no `Dual`, so a model at one would need a second
++  path. Its threads can change a run's last bits. It was no faster up to 100 states on a
++  chain, and 1.7 times as fast on a full matrix of that size.
++- *Seeding only the couplings the wiring allows, by coloring:* it would cut the passes
++  of a large sparse model. No model asks for it yet, and it changes no interface.
++- *A throw or a rejection at a partial that is not finite:* no step length cures it.
++- *Finite differences for a lost row:* they too leave the state, and cost an evaluation
++  per state where the displaced pass serves eight.
++- *ForwardDiff's `nansafe_mode`:* it keeps a zero partial at zero and cures the row
++  exactly, but it is a preference of the user's environment, which a package cannot set.
++- *Methods of our own for `sqrt` on the tags of the package:* each function with an
++  infinite slope would need one, and `norm` stays `NaN` under that of `sqrt`.
++- *Displacements at an even spacing:* they cancel in `x₁ - 2x₂ + x₃`.
++- *A warning at such a partial or at a pinned coupling:* the error test holds, and a
++  model at rest would warn in every run.
++
+ <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
+ [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
+ [d-002]: #d-002--adopt-the-causal-port-based-paradigm
+@@ -30840,6 +30997,8 @@ thread does not enter it ([D-592][d-592]).
+ [d-591]: #d-591--promise-nothing-past-the-start-of-the-first-step-that-an-instant-cuts
+ [d-592]: #d-592--leave-the-task-that-calls-a-paced-run-to-the-caller-and-advise-the-root-task
+ [d-593]: #d-593--count-the-loops-own-thread-in-the-thread-budget
++[d-594]: #d-594--ship-rodas5p-in-house-as-the-implicit-backend-for-stiff-models
++[d-595]: #d-595--take-an-implicit-methods-jacobian-from-a-second-executor-at-the-services-scalar
+ [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
+ [s10-2]: spec.md#102-the-stepper-seam
+ [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property
+diff --git a/design/pending.md b/design/pending.md
+index cbb962d1..45ccb223 100644
+--- a/design/pending.md
++++ b/design/pending.md
+@@ -142,6 +142,10 @@ item changes what the spec says, the spec edit is part of the item.
+   localizations is a step's, so long steps over frequent events spend it and a shorter `h_max` is the
+   cure. That `localization_abstol` is due at a tight tolerance. That the log is uneven, and `land_at`
+   gives regular instants.
++  It owes a section on stiff models (§10.2, D-594, D-595). How to tell one, by the steps an
++  adaptive explicit method takes against those the tolerance would ask. That `Rodas5P` is
++  the method for it. That a `Pinned` leaf or a `Freeze` can make it many times
++  slower than an explicit method, and that a local derivative rule (§14.10) gives it back.
+ 
+ ## Unordered
+ 
+@@ -222,13 +226,31 @@ breaking user code, and each may benefit from user feedback first.
+   busy for good (§11.4, D-545).
+   No interrupt handling is added before then, since the new delivery replaces
+   it all.
+-- **An implicit method for stiff models** (§7.2, §10.2, §14.10, D-017, D-266,
+-  D-461). Open, and it waits for a model that needs it. A prototype shows
+-  that the step protocol suffices, and that the `Dual` sweep gives the
+-  Jacobian except through a declared stop-gradient. Under frequent ticks it
+-  beats RK4 only at high fast rates. The analysis, the prototype and the open
+-  questions are `design/reports/20261216_implicit_methods/report.md`. The
+-  move it needed first, the stepper onto the `Model`, is done (D-534).
++- **What the stepper seam hands a backend** (§10.2, §10.3, D-447, D-534, D-595). `attempt!` and
++  `start!` take a stepper and the whole `Model` that owns it, so a backend can reach its
++  owner's deployment, position and diagnostics. To analyze and decide. The backends use only
++  the `Model`'s executor and its `fresh` flag, the step loop's permission for the next
++  evaluation to skip the sweep (D-447).
++  - What surfaced it is `Rodas5P`. Its stepper is bound to one executor, whose modes, cursor and
++    table it shares, and nothing says that the two arguments must match. Their scalars were not
++    tied either, so a run of a simulation of unknown type inferred the factorization over
++    unknown numbers, and other packages' operators discarded the precompiled loop. The
++    signature of `attempt!` now ties them.
++  - The flag has a trap too. The first `evaluate!(model)` uses the permission up, and it is valid
++    at the step's start alone. A backend whose first evaluation stood elsewhere would read
++    signals of another state without an error. No backend does, and no rule says so.
++  - The leading candidate is `attempt!(stepper, executor, h)`, with the start evaluated by the
++    framework. `ẋbuf` then holds the start's derivative at every attempt, a retry included, and at
++    `start!`. A backend owes `start_point` that derivative anyway. `fresh` becomes a local of the step
++    loop. One helper evaluates and calls `attempt!`, for the framework and the tests, and one
++    test with a stub backend compares `ẋbuf` with a full evaluation at each attempt.
++  - The alternative moves the flag to the executor, where it would read as a standing property of
++    the table, which it is not. A stepper that keeps its executor would rule out a mismatch,
++    but it would hold what it does not own (`design/rules/code_rules.md`, "Source").
++  - The analysis covers the stage ordinals of the cursor, the bits of every method's results, the test
++    steppers that wrap another, and the step time, since this is the hot path. It comes before any
++    decision to make the seam public (`design/increments/roadmap_api_audit.md`), which would
++    freeze the signature.
+ - **A component backed by an external library, demonstrated** (§8.2,
+   §14.10, D-266). The FFI door of §8.2 is designed and has never been
+   exercised. Add to the examples package the twin of one discrete
+diff --git a/design/rules/code_rules.md b/design/rules/code_rules.md
+index 6ef473ec..772f8858 100644
+--- a/design/rules/code_rules.md
++++ b/design/rules/code_rules.md
+@@ -435,7 +435,7 @@ override:
+ | touched in `src/` | run |
+ | --- | --- |
+ | `declare`, `assembly`, `structure`, `build`, or a new kind in `diagnostics.jl` | `declare assembly build diagnostics leaves show descriptor`; a change in `build.jl`'s `compile` half adds the next row |
+-| `executor`, `stepper`, `step` | `executor stepper adaptive lattices continuous discrete events localization failures` |
++| `executor`, `stepper`, `implicit`, `step` | `executor stepper adaptive implicit lattices continuous discrete events localization failures` |
+ | `dataplane`, `roster`, `bindings`, `control`, `devices`, `trace` | `dataplane roster bindings devices trace lifecycle log` |
+ | `checkpoint` | the row above, plus `stepper adaptive lattices discrete events linearize` |
+ | `readers`, `conditions`, `trim`, `linearize` | `readers conditions trim linearize` |
+@@ -552,7 +552,7 @@ folder before the repeat, since one compiled copy can be slow by itself
+ | touched | compare |
+ | --- | --- |
+ | the build, declarations, precompile, a type parameter above the entries | first run |
+-| executor, stepper, step, table | first run and step time |
++| executor, stepper, implicit, step, table | first run and step time |
+ | loop, publication, staging, log, trace, devices, interrupts | those two and lateness |
+ 
+ Before a release, all three are compared against the previous release too, since
+diff --git a/design/spec.md b/design/spec.md
+index f3107c51..343b649e 100644
+--- a/design/spec.md
++++ b/design/spec.md
+@@ -2412,12 +2412,13 @@ structural, a property of the layout rather than of author discipline
+ **The entire continuous evaluation path is generic over `T <: Real`**, and so are
+ the state [buffer](#g-buffer) (the framework-owned contiguous vector backing all continuous
+ state) and the pack/unpack machinery ([D-011][d-011]). This one design property serves
+-three consumers.
++four consumers.
+ 
+ 1. Exact Jacobians for linearization, with ForwardDiff duals through the
+    whole model, replacing finite differences.
+ 2. Derivatives for trim solvers.
+-3. A trivially checkable CI invariant ([D-280][d-280]). One evaluation
++3. The Jacobian of an implicit method's steps ([§10.2][s10-2], [D-595][d-595]).
++4. A trivially checkable CI invariant ([D-280][d-280]). One evaluation
+    [sweep](#g-sweep) (one pass through the execution order) with `T = Dual`
+    fails loudly on any Float64-pinning.
+ 
+@@ -6253,7 +6254,7 @@ always allocation-tolerant. Nothing numerical is ever cached.
+ `Dual{Tag,V,N}` carries the partial count. A different seeding width is
+ therefore a different scalar type. It gets a separate entry and a separate
+ Julia compile. So the two services share one scalar, `ServiceDual` ([§14.8][s14-8],
+-[§14.10][s14-10]).
++[§14.10][s14-10]), and the implicit backend takes its Jacobian at it too ([§10.2][s10-2]).
+ 
+ **Lazy materialization is torn-state-free** ([D-281][d-281]). Concurrent first
+ requests for the same activation must never expose partially populated cache
+@@ -7234,7 +7235,7 @@ the call. The estimate leaves its values in the signal table, so the first
+ attempt's first evaluation runs the sweep ([§10.3][s10-3]). The cursor has a phase of its
+ own for the call ([§13.4][s13-4]).
+ 
+-**`BS3` and `DP5` take Hairer's estimate, with `abstol/reltol` as the least
++**Every adaptive backend takes Hairer's estimate, with `abstol/reltol` as the least
+ scale of a state in place of his fixed times** ([D-590][d-590]):
+ 
+ ```julia
+@@ -7249,7 +7250,7 @@ h     = min(1 / rate, (0.01 / slope)^(1/order), h_limit)
+ The probe moves no state by more than 1% of its scale. The estimate then moves
+ no state by more than its scale at the start's rate, and aims at an error of
+ about 1% of the tolerance. `order` is the one whose root the controller takes, 3
+-for `BS3` and 5 for `DP5`. The rule reads the values alone, so a model at a
++for `BS3` and 5 for `DP5` and `Rodas5P`. The rule reads the values alone, so a model at a
+ `Dual` takes the first step of its `Float64` twin ([§14.10][s14-10]).
+ 
+ **The probe goes no farther than `h_min`, the next due instant, and the run's
+@@ -7388,7 +7389,7 @@ estimate. Its starting estimate can be too long for a stiff model, and a rejecti
+ then shortens the step. A short `h_max_start` serves there too.
+ 
+ **The `algorithm` keyword selects the backend by an instance**, `RK4()`,
+-`Heun()`, `BS3(…)` or `DP5(…)`, on the [`Deployment`](#g-deployment) (the scalar-free artifact the
++`Heun()`, `BS3(…)`, `DP5(…)` or `Rodas5P(…)`, on the [`Deployment`](#g-deployment) (the scalar-free artifact the
+ grid parameters fix) ([D-442][d-442]). **`RK4()` is the default**
+ ([D-442][d-442]). **A fixed-step instance carries no step** ([D-449][d-449]).
+ The longest step is the deployment's `h_max`, which bounds every method, and
+@@ -7405,11 +7406,66 @@ by the scalar, and only materialization knows both. Materialization at `Model`
+ construction binds the token to its stepper, which the `Model` holds
+ ([Appendix B][sB], [§9.2][s9-2], [§12.6][s12-6], [D-442][d-442]).
+ 
+-An `OrdinaryDiffEq`-backed stepper can exist later as a package extension, if
+-an offline study genuinely demands stiff methods or an order above 5
+-([D-017][d-017]). It is a [guarded addition](#g-guarded-addition) (a
+-capability the design admits but does not build), so it is not built until
+-then.
++#### The implicit backend
++
++A model is stiff when its fastest dynamics die out much sooner than the run ends. An
++example is a motor whose winding settles in microseconds beside a shaft that turns for
++minutes. An explicit method is stable only under steps as short as the fast dynamics
++ask, even once they have died out. An implicit method takes the steps the tolerance
++asks. This part states the method, the Jacobian it needs and what that asks of a model.
++
++**The implicit backend is Steinebach's Rodas5P**,
++`Rodas5P(; reltol = 1e-3, abstol = 1e-6)` ([D-594][d-594]). It is a Rosenbrock method of order
++5 with an embedded estimate of order 4, stable at any step length on a linear model
++that is stable. It serves offline studies. Its error test, its controller, its
++starting estimate and its carried state are `BS3`'s, with the order and the gains its
++own.
++
++**A step solves linear systems alone and iterates on nothing** ([D-594][d-594]). With
++$J = \partial f / \partial x$ and $f_t = \partial f / \partial t$ at the step's start, stage
++$i$ solves
++
++$$\left(\frac{1}{\gamma h} I - J\right) u_i = f\Big(t + c_i h,\; x_n + \sum_{j<i} a_{ij} u_j\Big)
+++ \frac{1}{h} \sum_{j<i} g_{ij} u_j + d_i h f_t .$$
++
++The eight stages share one matrix, which an attempt factors once. No iteration can
++fail to converge, so an attempt never costs more than its eight stages. **A stage
++that is not finite ends the attempt as a rejection** ([D-594][d-594]), so the model's
++code is never called at a state built from one.
++The step's end is the last stage's state plus $u_8$, and $u_8$ is the error estimate.
++
++**The Jacobian is exact, and comes from the seeded evaluation that linearization
++uses** ([D-595][d-595]). The backend holds a second executor at `ServiceDual`, which
++seeds eight directions a pass over the states and then the time ([§14.10][s14-10]). A
++model at a `Dual` nests the scalar, so its partials are those of the steps it takes.
++The second executor shares the model's mode stores. It copies the
++[root inputs](#g-root-input) (the root's own input face) and the discrete components'
++outputs before each evaluation, since it computes neither.
++
++**A retry keeps the Jacobian of the attempt before it** ([D-595][d-595]). Both start
++from one state at one clock. A step accepted advances the clock, and any write at a
++standing clock comes with a notice, a reset or a restore, each of which drops the
++Jacobian. It is therefore no part of the carried state.
++
++The Jacobian sets three limits, which the authoring rules of [§7.2][s7-2] and
++[§14.10][s14-10] already describe for linearization.
++
++- A continuous component that cannot run at a `Dual` is refused where the `Model` is
++  built, by the [probe](#g-probe) (the build's one evaluation of every stage) at that
++  scalar.
++- **A coupling through a leaf declared pinned is absent from the Jacobian**
++  ([D-594][d-594]). The method then falls to order 2. The error test still holds each
++  step to the tolerance, but the steps can be many times shorter than an explicit
++  method's, the more so at a tight tolerance.
++- **A row with a partial that is not finite is taken beside the state**
++  ([D-595][d-595]). An example is the derivative of `sqrt` or `norm` at zero, as of a slip
++  speed at rest. It leaves no partial of that rate finite, those of its other couplings
++  included. The backend then evaluates that rate's row again with the clock displaced
++  into the step and every state displaced by up to a thousandth of its error scale, to
++  one side and, where that gives no finite row either, to the other. Each state takes a
++  fraction of its own, so that equal states part. The model's code can throw at a
++  displaced state, past the edge of a domain, and the throw is caught. What neither side
++  makes finite counts as zero and the run goes on, as with a pinned coupling.
+ 
+ #### The case for low order
+ 
+@@ -7435,10 +7491,9 @@ It makes three claims, and they favour a low order under any step control.
+ 3. Stiffness has a remedy ladder. If a future model exceeds RK4's stability
+    region at the deployed step, the ladder runs in order. First lower the
+    step bound `h_max`, which subcycles the stepper inside each span
+-   ([§10.5][s10-5]). Only then reach for an implicit method through the
+-   `OrdinaryDiffEq` extension above. If that day comes,
+-   eltype genericity ([§7.2][s7-2]) supplies exact ForwardDiff Jacobians through
+-   the sweep for free.
++   ([§10.5][s10-5]). An offline study then takes the implicit method above.
++   Its cost per step grows with the state, and a tick caps its steps as it caps any
++   method's. It therefore pays where the fast dynamics are much faster than the ticks.
+ 
+ An offline study of a smooth model with few ticks escapes the first two claims,
+ and `DP5` serves it ([D-589][d-589]). The loop costs that user something against a
+@@ -7725,6 +7780,11 @@ cubic Hermite plus $\theta^2 (1 - \theta)^2 h \sum_i d_i k_i$, a quartic term ov
+ the substep's own stages $k_i$, with weights $d_i$ that belong to the tableau. The term
+ vanishes at both ends with its slope, and it costs no evaluation.
+ 
++**`Rodas5P`'s interpolant is its own too, accurate to $O(h^5)$, and reads no
++derivative** ([D-594][d-594]). It is built from the step's ends and its stages. A Hermite reads
++the derivative at each end, where a stiff model multiplies a small error in the state
++by its fastest rate.
++
+ The event time can never be more accurate than the interpolant, so nothing more
+ expensive is worth running trials against.
+ 
+@@ -12272,8 +12332,8 @@ deployment. Through the deployment it holds the build, whose
+ [fingerprint](#g-fingerprint) (the structural layout) a restore compares ([D-557][d-557]).
+ The stepper's carried state is what the backend's checkpoint pair reads,
+ `nothing` for a fixed-step method ([§10.2][s10-2], [D-452][d-452]). Under
+-`BS3` and `DP5` it is the proposal and the controller's memory, two `Float64`s
+-([D-461][d-461]). The
++`BS3`, `DP5` and `Rodas5P` it is the proposal and the controller's memory, two
++`Float64`s ([D-461][d-461]). The
+ derivative buffer stays out, as every step rewrites it before reading it. It
+ is legal on a consistent model. A step cut by a throw, an interrupt included, leaves the model
+ not consistent, so no state is read off it ([§13.4][s13-4], [D-441][d-441]).
+@@ -13248,8 +13308,8 @@ execution order) carries. The second is which function is running, one of
+ `y_state`, `y_feedthrough`, `x_deriv`, `s_update`, a [guard](#g-guard) (the declared function defining an
+ event's predicate), a handler, or `x_projection`. The third is the boundary phase,
+ one of the drain, the [starting estimate](#g-starting-estimate) (the length proposed
+-for a run's first step, from two evaluations of the model), integration stage *k*, the
+-arrival [sweep](#g-sweep) (one pass
++for a run's first step, from two evaluations of the model), integration stage *k*, a
++pass of an implicit method's Jacobian, the arrival [sweep](#g-sweep) (one pass
+ through the execution order), the θ = 0 validation, a localization trial,
+ projection, event round *r*, or the ticks. A service's evaluation outside any
+ boundary stands at a phase of its own, evaluation *n*, where *n* counts the
+@@ -13257,7 +13317,10 @@ evaluations on the stretch's model ([D-482][d-482]). **A restore stands at a pha
+ its own too** ([D-533][d-533]), since it runs no component and enters no other
+ phase. **The starting estimate has a phase of its own** ([§10.2][s10-2], [D-590][d-590]), which the
+ `Model` enters before the backend evaluates. A throw in its second evaluation reads
+-"starting estimate, evaluation 2", and not as a stage of the first attempt. **Inside integration the cursor also
++"starting estimate, evaluation 2", and not as a stage of the first attempt. **An
++implicit method's Jacobian has a phase of its own** ([§10.2][s10-2], [D-595][d-595]), whose
++frame reads "Jacobian pass *n*". A pass beside the state frames no throw but an
++interrupt. **Inside integration the cursor also
+ records the [attempt](#g-attempt) (one try at a substep, which the backend accepts or
+ rejects), by its ordinal in the substep** ([§10.2][s10-2], [D-452][d-452]). A
+ rendered frame names the attempt past the first alone, so a substep accepted at
+@@ -17193,8 +17256,8 @@ Authoring list above carries it.
+   past the structure step ([§13.9][s13-9], [D-434][d-434]).
+ - [`ProbeDual`](#g-probedual). The public canonical concrete probe scalar
+   ([§9.4][s9-4]).
+-- `ServiceDual`. The public scalar `trim!` and `linearize` evaluate at, a `Dual` of
+-  eight partials. Listed in `activations`, it holds the activation of both ([§14.10][s14-10],
++- `ServiceDual`. The public scalar `trim!`, `linearize` and the implicit backend's
++  Jacobian evaluate at, a `Dual` of eight partials. Listed in `activations`, it holds the activation of both ([§14.10][s14-10],
+   [D-551][d-551]).
+ - `resolve(assembly, path) → AbstractComponent`. Resolves an immediate child, a
+   container element's key segment included ([§13.3][s13-3]).
+@@ -17219,7 +17282,7 @@ Authoring list above carries it.
+ 
+   | keyword | default | meaning | owning section |
+   |---|---|---|---|
+-  | `algorithm` | `RK4()` | the integration method, `RK4()`, `Heun()`, `BS3(…)` or `DP5(…)`, bound against the state buffer at [`Model`](#g-model) construction ([D-442][d-442], [D-461][d-461], [D-589][d-589]) | [§10.2][s10-2] |
++  | `algorithm` | `RK4()` | the integration method, `RK4()`, `Heun()`, `BS3(…)`, `DP5(…)` or `Rodas5P(…)`, bound against the executor at [`Model`](#g-model) construction ([D-442][d-442], [D-461][d-461], [D-589][d-589], [D-594][d-594]) | [§10.2][s10-2] |
+   | [`h_max`](#g-h_max) | — | the longest [step](#g-step) (an integer or a `Rational` of any integer type, held as a `Rational{Int}`, [D-459][d-459]), positive and finite, required and refused as `DeploymentInvalid` when absent, in no required ratio to `Δt_base` ([D-449][d-449], [D-578][d-578]) | [§9.2][s9-2], [§10.5][s10-5] |
+   | [`Δt_base`](#g-dt_base) | `nothing` | the base tick period (an integer or a `Rational` of any integer type, held as a `Rational{Int}`, [D-459][d-459]), positive and finite, in no required ratio to `h_max` ([D-445][d-445]). When absent it is refused where an unanchored discrete component exists, derived as `gcd(pool)` where an anchor exists and none is unanchored, and unbound otherwise ([D-484][d-484]) | [§9.2][s9-2] |
+   | `h_min` | `nothing` | the step [floor](#g-floor), taking the values `h_max` takes and refused above half of `h_max`. When absent it is `h_max / 10^6`, rounded to a `1//n`, under a proposing method, and unbound under a fixed-step one, which leaves it unused ([D-460][d-460], [D-463][d-463], [D-587][d-587]) | [§10.2][s10-2], [§10.5][s10-5] |
+@@ -17234,10 +17297,12 @@ Authoring list above carries it.
+ - `RK4()` and `Heun()`. The algorithm instances the `algorithm` keyword
+   takes, each a token that carries no step ([§10.2][s10-2], [D-442][d-442],
+   [D-449][d-449]).
+-- `BS3(; reltol = 1e-3, abstol = 1e-6) → BS3` and
+-  `DP5(; reltol = 1e-3, abstol = 1e-6) → DP5`. The adaptive instances, each a token
++- `BS3(; reltol = 1e-3, abstol = 1e-6) → BS3`,
++  `DP5(; reltol = 1e-3, abstol = 1e-6) → DP5` and
++  `Rodas5P(; reltol = 1e-3, abstol = 1e-6) → Rodas5P`. The adaptive instances, each a token
+   carrying its two tolerances, which are refused as `ArgumentInvalid` unless
+-  positive and finite ([§10.2][s10-2], [D-461][d-461], [D-589][d-589]).
++  positive and finite ([§10.2][s10-2], [D-461][d-461], [D-589][d-589], [D-594][d-594]). The
++  third is implicit, for stiff models.
+ - `Model(deployment, T = Float64; chunk_size = 16) → Model{T}`. Materializes a
+   deployment at a scalar type, allocating the buffers and binding the stepper
+   ([§9.2][s9-2], [§10.2][s10-2], [D-317][d-317]).
+@@ -18228,13 +18293,13 @@ activation):
+   `init!`, `overlay!`, `apply!`, `restore!`, `run!`, `step!`, `stage!`,
+   `replay!`, `live!`, `pace!`, `margin!`, `trim!`, `linearize`, `trace`,
+   `series`, `status_series`, a `Series` called at a time, `TableBinding`,
+-  `Absolute`, `Relative`, `BS3`, `DP5`), the argument, the value in hand, its `text`
++  `Absolute`, `Relative`, `BS3`, `DP5`, `Rodas5P`), the argument, the value in hand, its `text`
+   ([D-563][d-563]), and a `reason` naming the violated constraint. `Absolute` refuses a
+   period or an offset that is not exact as `:inexact`, with the argument named,
+   and one that `Rational{Int}` cannot hold finitely as `:range` ([§8.7][s8-7], [D-459][d-459],
+   [D-469][d-469]). `Relative` refuses a count that `Int` cannot hold as `:range`, and a
+-  float or a rational as `:not_a_count`. `BS3` and `DP5` refuse a tolerance that is not
+-  positive and finite as `:range` ([D-461][d-461], [D-589][d-589]). `Model` refuses a `chunk_size` that
++  float or a rational as `:not_a_count`. `BS3`, `DP5` and `Rodas5P` refuse a tolerance that is
++  not positive and finite as `:range` ([D-461][d-461], [D-589][d-589], [D-594][d-594]). `Model` refuses a `chunk_size` that
+   is not an integer of at least 1 as `:range`. A `Bool` counts as no integer
+   here, and neither does a number past `Int`. A `Series` refuses a time outside
+   its span as `:range` ([D-553][d-553]). A `TableBinding` refusal also carries the entry
+@@ -18914,7 +18979,7 @@ own `u`, tells a trajectory-caused edge from an epoch-caused one
+ ([§10.4][s10-4]).
+ 
+ <a id="g-interpolant"></a>**interpolant** — the lazily built continuous extension over
+-the last completed [substep](#g-step), the cubic Hermite or `DP5`'s own. Localization [trial evaluations](#g-trial-evaluation) read the states
++the last completed [substep](#g-step), the cubic Hermite or, under `DP5` and `Rodas5P`, the method's own. Localization [trial evaluations](#g-trial-evaluation) read the states
+ they sweep from it. It is built only after the θ = 0 validation confirms a
+ crossing inside it, and invalidated at `t*`, where the handlers have made it
+ a lie ([§10.4][s10-4]).
+@@ -20269,6 +20334,8 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
+ [d-591]: log.md#d-591--promise-nothing-past-the-start-of-the-first-step-that-an-instant-cuts
+ [d-592]: log.md#d-592--leave-the-task-that-calls-a-paced-run-to-the-caller-and-advise-the-root-task
+ [d-593]: log.md#d-593--count-the-loops-own-thread-in-the-thread-budget
++[d-594]: log.md#d-594--ship-rodas5p-in-house-as-the-implicit-backend-for-stiff-models
++[d-595]: log.md#d-595--take-an-implicit-methods-jacobian-from-a-second-executor-at-the-services-scalar
+ [s1]: #1-introduction
+ [s10]: #10-time-and-execution
+ [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
+diff --git a/design/tools/bench/first_session.jl b/design/tools/bench/first_session.jl
+index ce3f1f82..8e27004a 100644
+--- a/design/tools/bench/first_session.jl
++++ b/design/tools/bench/first_session.jl
+@@ -10,7 +10,7 @@ const LIMIT = 100    # ms, from `design/rules/code_rules.md`
+ # the workload's, which would read as free.
+ const SETUP = raw"""
+ using LinearAlgebra, Redstone, StaticArrays
+-import Redstone: AbstractBinding, AbstractComponent, AbstractDevice, Absolute, BS3, DP5, Deployment, Group, Heun, Library,
++import Redstone: AbstractBinding, AbstractComponent, AbstractDevice, Absolute, BS3, DP5, Rodas5P, Deployment, Group, Heun, Library,
+     Model, Simulation, StateEvent, TrimProblem, at, attach!, binding, build, checkpoint, claims, combine, descriptor,
+     detach!, gather, get_deriv, get_input, get_mode, get_output, get_state, init!, input_wires, is_input,
+     is_output, linearize, local_wires, loop, m_init, map_input, map_output, output_wires, pace!, pause!, reads,
+@@ -120,6 +120,7 @@ const CALLS = [
+     "descriptor of a deployment" => "descriptor(Deployment(model(); h_max = 1//100))",
+     "BS3" => "s = simulation(algorithm = BS3()); init!(s, condition()); run!(s; t_end = 0.3)",
+     "DP5" => "s = simulation(algorithm = DP5()); init!(s, condition()); run!(s; t_end = 0.3)",
++    "Rodas5P" => "s = simulation(algorithm = Rodas5P()); init!(s, condition()); run!(s; t_end = 0.3)",
+     "h_max_start" => "s = simulation(h_max_start = 1//1000, algorithm = BS3()); init!(s, condition()); run!(s; t_end = 0.3)",
+     "Heun" => "s = simulation(algorithm = Heun()); init!(s, condition()); run!(s; t_end = 0.3)",
+     "land_at" => "init!(sim, condition(); land_at = 0:0.1:0.3); run!(sim; t_end = 0.3)",
+diff --git a/docs/src/api.md b/docs/src/api.md
+index 398af863..51dc3393 100644
+--- a/docs/src/api.md
++++ b/docs/src/api.md
+@@ -74,6 +74,7 @@ RK4
+ Heun
+ BS3
+ DP5
++Rodas5P
+ Model
+ StepHooks
+ NoHooks

@@ -1,0 +1,6 @@
+Test Summary:  | Pass  Total  Time
+copies Float64 |    9      9  0.9s
+Float64 copy groups: Tuple{DataType, Int64}[(Rational{Int64}, 2), (Float32, 2), (Bool, 4), (StopFlag, 1), (Float64, 9), (Float64, 13), (Int64, 2), (Int8, 3)]
+Test Summary:                                            | Pass  Total  Time
+copies ForwardDiff.Dual{Redstone.ServiceTag, Float64, 8} |    9      9  0.3s
+Dual copy groups: Tuple{DataType, Int64}[(Rational{Int64}, 2), (ForwardDiff.Dual{Redstone.ServiceTag, Float64, 8}, 9), (Float32, 2), (Bool, 4), (StopFlag, 1), (Float64, 13), (Int64, 2), (Int8, 3)]
