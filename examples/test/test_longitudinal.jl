@@ -499,6 +499,19 @@ _test_longitudinal_autopilot(solution, linearization) = @testset "chapter 5: the
         @test Dict(row.path => row.Δt for row in slower)["cascade/h_ctl"] == 0.2
     end
 
+    @testset "chapter 5: the attitude loop stops integrating on the side where the pitch-rate loop is on its limit, and on that side alone (§13.7, D-601)" begin
+        # The cascade alone, its attitude reference zero. A pitch rate of 3 rad/s either way puts the
+        # pitch-rate loop on the limit that opposes it, whatever the attitude error of 0.1 rad.
+        for q_meas in (-3.0, 3.0), θ_meas in (-0.1, 0.1)
+            sim = Simulation(RedstoneExamples.cascade(); loop_deployment...)
+            init!(sim, set(u = (; h_ref = 1000.0, h_meas = 1000.0, V_ref = 50.0, V_meas = 50.0, θ_meas, q_meas)))
+            step!(sim; t_plus = 1//10)
+            @test Redstone.signal(sim, "", :δe) == sign(q_meas) * 0.5    # nose up, against a nose-down rate, is negative
+            u_int = state(sim, "θ_ctl").u_int
+            @test sign(-θ_meas) == sign(-q_meas) ? u_int == 0.0 : sign(u_int) == sign(-θ_meas)
+        end
+    end
+
     @testset "chapter 5: the pitch-rate loop ticks at 200 Hz, the attitude loop at 50 Hz, the altitude and airspeed loops at 10 Hz (§6.3)" begin
         # Each loop changes on its own grid and not only on the next coarser one. The log holds a
         # boundary every 2.5 ms, so half the boundaries fall between the base ticks, and the

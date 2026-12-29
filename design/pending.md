@@ -12,16 +12,6 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **The faults that the docstring pass found.** One is left of six, each reproduced by a probe on
-  2026-12-29. They come first because one concerns chapters 5, 6 and 9 of the tutorial, which the user has yet
-  to review.
-  - **The tutorial's cascade passes a code of the wrong sign** from `q_ctl` to `θ_ctl`. `q_ctl` has negative
-    gains, so it publishes `-1` where its reference is too high, and `θ_ctl` then blocks the error that
-    recovers. The wire stands in `cascade` of `examples/src/longitudinal.jl` and in chapters 5 and 6. No logged
-    boundary of the tutorial's flights has `q_ctl` on its limit, where its command peaks at 0.084 rad of 0.5.
-    The user ruled the cure on 2026-12-29. `q_ctl` is designed with positive gains, and its command is negated
-    before it reaches the elevator, so its code needs no change. The standby's `δe_track` is then negated on its
-    way to `q_ctl`, and `cruise` starts the integral term of `q_ctl` at `-δe`. Not started.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

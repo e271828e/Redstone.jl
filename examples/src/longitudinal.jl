@@ -240,13 +240,15 @@ measurements `h_meas`, `θ_meas`, `q_meas` and `V_meas`, and publishes `δe` and
 
 Each controller gates its integral on the `saturated` code of the controller
 inside it, which the two innermost do not have. While its path is free, a
-controller back-calculates against its own limits.
+controller back-calculates against its own limits. Every gain is positive, so a
+code names the same side for both controllers it joins. The pitch-rate loop
+commands nose up, and `to_elevator` negates that command into `δe`.
 
 `standby = true` adds the flag `engaged` and the tracking reference of
 `pid_anti_windup.md` section 11, so that the cascade not in command follows the
 command in force: each outer controller tracks the measured variable of the loop
-inside it, and the two innermost track the inputs `δe_track` and `δt_track`,
-which the cascade then also takes. Every `Tt` is 0.02 s. The gains and the
+inside it, and the two innermost track the inputs `δe_track`, negated, and
+`δt_track`, which the cascade then also takes. Every `Tt` is 0.02 s. The gains and the
 limits are `longitudinal_aircraft.md` section 4.
 """
 function cascade(; standby = false)
@@ -254,18 +256,22 @@ function cascade(; standby = false)
     pid(; gains...) = DiscretePID(; gains..., Tt = 0.02, follow...)
     # with standby, the outer controllers also read the inner measurements, and three faces join
     θ_readers, q_readers = standby ? (("θ_ctl/y", "h_ctl/v"), ("q_ctl/y", "θ_ctl/v")) : ("θ_ctl/y", "q_ctl/y")
-    standby_wires = standby ? ("δe_track" => "q_ctl/v", "δt_track" => "V_ctl/v",
+    standby_wires = standby ? ("δe_track" => "from_elevator/u", "δt_track" => "V_ctl/v",
                                "engaged" => ("h_ctl/engaged", "θ_ctl/engaged", "q_ctl/engaged", "V_ctl/engaged")) : ()
+    tracking_wires = standby ? ("from_elevator/y" => "q_ctl/v",) : ()
+    # a positive elevator pitches down, so the pitch-rate loop's nose-up command is negated on its way out
+    negations = standby ? (to_elevator = Fn{Float64}(-), from_elevator = Fn{Float64}(-)) : (; to_elevator = Fn{Float64}(-))
     Group((; h_ctl = pid(Kp = 0.01, Ki = 0.001, u_min = -0.26, u_max = 0.26, saturation = AsPort()),
              θ_ctl = pid(Kp = 2.0, Ki = 0.5, u_min = -0.5, u_max = 0.5, saturation = AsPort()),
-             q_ctl = pid(Kp = -0.2, Ki = -0.4, u_min = -0.5, u_max = 0.5),
-             V_ctl = pid(Kp = 0.2, Ki = 0.05, u_min = 0.0, u_max = 1.0));
+             q_ctl = pid(Kp = 0.2, Ki = 0.4, u_min = -0.5, u_max = 0.5),
+             V_ctl = pid(Kp = 0.2, Ki = 0.05, u_min = 0.0, u_max = 1.0), negations...);
           input_wires = ("h_ref" => "h_ctl/r", "h_meas" => "h_ctl/y", "θ_meas" => θ_readers, "q_meas" => q_readers,
                          "V_ref" => "V_ctl/r", "V_meas" => "V_ctl/y", standby_wires...),
           # outermost first, each controller's gate on the one inside it
-          local_wires = ("h_ctl/u" => "θ_ctl/r", "θ_ctl/u" => "q_ctl/r",
-                         "θ_ctl/saturated" => "h_ctl/saturation", "q_ctl/saturated" => "θ_ctl/saturation"),
-          output_wires = ("q_ctl/u" => "δe", "V_ctl/u" => "δt"),
+          local_wires = ("h_ctl/u" => "θ_ctl/r", "θ_ctl/u" => "q_ctl/r", "q_ctl/u" => "to_elevator/u",
+                         "θ_ctl/saturated" => "h_ctl/saturation", "q_ctl/saturated" => "θ_ctl/saturation",
+                         tracking_wires...),
+          output_wires = ("to_elevator/y" => "δe", "V_ctl/u" => "δt"),
           sample_times = (h_ctl = Relative(sensor_multipliers.air_data), θ_ctl = Relative(sensor_multipliers.ins),
                           q_ctl = Relative(sensor_multipliers.imu), V_ctl = Relative(sensor_multipliers.air_data)))
 end
@@ -321,13 +327,13 @@ The initial condition of `autopilot` at the trim triple `solution`: the
 references at 1000 m and 50 m/s, the plant's trim pitch angle beside its
 default level state, and the integral terms of the three controllers that
 command a nonzero trim value, the altitude loop's pitch angle, the pitch-rate
-loop's elevator and the airspeed loop's throttle. `yf` sits at its fixed point,
+loop's elevator, negated, and the airspeed loop's throttle. `yf` sits at its fixed point,
 the measurement. `longitudinal_aircraft.md`, section 4.
 """
 cruise(solution) = combine(set(u = (h_ref = 1000.0, V_ref = 50.0)),
                            at("plant", set(x = (θ = solution.θ,))),
                            at("cascade/h_ctl", set(s = (u_int = solution.θ, yf = 1000.0))),
-                           at("cascade/q_ctl", set(s = (u_int = solution.δe, yf = 0.0))),
+                           at("cascade/q_ctl", set(s = (u_int = -solution.δe, yf = 0.0))),
                            at("cascade/V_ctl", set(s = (u_int = solution.δt, yf = 50.0))))
 
 """

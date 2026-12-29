@@ -278,13 +278,14 @@ code of the PID inside them:
 
 | Loop | Rate | Reads | Commands | `Kp`, `Ki` | Limits |
 |---|---|---|---|---|---|
-| pitch rate | 200 Hz | `q_meas` | elevator | −0.2, −0.4 | ±0.5 rad |
+| pitch rate | 200 Hz | `q_meas` | elevator, negated | 0.2, 0.4 | ±0.5 rad |
 | pitch attitude | 50 Hz | `θ_meas` | pitch rate | 2.0, 0.5 | ±0.5 rad/s |
 | altitude | 10 Hz | `h_meas` | pitch attitude | 0.01, 0.001 | ±0.26 rad |
 | airspeed | 10 Hz | `V_meas` | throttle | 0.2, 0.05 | 0 to 1 |
 
-The signs follow `Cmδe < 0`: a positive elevator pitches down, so the
-innermost gains are negative. The inner loop's crossover sits near the
+Every gain is positive, so a larger command raises what its loop measures.
+The pitch-rate loop commands nose up. A positive elevator pitches down, since
+`Cmδe < 0`, so the group negates that command into `δe`. The inner loop's crossover sits near the
 short period's frequency, where `|24.5 Kp| ≈ 5 rad/s`, and each outer loop
 is slower by a factor of three to ten, the usual spacing that lets each be
 designed as if the loop inside it were ideal. The altitude loop closes
@@ -294,7 +295,8 @@ the loop's bandwidth is about 0.5 rad/s.
 Each outer PID's `saturation` is wired from the PID inside it. The attitude
 loop reads the rate loop's `saturated` code and the altitude loop the
 attitude loop's, so an outer integrator stops winding when the inner
-command is on its limit. The two innermost PIDs leave `saturation` at its default,
+command is on its limit. A code names a side of the inner command, and with
+positive gains the outer command moves it to that same side. The two innermost PIDs leave `saturation` at its default,
 since no path reports a code to them,
 and back-calculate against their own limits. The chain stays inside the
 group. What crosses its boundary is the references, the measurements, with standby
@@ -311,7 +313,8 @@ limit and back. With every noise off the three read 2.20, 2.24 and 2.98 s.
 `cascade(standby = true)` gives each PID the ports `engaged` and `v`, the tracking
 reference of `pid_anti_windup.md` section 11, so that a cascade not in
 command follows the command in force. The two innermost controllers track
-the inputs `δe_track` and `δt_track`, which the group then also takes.
+the inputs `δe_track`, negated on its way in, and `δt_track`, which the group
+then also takes.
 Each outer controller tracks the measured variable of the loop inside it,
 pitch attitude for the altitude loop and pitch rate for the attitude loop.
 Every `Tt` is 0.02 s, a time constant in seconds whatever the controller's
@@ -329,7 +332,7 @@ which equals `θ`, the rate reference is the attitude loop's output, which
 equals `q = 0`, and `V_ref = V`. With `b = 1` and `Kd = 0` the law
 `u = Kp (b r − y) + u_int − Kd d` reduces to `u = u_int`, so a PID sits still
 only if its integral term already holds the trim value of what it commands. The
-altitude loop's is seeded at `θ`, the pitch-rate loop's at `δe` and the
+altitude loop's is seeded at `θ`, the pitch-rate loop's at `-δe` and the
 airspeed loop's at `δt`; the attitude loop commands a pitch rate, zero at
 trim, and keeps its default. Without the
 seeds the rate loop would command zero elevator, the actuator would slew

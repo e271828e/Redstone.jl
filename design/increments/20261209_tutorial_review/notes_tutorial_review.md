@@ -388,3 +388,11 @@ built page, and none moved.
 The user closed the chapter the same day, with chapters 1 and 2. The
 baseline moved to `d1050b7d`, the last commit of the three chapters'
 pages.
+
+### Chapters 5 and 6, ahead of their review, 2026-12-29
+
+The cascade's pitch-rate loop has positive gains, and its command is negated on
+its way to the elevator, by the user's ruling. With negative gains its saturation
+code had the wrong sign for the attitude loop. The flights are bit-identical.
+The inspector's hosted cascade lags until its next pin bump, as R41 accepts.
+Chapter 4's pitch hold keeps its negative gains until its review.

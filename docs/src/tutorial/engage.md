@@ -49,30 +49,38 @@ measured variable, which is the command that would reproduce the present
 flight. The altitude loop follows the measured pitch angle, and the attitude
 loop the measured pitch rate.
 
+The pitch-rate loop commands nose up, and `δe_track` is an elevator command. So a
+second `Fn`, `from_elevator`, negates `δe_track` on its way in, as `to_elevator`
+negates the command on its way out.
+
 The function is chapter 5's with one keyword. With `standby = false` it builds
 chapter 5's cascade, wire for wire.
 
 ```@example engage
 import Redstone: Group, Relative
-import Redstone.Library: DiscretePID, AsPort
+import Redstone.Library: DiscretePID, AsPort, Fn
 
 function cascade(; standby = false)
     follow = standby ? (engaged = AsPort(), v = AsPort()) : (;)
     pid(; gains...) = DiscretePID(; gains..., Tt = 0.02, follow...)
     # with standby, the outer controllers also read the inner measurements, and three faces join
     θ_readers, q_readers = standby ? (("θ_ctl/y", "h_ctl/v"), ("q_ctl/y", "θ_ctl/v")) : ("θ_ctl/y", "q_ctl/y")
-    standby_wires = standby ? ("δe_track" => "q_ctl/v", "δt_track" => "V_ctl/v",
+    standby_wires = standby ? ("δe_track" => "from_elevator/u", "δt_track" => "V_ctl/v",
                                "engaged" => ("h_ctl/engaged", "θ_ctl/engaged", "q_ctl/engaged", "V_ctl/engaged")) : ()
+    tracking_wires = standby ? ("from_elevator/y" => "q_ctl/v",) : ()
+    # a positive elevator pitches down, so the pitch-rate loop's nose-up command is negated on its way out
+    negations = standby ? (to_elevator = Fn{Float64}(-), from_elevator = Fn{Float64}(-)) : (; to_elevator = Fn{Float64}(-))
     Group((; h_ctl = pid(Kp = 0.01, Ki = 0.001, u_min = -0.26, u_max = 0.26, saturation = AsPort()),
              θ_ctl = pid(Kp = 2.0, Ki = 0.5, u_min = -0.5, u_max = 0.5, saturation = AsPort()),
-             q_ctl = pid(Kp = -0.2, Ki = -0.4, u_min = -0.5, u_max = 0.5),
-             V_ctl = pid(Kp = 0.2, Ki = 0.05, u_min = 0.0, u_max = 1.0));
+             q_ctl = pid(Kp = 0.2, Ki = 0.4, u_min = -0.5, u_max = 0.5),
+             V_ctl = pid(Kp = 0.2, Ki = 0.05, u_min = 0.0, u_max = 1.0), negations...);
           input_wires = ("h_ref" => "h_ctl/r", "h_meas" => "h_ctl/y", "θ_meas" => θ_readers, "q_meas" => q_readers,
                          "V_ref" => "V_ctl/r", "V_meas" => "V_ctl/y", standby_wires...),
           # outermost first, each controller's gate on the one inside it
-          local_wires = ("h_ctl/u" => "θ_ctl/r", "θ_ctl/u" => "q_ctl/r",
-                         "θ_ctl/saturated" => "h_ctl/saturation", "q_ctl/saturated" => "θ_ctl/saturation"),
-          output_wires = ("q_ctl/u" => "δe", "V_ctl/u" => "δt"),
+          local_wires = ("h_ctl/u" => "θ_ctl/r", "θ_ctl/u" => "q_ctl/r", "q_ctl/u" => "to_elevator/u",
+                         "θ_ctl/saturated" => "h_ctl/saturation", "q_ctl/saturated" => "θ_ctl/saturation",
+                         tracking_wires...),
+          output_wires = ("to_elevator/y" => "δe", "V_ctl/u" => "δt"),
           sample_times = (h_ctl = Relative(sensor_multipliers.air_data), θ_ctl = Relative(sensor_multipliers.ins),
                           q_ctl = Relative(sensor_multipliers.imu), V_ctl = Relative(sensor_multipliers.air_data)))
 end
@@ -150,11 +158,11 @@ The tracking wires run backwards, from the switches to the cascade. Follow
 the elevator's wire round its ring before you build.
 
 1. The cascade's `δe` is the command `u` of its innermost controller, the
-   pitch-rate PID.
+   pitch-rate PID, negated by `to_elevator`.
 2. `select_δe` passes that command from `in1` to its output while the
    autopilot is engaged.
 3. The group publishes the output as `δe`, and the tracking wire takes it
-   back to the same PID, as its tracking input `v`.
+   back to the same PID, through `from_elevator`, as its tracking input `v`.
 
 Such a ring is what Simulink calls an algebraic loop when every output on
 it follows its input within the instant. The build refuses one, as the
@@ -163,9 +171,9 @@ An output from [`y_state`](@ref) follows no input. An output from
 [`y_feedthrough`](@ref) follows every input, except those its component
 marks [`NoFeedthrough`](@ref).
 
-Go round the ring with that rule. The switch computes its output in
-`y_feedthrough` and marks nothing, so `δe` follows the cascade's command
-within the instant. The PID computes `u` in `y_feedthrough` too, and its
+Go round the ring with that rule. The switch and the two `Fn`s compute their
+outputs in `y_feedthrough` and mark nothing, so what reaches `v` follows the PID's
+command within the instant. The PID computes `u` in `y_feedthrough` too, and its
 [`u_types`](@ref) marks the tracking input.
 
 ```@example engage
@@ -241,7 +249,7 @@ import Redstone: series, reads, get_output, get_input
 flight = series(sim, reads(δe_pilot = get_input("", "δe_pilot"), engage = get_input("", "engage"),
                            engaged = get_output("selection/latch"),
                            δe = get_output("selection/select_δe"), δt = get_output("selection/select_δt"),
-                           δe_auto = get_output("cascade/q_ctl", :u), δt_auto = get_output("cascade/V_ctl", :u),
+                           δe_auto = get_output("cascade", :δe), δt_auto = get_output("cascade", :δt),
                            h = get_output("", "h")))
 first_time(flags) = flight.t[findfirst(flags)]
 

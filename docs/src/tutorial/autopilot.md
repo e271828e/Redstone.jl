@@ -39,7 +39,7 @@ command.
 
 | Loop | Reads | Commands | `Kp`, `Ki` | Limits |
 |:---|:---|:---|:---|:---|
-| pitch rate | `q` | elevator | −0.2, −0.4 | ±0.5 rad |
+| pitch rate | `q` | elevator, negated | 0.2, 0.4 | ±0.5 rad |
 | pitch attitude | `θ` | pitch rate | 2.0, 0.5 | ±0.5 rad/s |
 | altitude | `h` | pitch angle | 0.01, 0.001 | ±0.26 rad |
 | airspeed | `V` | throttle | 0.2, 0.05 | 0 to 1 |
@@ -47,6 +47,10 @@ command.
 The
 [aircraft's companion](https://github.com/e271828e/Redstone.jl/blob/master/design/companions/longitudinal_aircraft.md#4-the-closed-loop)
 gives the reasoning behind these numbers.
+
+Every gain is positive, so in each loop a larger command raises what the loop
+measures. The pitch-rate loop therefore commands nose up. A positive elevator
+pitches the nose down, so the command changes sign on its way to the elevator.
 
 A controller gains nothing by running faster than its measurement arrives, so
 each one runs at the rate of the sensor that feeds it. Three sensors serve the cascade. An inertial
@@ -156,13 +160,16 @@ The cascade is a group of four
 [`DiscretePID`](@ref Redstone.Library.DiscretePID)s, wired as the table says.
 The two references and the four measurements come in as faces. The command of
 each outer loop is the reference of the loop inside it. The two commands that
-leave the group are the elevator's and the throttle's.
+leave the group are the elevator's and the throttle's. The library's
+[`Fn`](@ref Redstone.Library.Fn) applies a function to one signal. Here it negates the
+pitch-rate loop's command into the elevator's.
 
 The limits bring a hazard. While an inner loop sits on its limit, the loop
 outside it sees an error it cannot remove, and its integral term keeps
 growing. Against that, a controller takes a code from the loop inside it, which
 says that the inner command is on a limit and on which side. The controller then
-ignores an error that would push further against that limit. Its keyword
+ignores an error that would push further against that limit. The sides agree because
+every gain is positive. A higher reference always raises the inner command. Its keyword
 `saturation` is that code, zero by default for a path with no limit. Given as
 [`AsPort()`](@ref Redstone.Library.AsPort), the keyword becomes an input instead,
 as any of the controller's parameters may. Each controller publishes its own code
@@ -174,19 +181,20 @@ Each controller takes its sensor's multiplier from the constant. Every entry
 is written out, the pitch-rate loop's too, although its multiplier is 1.
 
 ```@example autopilot
-import Redstone.Library: DiscretePID, AsPort
+import Redstone.Library: DiscretePID, AsPort, Fn
 
 function cascade()
     pid(; gains...) = DiscretePID(; gains..., Tt = 0.02)
     Group((; h_ctl = pid(Kp = 0.01, Ki = 0.001, u_min = -0.26, u_max = 0.26, saturation = AsPort()),
              θ_ctl = pid(Kp = 2.0, Ki = 0.5, u_min = -0.5, u_max = 0.5, saturation = AsPort()),
-             q_ctl = pid(Kp = -0.2, Ki = -0.4, u_min = -0.5, u_max = 0.5),
-             V_ctl = pid(Kp = 0.2, Ki = 0.05, u_min = 0.0, u_max = 1.0));
+             q_ctl = pid(Kp = 0.2, Ki = 0.4, u_min = -0.5, u_max = 0.5),
+             V_ctl = pid(Kp = 0.2, Ki = 0.05, u_min = 0.0, u_max = 1.0),
+             to_elevator = Fn{Float64}(-));
           input_wires = ("h_ref" => "h_ctl/r", "h_meas" => "h_ctl/y", "θ_meas" => "θ_ctl/y", "q_meas" => "q_ctl/y",
                          "V_ref" => "V_ctl/r", "V_meas" => "V_ctl/y"),
-          local_wires = ("h_ctl/u" => "θ_ctl/r", "θ_ctl/u" => "q_ctl/r",
+          local_wires = ("h_ctl/u" => "θ_ctl/r", "θ_ctl/u" => "q_ctl/r", "q_ctl/u" => "to_elevator/u",
                          "θ_ctl/saturated" => "h_ctl/saturation", "q_ctl/saturated" => "θ_ctl/saturation"),
-          output_wires = ("q_ctl/u" => "δe", "V_ctl/u" => "δt"),
+          output_wires = ("to_elevator/y" => "δe", "V_ctl/u" => "δt"),
           sample_times = (h_ctl = Relative(sensor_multipliers.air_data), θ_ctl = Relative(sensor_multipliers.ins),
                           q_ctl = Relative(sensor_multipliers.imu), V_ctl = Relative(sensor_multipliers.air_data)))
 end
@@ -287,7 +295,8 @@ Each controller's row matches its sensor's.
 A path in a [condition](@ref g-condition) reaches into nested groups, as
 `"cascade/h_ctl"` does. As in chapter 4, a controller sits still at the trim
 only if its integral term already holds what it must command. For the altitude
-loop that is the trim pitch angle, for the pitch-rate loop the trim elevator,
+loop that is the trim pitch angle, for the pitch-rate loop the trim elevator with
+its sign changed,
 and for the airspeed loop the trim throttle. The attitude loop commands a
 pitch rate, which is zero in level flight, and keeps its default. The entry
 `yf` is the state of a controller's derivative filter. Set to the value the
@@ -301,7 +310,7 @@ import Redstone: at, combine
 cruise(solution) = combine(set(u = (h_ref = 1000.0, V_ref = 50.0)),
                            at("plant", set(x = (θ = solution.θ,))),
                            at("cascade/h_ctl", set(s = (u_int = solution.θ, yf = 1000.0))),
-                           at("cascade/q_ctl", set(s = (u_int = solution.δe, yf = 0.0))),
+                           at("cascade/q_ctl", set(s = (u_int = -solution.δe, yf = 0.0))),
                            at("cascade/V_ctl", set(s = (u_int = solution.δt, yf = 50.0))))
 ```
 
