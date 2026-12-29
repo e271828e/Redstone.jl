@@ -24,7 +24,7 @@ const OFF_TICK = -1
 """Boundary zero's tick, which every gate admits."""
 const ESTABLISH = -2
 
-# Design: §13.4, §13.5, D-261, D-317.
+# Design: §13.4, §13.5, D-261, D-317, D-595.
 # Every dispatch writes the executor's one cursor, and the dispatch fields are
 # plain words. Both let the compiler merge a dispatch's clear into the next
 # one's store.

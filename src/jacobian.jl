@@ -35,7 +35,7 @@ function _copy_held!((; targets, sources)::ModeCopy)
     nothing
 end
 
-# Design: §9.4, §10.2, §14.10.
+# Design: §9.4, §10.2, §14.10, D-595.
 # `others` is untyped, so no type here names a model's modes, and a stepper compiles once
 # for all models.
 """
@@ -111,7 +111,7 @@ function _mode_copies(scratch::Executor, executor::Executor)
     values(copies)
 end
 
-# Design: §9.4, §10.2, §14.10.
+# Design: §9.4, §10.2, §14.10, D-595, D-598.
 # It evaluates the scratch alone, and so leaves the model's buffers and table as they are.
 # The caller sets the cursor's phase, and `evaluate!` counts the passes in it.
 """Write into `jacobian.matrix` the partials of the flow at `executor`'s state and clock."""

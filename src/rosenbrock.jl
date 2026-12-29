@@ -2,7 +2,7 @@
 # linear algebra. The seam, the error test, the control and the starting estimate are
 # `stepper.jl`'s, and the Jacobian `jacobian.jl`'s.
 
-# Design: §10.2, §14.10.
+# Design: §10.2, §14.10, D-594, D-595.
 """
 The stepper of the Rosenbrock method `A`, with the flow `ẋ₀` at the attempt's start, its
 derivative `ẋₜ` in time, and the `system` that the stages solve, factored with `pivots`.
@@ -29,7 +29,7 @@ end
 
 start_point(stepper::RosenbrockStepper) = (stepper.x₀, stepper.ẋ₀)
 
-# Design: §10.2, §13.4, §14.10.
+# Design: §10.2, §13.4, §14.10, D-594, D-596, D-598.
 # The first stage's evaluation comes before the Jacobian, so a throw on the values alone is
 # framed as the stage's. A start with no finite derivative, or a system with no solution,
 # is rejected before a stage could evaluate the model at a state that is not finite.
@@ -76,7 +76,7 @@ start_point(stepper::RosenbrockStepper) = (stepper.x₀, stepper.ẋ₀)
     end
 end
 
-# Design: §10.2.
+# Design: §10.2, D-594.
 # Every bundle holds `t`, so nothing says whether a stage reads it, and the difference is
 # exactly zero where none does. Its length balances the flow's curvature in time against
 # the rounding of the clock, and never passes the attempt's end.
@@ -98,7 +98,7 @@ function _time_derivative!((; ẋ₀, ẋₜ)::RosenbrockStepper, model::Model, 
     nothing
 end
 
-# Design: §10.2, D-583.
+# Design: §10.2, D-597.
 # `norm(v)·v` at rest gives `0·Inf`, though its slope is zero.
 """Put zero for each partial of `matrix` that is not finite, and report its row's state."""
 function _zero_nonfinite!(model::Model, matrix::Matrix{Float64})
@@ -110,7 +110,7 @@ function _zero_nonfinite!(model::Model, matrix::Matrix{Float64})
     nothing
 end
 
-# Design: §10.2, §11.8, D-583.
+# Design: §10.2, §11.8, D-583, D-597.
 # One such partial makes `NaN` of others in its row, so a column can blame a state that has
 # no part in it, and only the row is named. The attempts of a step are one fault.
 @noinline function _report_partial!(model::Model, row::Int, value::Float64)
@@ -119,7 +119,7 @@ end
     report_cell!(model.step_diag, NonfinitePartial(path, leaf, value, _seconds(model.executor.clock.t)))
 end
 
-# Design: §10.4.
+# Design: §10.4, D-594.
 # The method's own, of fourth order. The cubic Hermite swings far past a fast state that a
 # tick has just moved.
 @generated function dense!(stepper::RosenbrockStepper{A}, x̂, ẋ₁, θ::Float64, h′) where {A}

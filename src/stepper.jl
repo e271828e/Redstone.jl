@@ -6,7 +6,7 @@
 
 abstract type AbstractStepper end
 
-# Design: §10.2, D-442, D-449.
+# Design: §10.2, D-442, D-449, D-595.
 """The stepper `algorithm` binds to for the model of `deployment` that `executor` runs."""
 function bind_stepper end
 
@@ -80,7 +80,7 @@ function reset_stepper! end
 
 # --- the Runge–Kutta methods (§10.2, D-442, D-461) ------------------------------
 
-# Design: §10.2, D-442, D-461, D-589.
+# Design: §10.2, D-442, D-461, D-589, D-594.
 # Only generators read these, at compile time, and a generator calls only
 # methods defined above it. `b` is stated over `scale`, for the textbook rounding.
 """
@@ -142,7 +142,7 @@ _tableau(::Type{Rodas5P}) =
           (11.419903575922262, 2.8879645146136994, 72.92137995996029, 80.12511834622643,
            -52.072871366152654, -59.78993625266729, -0.15582684282751913, 4.883087185713722)))
 
-# Design: §10.2, D-461, D-589.
+# Design: §10.2, D-461, D-589, D-594.
 """
 An embedded pair's `order`, the higher of its two, its control's gains on the step's error and
 on the last accepted one's, and the attempt from which a rejection shrinks the step the most.
@@ -288,7 +288,7 @@ state. `h` is what the weights of the stages leave out, the step's length or 1.
     end
 end
 
-# Design: §10.2, D-461, D-589.
+# Design: §10.2, D-461, D-589, D-594.
 """
 Accept or reject the attempt of length `h`, the step's `attempt`-th, and set the next
 proposal.

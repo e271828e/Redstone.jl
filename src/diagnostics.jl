@@ -1637,7 +1637,7 @@ message(d::EmptyGreedyClaim) =
     "$(d.device) under $(d.binding) staked the empty remainder — every root input face is " *
     "already claimed (§11.6)"
 
-# Design: §10.2, §14.10.
+# Design: §10.2, §14.10, D-599.
 """
 A real leaf of a continuous output that never carries partials, from a stage that takes
 the state or an input that can carry them, under a method that solves with the state's
@@ -1758,7 +1758,7 @@ struct StepFloor <: Warning
     reason::Symbol      # :rejected | :budget
 end
 
-# Design: §10.2, D-583.
+# Design: §10.2, D-583, D-597.
 """
 A partial derivative that is not finite in the Jacobian an implicit method takes at an
 attempt's start `t`, read as zero there. `leaf` is the state whose derivative has it,

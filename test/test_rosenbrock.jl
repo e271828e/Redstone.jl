@@ -169,7 +169,7 @@ function tight_end(rig, t_end; h_max, kw...)
 end
 
 function test_rosenbrock()
-    @testset "`Rodas5P` is of order 5 on a stiff flow and on one that the time forces, and its dense output of order 4 (§10.2, §10.4)" begin
+    @testset "`Rodas5P` is of order 5 on a stiff flow and on one that the time forces, and its dense output of order 4 (§10.2, §10.4, D-594)" begin
         orders(errs) = [log2(errs[i] / errs[i+1]) for i in 1:length(errs)-1]
         end_errors(rig, exact, counts) =
             [maximum(abs, free_steps(rig(), 1.0 / n, n).executor.xbuf .- exact(1.0)) for n in counts]
@@ -194,7 +194,7 @@ function test_rosenbrock()
               [1.103e-5, 6.268e-7, 7.604e-8, 1.538e-8] rtol = 1e-3
     end
 
-    @testset "one step far longer than the fast state's time constant lands on the slow manifold (§10.2)" begin
+    @testset "one step far longer than the fast state's time constant lands on the slow manifold (§10.2, D-594)" begin
         for ε in (1e-4, 1e-8)
             model = free_steps(single(Kaps(ε, SVector(3.0, 1.0))), 0.05, 1)
             (fast, slow) = model.executor.xbuf
@@ -204,7 +204,7 @@ function test_rosenbrock()
         end
     end
 
-    @testset "the error tracks the tolerance on every stiff model, unforced, kicked and closed-loop (§10.2)" begin
+    @testset "the error tracks the tolerance on every stiff model, unforced, kicked and closed-loop (§10.2, D-594)" begin
         ticked = (Δt_base = 1//100, h_max = 1//100)
         cases = ((single(Kaps(1e-6)), 1.0, kaps_exact(1.0), (h_max = 10,)),
                  (single(VanDerPol(100.0)), 100.0, tight_end(single(VanDerPol(100.0)), 100.0; h_max = 1//100), (h_max = 10,)),
@@ -217,7 +217,7 @@ function test_rosenbrock()
         end
     end
 
-    @testset "the attempt loop, the Jacobian and the dense output allocate nothing, rejections included, at Float64 and at ServiceDual (§9.8, §10.2)" begin
+    @testset "the attempt loop, the Jacobian and the dense output allocate nothing, rejections included, at Float64 and at ServiceDual (§9.8, §10.2, D-594, D-595)" begin
         for T in (Float64, ServiceDual)
             deployed() = Model(everything_rig(), T; h_max = 1//20, Δt_base = 1//10,
                                algorithm = Rodas5P(reltol = 1e-9, abstol = 1e-12))
@@ -247,7 +247,7 @@ function test_rosenbrock()
         end
     end
 
-    @testset "a run at a `Dual` takes the steps and the values of its `Float64` twin, bit for bit (§9.4, §14.10)" begin
+    @testset "a run at a `Dual` takes the steps and the values of its `Float64` twin, bit for bit (§9.4, §14.10, D-598)" begin
         runs = map((Float64, D8, ServiceDual)) do T
             model = Model(kicked_rig(rate = 1e3), T; h_max = 1//10, Δt_base = 1//10,
                           algorithm = Rodas5P(reltol = 1e-6, abstol = 1e-9))
@@ -261,7 +261,7 @@ function test_rosenbrock()
         @test length(runs[1][1]) > 5 && runs[1] == runs[2] == runs[3]
     end
 
-    @testset "a run restored from a checkpoint, replayed or cut into calls publishes the original's snapshots bit for bit, through ticks, an event and rejected attempts (§2.4, §12.6, §12.7, D-452)" begin
+    @testset "a run restored from a checkpoint, replayed or cut into calls publishes the original's snapshots bit for bit, through ticks, an event and rejected attempts (§2.4, §12.6, §12.7, D-452, D-594)" begin
         # the kicked half has the rejections, the other the drain and both kinds of mode
         rig() = Group((; e = everything_rig(), k = kicked_rig(rate = 1e3, ceiling = 1.02));
                       input_wires = ("drive" => "e/drive", "frozen" => "e/frozen"))
@@ -297,7 +297,7 @@ function test_rosenbrock()
         @test same_snapshots(logged_cells(cut), cells)
     end
 
-    @testset "a tick that kicks a fast state sends no step to the floor and fires no guard past the state's range, whatever `h_max` (§10.2, §10.4)" begin
+    @testset "a tick that kicks a fast state sends no step to the floor and fires no guard past the state's range, whatever `h_max` (§10.2, §10.4, D-594)" begin
         for rate in (1e3, 1e4, 1e5), kick in (0.01, 0.1, 1.0), h_max in (1//100, 10)
             # The default floor is `h_max/10^6`, which must be shorter than `1/rate`.
             h_min = min(h_max // 10^6, 1//10^6)
@@ -320,7 +320,7 @@ function test_rosenbrock()
         @test end_error(rig(), 0.2001, exact, Rodas5P(); Δt_base = 1//100, h_max = 10) < 1
     end
 
-    @testset "a step's first rejection shrinks by its error, and each later one fivefold (§10.2, D-461)" begin
+    @testset "a step's first rejection shrinks by its error, and each later one fivefold (§10.2, D-461, D-594)" begin
         sim = Simulation(kicked_rig(kick = 1.0); Δt_base = 1//100, h_max = 1//100, algorithm = Watched(Rodas5P()))
         init!(sim)
         run!(sim; t_end = 0.5)
@@ -340,7 +340,7 @@ function test_rosenbrock()
         end
     end
 
-    @testset "a localized event on a stiff model lands on its crossing within the tolerance (§10.4)" begin
+    @testset "a localized event on a stiff model lands on its crossing within the tolerance (§10.4, D-594)" begin
         sim = Simulation(Group((; c = Kaps(1e-6), s = Stamper(-0.5), n = Fn{Float64,Float64}(-));
                                local_wires = ("c/slow" => "n/u", "n/y" => "s/sig"));
                          h_max = 10, algorithm = Rodas5P(reltol = 1e-7, abstol = 1e-10),
@@ -362,7 +362,7 @@ function test_rosenbrock()
         @test clocks[1] ≈ clocks[2] atol = 1e-6
     end
 
-    @testset "a `Source` into a fast lag keeps the order, though no partial of the clock crosses its output (§10.2)" begin
+    @testset "a `Source` into a fast lag keeps the order, though no partial of the clock crosses its output (§10.2, D-594)" begin
         exact(τ, t) = (sin(t) - τ * cos(t)) / (1 + τ^2)
         lagged(τ) = Group((; src = Source(sin), lag = FirstOrderLag(; τ, x0 = exact(τ, 0.0))); local_wires = ("src/y" => "lag/u",))
         errors(τ, counts) = [abs(only(free_steps(lagged(τ), 1.0 / n, n).executor.xbuf) - exact(τ, 1.0)) for n in counts]
@@ -383,7 +383,7 @@ function test_rosenbrock()
         end
     end
 
-    @testset "the derivative in time is exact on a flow linear in the clock, where the clock rounds the difference (§10.2)" begin
+    @testset "the derivative in time is exact on a flow linear in the clock, where the clock rounds the difference (§10.2, D-594)" begin
         model = Model(single(Flow((t, x) -> t - 1.7e9, 0.0)); h_max = 1, h_min = 1//10^9, algorithm = Rodas5P())
         init!(model; t0 = 1_700_000_000)
         integrate!(model, 1e-4)
@@ -394,7 +394,7 @@ function test_rosenbrock()
                               for d in writer_status(status, "loop").recent if d isa NonfinitePartial]
     partial_episodes(sim) = writer_status(latest(sim), "loop").totals.nonfinite_partial
 
-    @testset "a partial that is not finite is read as zero, and the run is right and warns once of each state whose derivative has one (§10.2, §11.8, D-583)" begin
+    @testset "a partial that is not finite is read as zero, and the run is right and warns once of each state whose derivative has one (§10.2, §11.8, D-597)" begin
         function finished(rig)
             sim = Simulation(rig; h_max = 1//10, algorithm = Rodas5P(reltol = 1e-6, abstol = 1e-9))
             init!(sim)
@@ -428,7 +428,7 @@ function test_rosenbrock()
         @test model.stepper.jacobian.matrix == [0.0 1.0 0.0; 0.0 0.0 0.0; 0.0 0.0 0.0]
     end
 
-    @testset "a `NonfinitePartial` episode is one report over a step's attempts and every following step with the fault, and a clean step or a door ends it (§10.2, §11.8, §12.6, D-583)" begin
+    @testset "a `NonfinitePartial` episode is one report over a step's attempts and every following step with the fault, and a clean step or a door ends it (§10.2, §11.8, §12.6, D-583, D-597)" begin
         # At rest at 0, with a bad partial at the start of every step but the third.
         gated(clean) = Simulation(single(Flow((t, x) -> clean(t) ? 0.0 : sqrt(x), 0.0));
                                   h_max = 1//10, algorithm = Rodas5P())
@@ -455,7 +455,7 @@ function test_rosenbrock()
         @test count(attempt -> !attempt[3], sim.model.stepper.attempts) > 10 && partial_episodes(sim) == 2
     end
 
-    @testset "a step with a partial read as zero allocates nothing past the first report (§9.8, §10.2)" begin
+    @testset "a step with a partial read as zero allocates nothing past the first report (§9.8, §10.2, D-597)" begin
         for T in (Float64, ServiceDual)
             model = Model(single(Drag(0.0)), T; h_max = 1//10, algorithm = Rodas5P())
             init!(model)
@@ -464,14 +464,14 @@ function test_rosenbrock()
         end
     end
 
-    @testset "a derivative that is not finite is a rejection before any partial is asked, and the floor reports the state it moves (§10.2, §13.4)" begin
+    @testset "a derivative that is not finite is a rejection before any partial is asked, and the floor reports the state it moves (§10.2, §13.4, D-594)" begin
         sim = Simulation(Group((; a = Expo(-1.0), b = Expo(NaN))); h_max = 1//10, algorithm = Rodas5P())
         init!(sim)
         err = @test_logs (:warn, r"^StepFloor") failure(() -> step!(sim))
         @test err isa StepError{NonfiniteState} && err.cause.path == "b"
     end
 
-    @testset "a throw inside a Jacobian evaluation names its component, and the stage after the Jacobian counts from the first (§13.4)" begin
+    @testset "a throw inside a Jacobian evaluation names its component, and the stage after the Jacobian counts from the first (§13.4, D-595)" begin
         sim = Simulation(Group((; a = Expo(-1.0), b = HalfDual())); h_max = 1//10, algorithm = Rodas5P())
         init!(sim, at("b", set(x = 0.25)))
         err = failure(() -> step!(sim))
@@ -496,14 +496,14 @@ function test_rosenbrock()
         @test (err.cursor.phase, err.cursor.index) == (:integrate, 2) && err.t ≈ 0.06358126895828704
     end
 
-    @testset "a model that cannot be made at a `Dual` is refused at its construction (§9.4, §10.2)" begin
+    @testset "a model that cannot be made at a `Dual` is refused at its construction (§9.4, §10.2, D-595)" begin
         rig = Group((; c = Plant(), g = TypedGain()); local_wires = ("c/y" => "g/e", "g/out" => "c/u"))
         deployment = Deployment(rig; h_max = 1//10, algorithm = Rodas5P())
         @test failure(() -> Model(deployment)) isa Exception
         @test Model(Deployment(rig; h_max = 1//10, algorithm = BS3())) isa Model
     end
 
-    @testset "a `Pinned` output of a stage that takes the state or an input is warned of under `Rodas5P` alone, and a source's is not (§9.1, §10.2)" begin
+    @testset "a `Pinned` output of a stage that takes the state or an input is warned of under `Rodas5P` alone, and a source's is not (§9.2, §10.2, D-599)" begin
         rig() = Group((; src = Source(sin), hold = Freeze{Float64}(), lag = FirstOrderLag(; τ = 1.0));
                       local_wires = ("src/y" => "hold/u", "hold/y" => "lag/u"))
         deployment = @test_logs (:warn, r"^FrozenOutput") Deployment(rig(); h_max = 1, algorithm = Rodas5P())
@@ -530,7 +530,7 @@ function test_rosenbrock()
         end
     end
 
-    @testset "a singular system is a rejection before any stage meets a state that is not finite, and the next length has another (§10.2)" begin
+    @testset "a singular system is a rejection before any stage meets a state that is not finite, and the next length has another (§10.2, D-594)" begin
         h = 1/8
         λ = inv(h * 0.21193756319429014)
         flow(t, x) = isfinite(x) ? λ * x : error("a stage ran past the singular system")
@@ -543,7 +543,7 @@ function test_rosenbrock()
         @test attempt!(model.stepper, model, h / 5)
     end
 
-    @testset "the factorization solves with row swaps, for `Float64` and `Dual` right-hand sides (§10.2)" begin
+    @testset "the factorization solves with row swaps, for `Float64` and `Dual` right-hand sides (§10.2, D-594)" begin
         for n in (1, 2, 9, 20)
             A = [sin(3.0i * j + i) for i in 1:n, j in 1:n]
             A[1, 1] = 0.0 + (n == 1)
@@ -567,7 +567,7 @@ function test_rosenbrock()
         @test end_error(single(Expo(-3.0)), 1.0, [exp(-3.0)], Rodas5P(); h_max = 1) < 1
     end
 
-    @testset "the token prints as it is spelled, compares by its tolerances and refuses one that is not positive and finite (§10.2, D-442)" begin
+    @testset "the token prints as it is spelled, compares by its tolerances and refuses one that is not positive and finite (§10.2, D-442, D-594)" begin
         @test repr(Rodas5P()) == "Rodas5P(reltol = 0.001, abstol = 1.0e-6)"
         @test Rodas5P() == Rodas5P(1e-3, 1e-6) != Rodas5P(reltol = 1e-4)
         @test only(diagnostics(failure(() -> Rodas5P(reltol = 0.0)))) isa ArgumentInvalid

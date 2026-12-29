@@ -81,7 +81,7 @@ y_state(::Brink, (; x)) = x
 x_deriv(::Brink, (; x)) = x > 0 ? -x : throw(DomainError(ForwardDiff.value(x), "below the brink"))
 
 function test_jacobian()
-    @testset "the Jacobian equals `linearize`'s `A` to the bit from boundary zero through ticks, a drain, an event, an overlay and a restore (§10.2, §14.10)" begin
+    @testset "the Jacobian equals `linearize`'s `A` to the bit from boundary zero through ticks, a drain, an event, an overlay and a restore (§10.2, §14.10, D-595)" begin
         sim = Simulation(everything_deployment())
         (; deployment, executor) = sim.model
         jacobian = StateJacobian(deployment, executor)      # one plan, for the whole run
@@ -111,7 +111,7 @@ function test_jacobian()
         @test in_step() && jacobian.matrix[2, 8] == 2.0
     end
 
-    @testset "the Jacobian follows every leaf of a vector and of a mixed cell, and every component that shares a mode type (§9.4, §10.2)" begin
+    @testset "the Jacobian follows every leaf of a vector and of a mixed cell, and every component that shares a mode type (§9.4, §10.2, D-595)" begin
         model = Model(blend_rig(); h_max = 1//20, Δt_base = 1//10)
         jacobian = StateJacobian(model.deployment, model.executor)
         init!(model, combine(set(u = (aim = SVector(8.0, 9.0),)),
@@ -124,7 +124,7 @@ function test_jacobian()
         @test rows() == (expected([11.0, 12.0, 13.0, 14.0, 6.0, 15.0], 2.0), expected([11.0, 12.0, 13.0, 14.0, 6.0, 15.0], 3.0))
     end
 
-    @testset "a model at a `Dual`, the service's or another, has the Jacobian of its values (§9.4, §14.10)" begin
+    @testset "a model at a `Dual`, the service's or another, has the Jacobian of its values (§9.4, §14.10, D-595, D-598)" begin
         deployment = everything_deployment()
         nominal = Model(deployment)
         init!(nominal, start_values())
@@ -143,7 +143,7 @@ function test_jacobian()
         end
     end
 
-    @testset "the Jacobian leaves the model as it was and allocates nothing, at Float64 and at ServiceDual (§9.8, §10.2)" begin
+    @testset "the Jacobian leaves the model as it was and allocates nothing, at Float64 and at ServiceDual (§9.8, §10.2, D-595)" begin
         deployment = everything_deployment()
         for T in (Float64, ServiceDual)
             model = Model(deployment, T)
@@ -161,7 +161,7 @@ function test_jacobian()
         end
     end
 
-    @testset "a throw in the scratch is framed at its component by the model's cursor (§13.4)" begin
+    @testset "a throw in the scratch is framed at its component by the model's cursor (§13.4, D-595)" begin
         rig = Group((; a = Expo(-1.0), b = Brink()))
         model = Model(rig; h_max = 1//10)
         jacobian = StateJacobian(model.deployment, model.executor)

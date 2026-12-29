@@ -470,7 +470,7 @@ struct DP5 <: AbstractAlgorithm
 end
 DP5(; reltol::Real = 1e-3, abstol::Real = 1e-6) = DP5(reltol, abstol)
 
-# Design: §10.2, §10.4, §13.4, §14.10, D-461, D-590.
+# Design: §10.2, §10.4, §13.4, §14.10, D-461, D-590, D-594, D-597, D-598.
 """
     Rodas5P(; reltol = 1e-3, abstol = 1e-6) -> Rodas5P
 
@@ -532,8 +532,10 @@ inside it. Give such a model a shorter `h_max`. Where the rate of the fastest st
 `h_max` passes about `1e5`, give a lower `h_min` too, since its default follows `h_max`
 and can be too long to resolve that state.
 
-Write a jump in a forcing as `t < t_s` or `t ≥ t_s`, so that a step that starts there reads
-the new value.
+A jump in a forcing belongs in a discrete component's output or in an
+[event](@ref g-state-event), which put it on a [boundary](@ref g-boundary). A stage that
+compares `t` with the instant reads the wrong side of it on one of the two steps that meet
+there.
 
 A `Model` at a `Dual` takes the steps of its `Float64` twin, since the error test reads the
 values alone. Its partials are approximate. They are not the derivative of the computed run,
@@ -772,7 +774,7 @@ function Deployment(build::Build; h_max = nothing, Δt_base = nothing, h_min = n
                bound.schedule, raised_warnings)
 end
 
-# Design: §8.2, §10.2, §14.10.
+# Design: §8.2, §10.2, §14.10, D-599.
 # The declared contract alone says it, so it derives no activation.
 """
 A `FrozenOutput` for each port of a continuous component with a real leaf that follows no
@@ -827,7 +829,7 @@ Base.hash(deployment::Deployment, seed::UInt) =
                 hash(deployment.algorithm, hash(deployment.h_max_start, hash(deployment.h_min,
                     hash(deployment.Δt_base, hash(deployment.h_max, seed)))))))))))
 
-# Design: §9.2, §10.2, D-250, D-485.
+# Design: §9.2, §10.2, D-250, D-485, D-599.
 """
     warnings(deployment::Deployment) -> Vector{Diagnostic}
 
