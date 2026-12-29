@@ -662,101 +662,14 @@ conference and found no defect.
 
 CI passed on it, in all eight jobs of the suite.
 
-The record needs nothing more of `implicit_fable_probes/`. The survey's private copy of `OrdinaryDiffEqSDIRK` 2.11.4 is kept as
+The survey's private copy of `OrdinaryDiffEqSDIRK` 2.11.4 is kept as
 `studies/survey/sdirk_2.11.4.patch`.
 
 The record of the other solution is in `studies/implicit_opus/`: its notes, its mutants, the probes of its author and its two reviews,
 and the branch `implicit_opus` as two patches on `9ef0b0f5`. The head of its notes says how to read them.
 
-## 13. The handover of what is left, 2026-12-29
+One test came from it, an attempt of `Rodas5P` against the published method in `BigFloat`. Of seven faults in the constants of `_tableau`,
+six in the tenth digit and one of `1e-4` in the weight of the error estimate, it catches all. The tests of the
+order catch the six too, and the whole file misses the last without it, which is `estimate_weight` in `mutants.py`.
 
-Written by `implicit-sandbox-opus-5` for `implicit-sandbox-opus-6`. `Rodas5P` is merged and published. What is left is to bring the
-record of the other solution, the branch `implicit_opus`, into this folder, then a test, a stale line and the scratch. Delete this
-section when that is done.
-
-### Read first, in order
-
-1. `~/.claude/CLAUDE.md`, and `AGENTS.md` at the root.
-2. Section 11 and section 12 of this file.
-3. `design/rules/code_rules.md` whole, before the test. Step 10 of `design/rules/increment_rules.md`, before the deletions.
-4. `design/increments/20261228_implicit_opus/notes_implicit_opus.md` on the branch, by `git show implicit_opus:<path>`.
-
-### The state
-
-- `origin/master` is `1d14b685`, with the gate passed and CI green. Local master is ahead by design-only commits: `6c439637` and
-  `7ac0bffb` of `redstone-design-docs-2`, `d6898efa` which closed this unit, and the commit of this note.
-- `implicit-fable` stands at local master, its worktree `../Redstone.jl-worktrees/implicit_fable` clean. The main checkout is clean and
-  on master. No run is going, and the machine lock is free.
-- `implicit_opus` stands at `294eac78` on the base `9ef0b0f5`, its worktree clean. It was never pushed.
-
-### What the user said
-
-- They asked why `implicit_opus` and its probes were kept, since "1.6 GB is nothing to sneeze at on a 256 GB SDD", and then "Can't we
-  bring the leftovers from `implicit_opus` to this increment's directory in `master`?"
-- The four steps below were proposed to them, and they answered: "Yes, but do a handover first." That clears the steps as written
-  here, the deletions included.
-- **Nothing clears a push.** Their last clearance was for `1d14b685`.
-- They have not answered whether to report the fault of `OrdinaryDiffEqSDIRK` upstream. Nobody was contacted.
-
-### The next steps
-
-Work in the worktree `implicit_fable` and bring master up by `git -C <main checkout> merge --ff-only implicit-fable`, as here. Take in
-master first if it has moved. Each step is a commit of its own.
-
-1. **The folder `studies/implicit_opus/`** in this increment's folder, about 300 kB.
-   - From the branch: `notes_implicit_opus.md`, `mutants_implicit.py` and `probes/`, out of `design/increments/20261228_implicit_opus/`.
-     Open the notes with a header that says where they come from, and that **the D-594 and D-595 they cite are the branch's own, in
-     `design.patch`, and not those of `design/log.md`**. Drop their handover section or mark it as spent.
-   - `code.patch`, from `git diff 9ef0b0f5 implicit_opus -- src test`, 91 kB.
-   - `design.patch`, the same over `design` and `docs` without the increment's folder, 44 kB.
-   - Never committed, from `../Redstone.jl-worktrees/implicit_opus_probes/`: `review/notes_review.md`, `review/mutants_review.py`,
-     `review/p*.jl` with their small logs, `closing/notes_closing.md`, `closing/c*.jl`, `closing/pair.py` and `cures.jl`, about 45 kB.
-   - Left out, as the user was told: the raw `methods/r2_*.txt`, which `results.txt` sums up, the logs, the edit scripts and the caches.
-   - Check that both patches apply to `9ef0b0f5` and give the branch's files, before the branch goes.
-   - Say in section 11 or 12 here where the folder is.
-2. **The `BigFloat` test**, into `test/test_rosenbrock.jl`. In the branch's `test/test_implicit.jl` it is the testset "a `Rodas5P`
-   attempt's end, its error estimate and the controller's three factors are the published method's", from line 188, with
-   `rosenbrock_reference` and `coupled_pair` at lines 126 to 145 and the constants `PUBLISHED_*` above them.
-   - It reads the estimate off `stepper.U[:, 8]`. This `RosenbrockStepper` keeps its stages in the tuple `k` and weighs them by the `e`
-     of `_tableau`, so that line needs the estimate from there. The rest reads the seam and should stand.
-   - Check on mutants that it catches a changed constant of `_tableau(Rodas5P)`. The second review's own five are in
-     `studies/review/combined/mutants_review.py`.
-   - Cite this log's entries. The routed files are `rosenbrock jacobian diagnostics`.
-3. **The stale line**, `design/increments/roadmap_api_audit.md`, line 333. It says that `bind_stepper` widens from `(algorithm, T, n_x)`
-   if the seam becomes public. It takes the algorithm, the deployment and the executor since D-595. The branch's wording is in its
-   diff of that file.
-4. **The deletions**, after the first step is committed and checked. All of it was looked through on 2026-12-29.
-   - `implicit_opus_probes/` (1.6 GB), `implicit_fable_probes/` (457 MB) and `implicit_review_probes/` (92 kB), all under
-     `../Redstone.jl-worktrees/`.
-   - `~/.cache/redstone-bench/9ef0b0f5ef-6cface8786-09c918b6` and `~/.cache/redstone-bench/9ef0b0f5ef-cfb1c85dda-8f515ad7`, 543 MB.
-   - The worktree and the branch `implicit_opus`. The branch is not merged, so git asks for `-D`. The user agreed to that once its record is here.
-   - The worktree and the branch `implicit-fable`, last.
-
-### Not run, and doubts
-
-- No test has run on the commits after `1d14b685`. They touch `design/` and, in `7ac0bffb`, the description in `src/descriptor.json`. The new
-  test needs the gate before the next push.
-- Whether the `BigFloat` test finds anything that the order tests and the mutants of the tableau do not was not tried.
-- The tree `implicit_opus_probes/review/scratch/site` is a clone with uncommitted edits. They were judged by the file names alone, all
-  files that the branch went on to change.
-
-### Decisions this session made itself
-
-- The rulings on the second cold review and on the closing check, in section 11.
-- The tie of the two scalars in `attempt!` was dropped, on the discard counts.
-- The break-even in the docstring stands for a run whose ticks move the fast state hard at first and hardly later.
-
-### Traps
-
-- `locked.sh` is in `implicit_fable_probes/combined/` and goes with it. Take the lock first, or copy the script.
-- The shell of a session whose folder is deleted stops working. The successor starts in the main checkout for that reason.
-- A script of timings that runs for the first time under the lock is tried with a zero span before.
-
-### The other sessions
-
-- `julia-114-2` was told that one design-only commit would follow and no push. It plans commits to `test/test_trace.jl` and
-  `test/test_devices.jl`, gates them on top of master, and asks that nobody push without asking it. Tell it of the new test, whose gate
-  can be the same. Its worktrees are `split_test_functions` and `julia-114`.
-- `redstone-design-docs-2` commits text to local master. Its two commits are not cleared for a push.
-- `mac-m4-2` has had no contact with this unit. `flat_gap`, `tutorial_baseline`, `streamline-handover` and `~/.cache/redstone-mutants` belong to others.
-- `implicit-sandbox-fable-3` and `implicit-sandbox-opus-4` are closed, and nothing is owed to them.
+The scratch of both solutions, their caches of `redstone-bench`, and their worktrees and branches are gone.
