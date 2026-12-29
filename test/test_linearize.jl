@@ -276,7 +276,7 @@ shy_taps() = taps(x = (v = get_state("lag", :v), w = get_state("shy", :w)), u = 
 shy_last_taps() = taps(x = (; (Symbol(:q, i) => get_state("bank/s$i", :q) for i in 1:8)...,
                             w = get_state("shy", :w)))
 
-function test_linearize()
+function linearize_operating_point()
     @testset "a throw of model code in the round or a pass is a `StepError` under host `:linearize` (§13.4, §14.10)" begin
         at_lag(v) = combine(set(u = (in = 0.0,)), at("lag", set(x = (v = v,))))
         for (v, cursor) in ((-20.0, CursorFrame("lag", :y_state, :round, 1)),
@@ -517,7 +517,9 @@ function test_linearize()
             @test iszero(whole.A[states, others]) && iszero(whole.C[states, others])
         end
     end
+end
 
+function linearize_taps_and_seeds()
     @testset "indexed taps on vector leaves, on both sides (§14.10, D-276)" begin
         # ω = 2, ζ = 0.1, k = 2: `u = -k·qin₁ = -1`, `power = u·q₂`, so
         # ∂power/∂q₂ = u and ∂power/∂qin₁ = -k·q₂.
@@ -653,7 +655,9 @@ function test_linearize()
         @test d isa TapResolution && d.reason === :unseedable && d.field === :in &&
               isempty(d.step) && d.declared === UnitFV && isempty(d.pinning)
     end
+end
 
+function linearize_held_cells()
     @testset "the default operating point lifts a root input to the seeded cell leaf by leaf, calling no constructor (§14.10, §7.1, D-507)" begin
         # `LeafPose` has no `convert` between its scalar instantiations, and
         # none is needed: the checkpoint's value enters the seeded cell as the
@@ -752,7 +756,9 @@ function test_linearize()
                                                                u = (in = get_input("", "in[1]"),))))))
         @test d isa ReadResolution && d.reason === :not_indexable && d.declared === BoundedPair{Float64}
     end
+end
 
+function linearize_tap_sets()
     @testset "resolution collects every tap violation into one refusal (§14.10, §13.1)" begin
         sim = Simulation(lin_vector(); h_max = 1//10)
         init!(sim, lin_vector_point())
@@ -877,7 +883,9 @@ function test_linearize()
         @test taps(x = θ) != taps(u = θ) && taps(x = θ) != taps(x = θ, y = θ)
         @test length(unique([lin_taps(), lin_taps(), taps()])) == 2
     end
+end
 
+function linearize_mounts_and_clock()
     @testset "a mounted tap set linearizes what the flat world does (§14.10, D-277)" begin
         flat = linearize(Simulation(lin_pend(); h_max = 1//10), lin_taps(); about = lin_point())
         mounted = linearize(Simulation(rig_lin_pend(); h_max = 1//10), at("rig", lin_taps());
@@ -959,7 +967,9 @@ function test_linearize()
                                   about = set(u = (in = 0.0,)), t0 = t₀)
         @test linearization.y₀[1] === -linearization.ẋ₀[1] === 1.330442639634298
     end
+end
 
+function linearize_labeled_form()
     @testset "the labeled form holds the same arrays under the tap labels (§14.10, D-475)" begin
         sim = Simulation(lin_pend(); h_max = 1//10)
         init!(sim, lin_point())
@@ -1008,4 +1018,13 @@ function test_linearize()
         @test count("`labeled` comes from the ComponentArrays package — load it with " *
                     "`import ComponentArrays` beside Redstone", output) == 1
     end
+end
+
+function test_linearize()
+    linearize_operating_point()
+    linearize_taps_and_seeds()
+    linearize_held_cells()
+    linearize_tap_sets()
+    linearize_mounts_and_clock()
+    linearize_labeled_form()
 end
