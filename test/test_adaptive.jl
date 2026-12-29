@@ -139,7 +139,7 @@ end
 # A ramp that resets every 0.1 s, faster than any bound the tests give a step.
 restless() = Group((; b = Bouncer(1.0, 0.1), u = Plant()); input_wires = ("in" => "u/u",))
 
-function test_adaptive()
+function adaptive_accuracy()
     @testset "a recording replayed from a checkpoint taken mid-run, through rejected attempts, publishes the original's snapshots bit for bit (§10.2, §12.6, §12.7, D-452, D-461)" begin
         for algorithm in (BS3(reltol = 1e-6, abstol = 1e-9), DP5(reltol = 1e-9, abstol = 1e-12))
             # A counter due every 3/32 s, several steps to each tick under the
@@ -249,7 +249,9 @@ function test_adaptive()
             @test allocated_bytes(dense!, stepper, x̂, ẋ₁, 0.3, h_short) == 0
         end
     end
+end
 
+function adaptive_controller()
     @testset "a handler's reset raises the notice, and the step after it is controlled by the integral gain alone (§10.2, D-452, D-461)" begin
         sim = Simulation(single(Recharger()); h_max = 1//4, h_min = 1//2^20,
                          algorithm = Watched(BS3(reltol = 1e-6, abstol = 1e-9)))
@@ -314,7 +316,9 @@ function test_adaptive()
             @test count(>(0.3), later) > 5 && all(ratio -> 0.2 ≤ ratio < 0.9, later)
         end
     end
+end
 
+function adaptive_steps_and_events()
     @testset "a localized event fires at its crossing, and its t* ends a substep and never the step, which closes at the end it opened with (§10.4, D-460, D-577, D-582)" begin
         # The stamper crosses at 0.315, on a linear trajectory the method integrates
         # exactly. Past the first few steps each is 1/40 s, the one that crosses too.
@@ -371,7 +375,9 @@ function test_adaptive()
         @test history.u == (history.t .> t)
         @test sim.model.steps ≥ 10
     end
+end
 
+function adaptive_floor_and_budget()
     @testset "the floor accepts what the error test refuses, the budget sends a step there, and either warns once an episode (§10.2, Appendix C, D-460, D-583)" begin
         # A step at rest is exact and `h_max` long. The input after it asks for a
         # tolerance no step of at least `h_min` meets: every step from there is taken at
@@ -469,7 +475,9 @@ function test_adaptive()
         @test !attempt!(stepper, model, 10.0)
         @test end_point(stepper)[1] == Inf && stepper.control.proposal == 0.2 * 10.0
     end
+end
 
+function adaptive_duals_and_restores()
     @testset "a Dual run takes the steps the Float64 run takes, the error over the values alone (§9.4, §14.10, D-461)" begin
         for algorithm in (BS3(reltol = 1e-6, abstol = 1e-9), DP5(reltol = 1e-6, abstol = 1e-9))
             clocks = map((Float64, D8)) do T
@@ -512,7 +520,9 @@ function test_adaptive()
         step!(again; t_until = 3/8)
         @test same_snapshots(logged_cells(again), logged_cells(sim))
     end
+end
 
+function adaptive_shaping()
     @testset "the shaping rule: equal division to the next due instant, clamped into [h_min, h_max], the count capped at the floor (§10.2, §10.5, D-460)" begin
         model = Model(Group((; r = BareRamp())); h_max = 1//2, h_min = 1//10, algorithm = BS3())
         init!(model)
@@ -659,7 +669,9 @@ function test_adaptive()
         @test all(f -> length(f) == 2 && all(h -> isapprox(h, 1.5e-3; atol = 1e-15), f), quiet(loose)[2:end])
         @test maximum(reduce(vcat, loose)) ≤ Float64(h_max)
     end
+end
 
+function adaptive_parameters()
     @testset "an absent h_min is h_max / 10^6 rounded to 1//n under a proposing method, held as if given, and nothing under a fixed-step one (§9.2, D-587)" begin
         feedback_build = build(feedback_model())
         deployed(; kw...) = Deployment(feedback_build; algorithm = BS3(), kw...)
@@ -835,7 +847,16 @@ function test_adaptive()
         @test sprint(show, deployment) == "Deployment(BS3(reltol = 0.001, abstol = 1.0e-6), " *
                                           "h_max = 1//400, h_min = 1//100000, h_max_start = 1//1000)"
     end
+end
 
+function test_adaptive()
+    adaptive_accuracy()
+    adaptive_controller()
+    adaptive_steps_and_events()
+    adaptive_floor_and_budget()
+    adaptive_duals_and_restores()
+    adaptive_shaping()
+    adaptive_parameters()
     test_first_step()
     test_dormand_prince()
 end
