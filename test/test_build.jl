@@ -2614,8 +2614,10 @@ const SCALAR_FREE_LAYER = Tuple(fn for fn in DECLARATION_LAYER
                                 if fn ∉ (declarations, contract_at, _workspace,
                                          at_component, invoke_declaration))
 
+# Counts those that hold code. Julia 1.14 leaves an empty one for each type that a
+# dynamic call passes to a `@nospecialize` argument.
 specialization_counts(fns = DECLARATION_LAYER) =
-    [nameof(fn) => sum(count(Returns(true), Base.specializations(m))
+    [nameof(fn) => sum(count(instance -> isdefined(instance, :cache), Base.specializations(m))
                        for m in methods(fn))
      for fn in fns]
 
