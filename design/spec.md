@@ -17169,9 +17169,10 @@ For periphery authors and consumers:
   `unblock!` override or timeouts. Voluntary exit is returning. There are
   three canonical shapes. Timer-poll sleeps, polls and stages. Source-driven
   blocks on your socket, and `unblock!` closes it. Boundary-driven calls
-  `wait_next_snapshot`, gathers and sends, and needs no `unblock!`. A send still under way at the stop leaves
-  the final snapshot unsent, so a device that must send it reads `latest(handle)` once
-  more after its loop. A device that does
+  `wait_next_snapshot`, gathers and sends, and needs no `unblock!`. A loop still
+  sending an earlier snapshot at the stop exits without the final one. A device that
+  must send it reads `latest(handle)` once `running` is `false`, before `loop`
+  returns, and sends it if its `counter` is newer. A device that does
   both reads and sends on separate sockets, since an `unblock!` that closes the
   sending one cuts the final snapshot ([D-602][d-602]). A forgotten predicate check
   surfaces as `DeviceJoinTimeout` with your device's name. A stall surfaces as
