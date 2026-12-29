@@ -170,11 +170,19 @@ root_base(u) = set(u = (in = u,))
 # Two functions, since Julia 1.13 miscompiles one past 10,000 basic blocks
 # (llvm/llvm-project#138208).
 function test_trim()
-    _test_trim_1()
-    _test_trim_2()
+    trim_throws()
+    trim_solves()
+    trim_descent()
+    trim_clock_and_outcomes()
+    trim_problem_checks()
+    trim_box_and_setup()
+    trim_commit()
+    trim_evaluations()
+    trim_doors()
+    trim_mounts()
 end
 
-function _test_trim_1()
+function trim_throws()
     @testset "a throw of model code in each evaluation of the search is a `StepError` under host `:trim` (§13.4, §14.8)" begin
         cases = ((RootLag(), 0.0, -20.0, DomainError, CursorFrame("c", :y_state, :round, 1)),
                  (RootLag(), 0.0, -1.0, DomainError, CursorFrame("c", :x_deriv, :evaluation, 1)),
@@ -252,7 +260,9 @@ function _test_trim_1()
             trim!(sim, kick_problem))) isa ErrorException
         @test lifecycle(sim) === :initialized && state(sim, "c") === (v = 5.0,)
     end
+end
 
+function trim_solves()
     @testset "a one-step linear problem solves, commits and reads back (§14.7, §14.8)" begin
         sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         report = trim!(sim, u_problem(); baseline = pend_base(), t0 = 0.25)
@@ -365,7 +375,9 @@ function _test_trim_1()
         @test world(live) == before
         @test lifecycle(live) === :initialized
     end
+end
 
+function trim_descent()
     @testset "a step that raises the residual is rejected and retried under more damping (§14.8)" begin
         # The full step from 3 lands near -9.5, where `atan` is larger in magnitude
         # than at 3, so the first trial is rejected. Each rejection costs an
@@ -498,7 +510,9 @@ function _test_trim_1()
             @test lifecycle(sim) === :built
         end
     end
+end
 
+function trim_clock_and_outcomes()
     @testset "the search runs with the clock at `t0`, as the commit does, which keeps the origin exact (§14.8, D-457, D-458)" begin
         # `q̇ = -t·q² + u` at `q = 1` holds still at `u = t`, a point only the clock names.
         problem() = TrimProblem(guess = (u = 0.5,), lower = (u = -Inf,), upper = (u = Inf,),
@@ -640,7 +654,9 @@ function _test_trim_1()
         @test no.committed_checks === nothing
         @test lifecycle(forced) === :built
     end
+end
 
+function trim_problem_checks()
     @testset "equal problems compare and hash equal, their read sets built apart (§14.7)" begin
         posed(; torque = 1e-9) = TrimProblem(
             guess = (u = 0.0,), lower = (u = -Inf,), upper = (u = Inf,), condition = decide_u,
@@ -815,7 +831,9 @@ function _test_trim_1()
         @test d.reason === :not_a_namedtuple && d.observed === Float64
         @test world(sim) == before && lifecycle(sim) === :built
     end
+end
 
+function trim_box_and_setup()
     @testset "the box is honored at every point the backend returns (§14.8, D-070)" begin
         # The guess is projected at the pack site, so the point the backend starts
         # from already lies in the box — including the two returns that never step,
@@ -878,7 +896,7 @@ function _test_trim_1()
     end
 end
 
-function _test_trim_2()
+function trim_commit()
     @testset "the scratch world's frozen cells are established, not probe-seeded (D-213)" begin
         # The torque reaching the pendulum is a discrete producer's held output, and
         # that producer's `s` is the baseline's. At the seeded activation the
@@ -1047,7 +1065,9 @@ function _test_trim_2()
         @test state(sim, "c") === (θ = 0.5, ω = 0.0)      # the problem's condition won
         @test signal(sim, "", :in) === report.solution.u
     end
+end
 
+function trim_evaluations()
     @testset "a condition may branch on the decisions, and the commit is the last evaluation's state (§14.7, §14.8)" begin
         # Below `u = 1` the condition holds a rate, whose damping moves the root by
         # `2·PEND_C`. Past it the rate is left out, and stands at its declared zero
@@ -1146,7 +1166,9 @@ function _test_trim_2()
         linearize(sim, taps(x = (θ = get_state("c", :θ),), u = (u = get_input("", :in),)))
         @test Set(keys(materialized.activations)) == before    # no activation at either call
     end
+end
 
+function trim_doors()
     @testset "`trim!` is a stopped-sim service on a nominal deployment (§14.8, §12.6)" begin
         dual = Model(fed(Pendulum(), :u), D8; h_max = 1//10)
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} trim!(dual, u_problem(); baseline = pend_base()))
@@ -1208,7 +1230,9 @@ function _test_trim_2()
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} trim!(claimed, infeasible; baseline = pend_base()))
         @test d.reason === :claimed && d.call === :trim! && lifecycle(sim) === :built
     end
+end
 
+function trim_mounts()
     @testset "a mounted problem solves what the flat world solves (§14.9, D-277)" begin
         # The decision's `u` entry reaches the root input through `rig`'s
         # face, and the read's path is joined below the mount.
