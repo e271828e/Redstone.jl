@@ -1,0 +1,10 @@
+## Julia 1.13.5
+session alone                   median 0.179  range 0.172 to 0.185
+session beside the stand-ins    median 0.175  range 0.172 to 0.184
+definitions alone               median 0.0  range 0.0 to 0.0
+definitions and stand-ins       median 0.0  range 0.0 to 0.0
+## Julia 1.14.0-rc2
+session alone                   median 0.036  range 0.035 to 0.096
+session beside the stand-ins    median 0.1765  range 0.174 to 0.791
+definitions alone               median 0.0  range 0.0 to 0.0
+definitions and stand-ins       median 0.0  range 0.0 to 0.0

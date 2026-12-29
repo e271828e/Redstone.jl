@@ -1,0 +1,159 @@
+
+_check_transparent:191  ×1
+   as     Tuple{typeof(Redstone._check_transparent), String, Any, Symbol, Vector{Redstone.Diagnostic}}
+   cause  ==(::ResultLike, ::Symbol) @ Main string:33
+   below  Tuple{typeof(in), Symbol, Tuple{Vararg{Int64}}}
+   below  Tuple{typeof(Base._in_tuple), Symbol, Tuple{Vararg{Int64}}}
+   below  Tuple{typeof(Base._in_tuple), Symbol, Tuple{Vararg{Int64}}, Bool}
+   below  Tuple{typeof(Base._in_tuple), Symbol, Tuple, Bool}
+   below  Tuple{typeof(Base._in_tuple), Symbol, Tuple, Missing}
+   below  Tuple{typeof(==), WeakRef, Symbol}
+   below  Tuple{typeof(isequal), Any, Symbol}
+
+_exact_origin:473  ×1
+   as     Tuple{typeof(Redstone._exact_origin), AbstractFloat}
+   cause  >(::ParticleLike, ::Int64) @ Main string:17
+   below  Tuple{Core.TypeEgal{Rational{Int64}}, AbstractFloat}
+   below  Tuple{typeof(Core.kwcall), @NamedTuple{tol::Int64}, typeof(rationalize), Core.TypeEgal{Int64}, AbstractFloat}
+   below  Tuple{Base.var"##rationalize#264", Int64, typeof(rationalize), Core.TypeEgal{Int64}, AbstractFloat}
+   below  Tuple{typeof(rationalize), Core.TypeEgal{Int64}, AbstractFloat, Int64}
+
+_refuse_binding:168  ×1
+   as     Tuple{typeof(Redstone._refuse_binding), Type, Symbol, String, Any}
+   cause  *(p::P, ::T) where {T, P<:Polynomial{T}} @ Main string:2
+
+_refuse_binding:168  ×1
+   as     Tuple{typeof(Redstone._refuse_binding), Type, Symbol, String, Any}
+   cause  |(::CountLike, ::Union{Missing, Integer}) @ Main string:11
+   below  Tuple{typeof(*), Union{Regex, AbstractChar, AbstractString}, String}
+   below  Tuple{typeof(Base.wrap_string), AbstractString, UInt32}
+   below  Tuple{typeof(replace), Base.AnnotatedString, Pair{String, String}}
+   below  Tuple{Base.var"##replace#497", Int64, typeof(replace), Base.AnnotatedString, Pair{String, String}}
+   below  Tuple{typeof(Core.kwcall), @NamedTuple{count::Int64}, typeof(replace), Base.AnnotatedIOBuffer, Base.AnnotatedString, Pair{String, String}}
+   below  Tuple{Base.var"##replace#486", Int64, typeof(replace), Base.AnnotatedIOBuffer, Base.AnnotatedString, Pair{String, String}}
+   below  Tuple{typeof(Base._replace_init), AbstractString, Tuple{Pair{String, String}}, Int64}
+   below  Tuple{typeof(map), Base.var"#_replace_init##2#_replace_init##3"{<:AbstractString, Int64}, Tuple{String}}
+   below  Tuple{Base.var"#_replace_init##2#_replace_init##3"{<:AbstractString, Int64}, String}
+   below  Tuple{typeof(findnext), String, AbstractString, Int64}
+   below  Tuple{typeof(Base._search), AbstractString, String, Int64}
+   below  Tuple{typeof(Base._searchindex), Union{SubString{String}, String, StringView{<:Union{DenseVector{UInt8}, var"#s20"} where var"#s20"<:(SubArray{UInt8, 1, var"#s18", I, true} where {var"#s18"<:DenseVector{UInt8}, I<:Union{Tuple{Vara
+   below  Tuple{typeof(findnext), Base.Fix2{typeof(isequal), Char}, StringView{<:Union{DenseVector{UInt8}, var"#s20"} where var"#s20"<:(SubArray{UInt8, 1, var"#s18", I, true} where {var"#s18"<:DenseVector{UInt8}, I<:Union{Tuple{Vararg{Real}
+   below  Tuple{typeof(Base.try_next), Base.FwCharPosIter{S} where S<:(StringView{<:Union{DenseVector{UInt8}, var"#s20"} where var"#s20"<:(SubArray{UInt8, 1, var"#s18", I, true} where {var"#s18"<:DenseVector{UInt8}, I<:Union{Tuple{Vararg{Re
+   below  Tuple{typeof(iterate), Base.FwCharPosIter{S} where S<:(StringView{<:Union{DenseVector{UInt8}, var"#s20"} where var"#s20"<:(SubArray{UInt8, 1, var"#s18", I, true} where {var"#s18"<:DenseVector{UInt8}, I<:Union{Tuple{Vararg{Real}}, 
+   below  Tuple{typeof(iterate), StringView{<:Union{DenseVector{UInt8}, var"#s20"} where var"#s20"<:(SubArray{UInt8, 1, var"#s18", I, true} where {var"#s18"<:DenseVector{UInt8}, I<:Union{Tuple{Vararg{Real}}, Tuple{AbstractUnitRange, Vararg}
+   below  Tuple{typeof(Base.iterate_continued), StringView{<:Union{DenseVector{UInt8}, var"#s20"} where var"#s20"<:(SubArray{UInt8, 1, var"#s18", I, true} where {var"#s18"<:DenseVector{UInt8}, I<:Union{Tuple{Vararg{Real}}, Tuple{AbstractUni
+
+_refuse_binding:168  ×1
+   as     Tuple{typeof(Redstone._refuse_binding), Type, Symbol, String, Nothing}
+   cause  *(p::P, ::T) where {T, P<:Polynomial{T}} @ Main string:2
+
+_refuse_binding:168  ×1
+   as     Tuple{typeof(Redstone._refuse_binding), Type, Symbol, String, Nothing}
+   cause  |(::CountLike, ::Union{Missing, Integer}) @ Main string:11
+   below  Tuple{typeof(*), Union{Regex, AbstractChar, AbstractString}, String}
+   below  Tuple{typeof(Base.wrap_string), AbstractString, UInt32}
+   below  Tuple{typeof(replace), Base.AnnotatedString, Pair{String, String}}
+   below  Tuple{Base.var"##replace#497", Int64, typeof(replace), Base.AnnotatedString, Pair{String, String}}
+   below  Tuple{typeof(Core.kwcall), @NamedTuple{count::Int64}, typeof(replace), Base.AnnotatedIOBuffer, Base.AnnotatedString, Pair{String, String}}
+   below  Tuple{Base.var"##replace#486", Int64, typeof(replace), Base.AnnotatedIOBuffer, Base.AnnotatedString, Pair{String, String}}
+   below  Tuple{typeof(Base._replace_init), AbstractString, Tuple{Pair{String, String}}, Int64}
+   below  Tuple{typeof(map), Base.var"#_replace_init##2#_replace_init##3"{<:AbstractString, Int64}, Tuple{String}}
+   below  Tuple{Base.var"#_replace_init##2#_replace_init##3"{<:AbstractString, Int64}, String}
+   below  Tuple{typeof(findnext), String, AbstractString, Int64}
+   below  Tuple{typeof(Base._search), AbstractString, String, Int64}
+   below  Tuple{typeof(Base._searchindex), Union{SubString{String}, String, StringView{<:Union{DenseVector{UInt8}, var"#s20"} where var"#s20"<:(SubArray{UInt8, 1, var"#s18", I, true} where {var"#s18"<:DenseVector{UInt8}, I<:Union{Tuple{Vara
+   below  Tuple{typeof(findnext), Base.Fix2{typeof(isequal), Char}, StringView{<:Union{DenseVector{UInt8}, var"#s20"} where var"#s20"<:(SubArray{UInt8, 1, var"#s18", I, true} where {var"#s18"<:DenseVector{UInt8}, I<:Union{Tuple{Vararg{Real}
+   below  Tuple{typeof(Base.try_next), Base.FwCharPosIter{S} where S<:(StringView{<:Union{DenseVector{UInt8}, var"#s20"} where var"#s20"<:(SubArray{UInt8, 1, var"#s18", I, true} where {var"#s18"<:DenseVector{UInt8}, I<:Union{Tuple{Vararg{Re
+   below  Tuple{typeof(iterate), Base.FwCharPosIter{S} where S<:(StringView{<:Union{DenseVector{UInt8}, var"#s20"} where var"#s20"<:(SubArray{UInt8, 1, var"#s18", I, true} where {var"#s18"<:DenseVector{UInt8}, I<:Union{Tuple{Vararg{Real}}, 
+   below  Tuple{typeof(iterate), StringView{<:Union{DenseVector{UInt8}, var"#s20"} where var"#s20"<:(SubArray{UInt8, 1, var"#s18", I, true} where {var"#s18"<:DenseVector{UInt8}, I<:Union{Tuple{Vararg{Real}}, Tuple{AbstractUnitRange, Vararg}
+   below  Tuple{typeof(Base.iterate_continued), StringView{<:Union{DenseVector{UInt8}, var"#s20"} where var"#s20"<:(SubArray{UInt8, 1, var"#s18", I, true} where {var"#s18"<:DenseVector{UInt8}, I<:Union{Tuple{Vararg{Real}}, Tuple{AbstractUni
+
+_species:1183  ×1
+   as     Tuple{typeof(Redstone._species), Redstone.Model{Float64, E} where E<:(Redstone.Executor{Float64}), FieldError}
+   cause  ==(::ResultLike, ::Symbol) @ Main string:33
+   below  Tuple{typeof(==), Vector, Vector{Symbol}}
+   below  Tuple{typeof(==), WeakRef, Symbol}
+   below  Tuple{typeof(isequal), Any, Symbol}
+
+_species:1183  ×5
+   as     Tuple{typeof(Redstone._species), Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.SignalTable{@NamedTuple{var"Core.Bool"::Vector{Bool}, var"Core.Float64"::Vector{Float64}, var"Core.Int32"::Vector{Int32}, var"Core.Int64"
+   cause  ==(::ResultLike, ::Symbol) @ Main string:33
+   below  Tuple{typeof(==), Vector, Vector{Symbol}}
+   below  Tuple{typeof(==), WeakRef, Symbol}
+   below  Tuple{typeof(isequal), Any, Symbol}
+
+_species:1183  ×1
+   as     Tuple{typeof(Redstone._species), Redstone.Model{Float64, Redstone.Executor{Float64, S}, Nothing} where S<:Redstone.SignalTable, FieldError}
+   cause  ==(::ResultLike, ::Symbol) @ Main string:33
+   below  Tuple{typeof(==), Vector, Vector{Symbol}}
+   below  Tuple{typeof(==), WeakRef, Symbol}
+   below  Tuple{typeof(isequal), Any, Symbol}
+
+_species:1183  ×1
+   as     Tuple{typeof(Redstone._species), Redstone.Model{Float64, Redstone.Executor{Float64, S}, Redstone.RKStepper{Redstone.BS3, Float64, 4, Redstone.StepController}} where S<:Redstone.SignalTable, FieldError}
+   cause  ==(::ResultLike, ::Symbol) @ Main string:33
+   below  Tuple{typeof(==), Vector, Vector{Symbol}}
+   below  Tuple{typeof(==), WeakRef, Symbol}
+   below  Tuple{typeof(isequal), Any, Symbol}
+
+_species:1183  ×1
+   as     Tuple{typeof(Redstone._species), Redstone.Model{Float64, Redstone.Executor{Float64, S}, Redstone.RKStepper{Redstone.DP5, Float64, 7, Redstone.StepController}} where S<:Redstone.SignalTable, FieldError}
+   cause  ==(::ResultLike, ::Symbol) @ Main string:33
+   below  Tuple{typeof(==), Vector, Vector{Symbol}}
+   below  Tuple{typeof(==), WeakRef, Symbol}
+   below  Tuple{typeof(isequal), Any, Symbol}
+
+_species:1183  ×1
+   as     Tuple{typeof(Redstone._species), Redstone.Model{Float64, Redstone.Executor{Float64, S}, Redstone.RKStepper{Redstone.Heun, Float64, 2, Nothing}} where S<:Redstone.SignalTable, FieldError}
+   cause  ==(::ResultLike, ::Symbol) @ Main string:33
+   below  Tuple{typeof(==), Vector, Vector{Symbol}}
+   below  Tuple{typeof(==), WeakRef, Symbol}
+   below  Tuple{typeof(isequal), Any, Symbol}
+
+_species:1183  ×1
+   as     Tuple{typeof(Redstone._species), Redstone.Model{Float64, Redstone.Executor{Float64, S}, Redstone.RKStepper{Redstone.RK4, Float64, 4, Nothing}} where S<:Redstone.SignalTable, FieldError}
+   cause  ==(::ResultLike, ::Symbol) @ Main string:33
+   below  Tuple{typeof(==), Vector, Vector{Symbol}}
+   below  Tuple{typeof(==), WeakRef, Symbol}
+   below  Tuple{typeof(isequal), Any, Symbol}
+
+_species:1183  ×1
+   as     Tuple{typeof(Redstone._species), Redstone.Model{ForwardDiff.Dual{Redstone.ServiceTag, Float64, 8}, Redstone.Executor{ForwardDiff.Dual{Redstone.ServiceTag, Float64, 8}, Redstone.SignalTable{@NamedTuple{var"Core.Bool"::Vector{Bool},
+   cause  ==(::ResultLike, ::Symbol) @ Main string:33
+   below  Tuple{typeof(==), Vector, Vector{Symbol}}
+   below  Tuple{typeof(==), WeakRef, Symbol}
+   below  Tuple{typeof(isequal), Any, Symbol}
+
+_species:1183  ×1
+   as     Tuple{typeof(Redstone._species), Redstone.Model{ForwardDiff.Dual{Redstone.ServiceTag, Float64, 8}, Redstone.Executor{ForwardDiff.Dual{Redstone.ServiceTag, Float64, 8}, S}, Nothing} where S<:Redstone.SignalTable, FieldError}
+   cause  ==(::ResultLike, ::Symbol) @ Main string:33
+   below  Tuple{typeof(==), Vector, Vector{Symbol}}
+   below  Tuple{typeof(==), WeakRef, Symbol}
+   below  Tuple{typeof(isequal), Any, Symbol}
+
+_stage_sum:175  ×1
+   as     Tuple{typeof(Redstone._stage_sum), Any, typeof(Redstone._seconds)}
+   cause  enumerate(::ResultLike) @ Main string:36
+
+_stage_sum:175  ×1
+   as     Tuple{typeof(Redstone._stage_sum), Any, typeof(identity)}
+   cause  enumerate(::ResultLike) @ Main string:36
+
+_typename:49  ×1
+   as     Tuple{typeof(Redstone._typename), Type}
+   cause  convert(::Type{String}, ::PathLike) @ Main string:4
+   below  Tuple{typeof(Base.Broadcast.materialize), Base.Broadcast.Broadcasted{Base.Broadcast.DefaultArrayStyle{1}, Nothing, typeof(Redstone._typename), Tuple{Vector{Any}}}}
+   below  Tuple{typeof(copy), Base.Broadcast.Broadcasted{Base.Broadcast.DefaultArrayStyle{1}, Tuple{Base.OneTo{Int64}}, typeof(Redstone._typename), Tuple{Vector{Any}}}}
+   below  Tuple{typeof(copyto!), Vector{String}, Base.Broadcast.Broadcasted{Base.Broadcast.DefaultArrayStyle{1}, Tuple{Base.OneTo{Int64}}, typeof(Redstone._typename), Tuple{Vector{Any}}}}
+   below  Tuple{typeof(copyto!), Vector{String}, Base.Broadcast.Broadcasted{Nothing, Tuple{Base.OneTo{Int64}}, typeof(Redstone._typename), Tuple{Vector{Any}}}}
+   below  Tuple{typeof(setindex!), Vector{String}, Any, Int64}
+
+_typespell:56  ×1
+   as     Tuple{typeof(Redstone._typespell), DataType}
+   cause  convert(::Type{String}, ::PathLike) @ Main string:4
+   below  Tuple{typeof(setindex!), Vector{String}, Any, Int64}
+
+_typespell:56  ×1
+   as     Tuple{typeof(Redstone._typespell), Type}
+   cause  convert(::Type{String}, ::PathLike) @ Main string:4
+   below  Tuple{typeof(setindex!), Vector{String}, Any, Int64}
