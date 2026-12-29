@@ -82,7 +82,7 @@ counter_rig(D) = Group((; c = TickCounter()); sample_times = (; c = Relative(D))
 long_period_rig(D = 2) = Group((; c = TickCounter(), d = TickCounter());
                                sample_times = (; c = Relative(typemax(Int) - 1000), d = Relative(D)))
 
-function test_lattices()
+function lattices_equal_steps()
     @testset "a span between two due instants takes the fewest equal steps the bound allows, whatever the bound's ratio to the base tick (§10.5, D-444, D-445, D-577)" begin
         model = Model(lattice_rig(); h_max = 1//50, Δt_base = 1//10000)
         init!(model, set(u = (in = 0.0,)))
@@ -211,7 +211,9 @@ function test_lattices()
         @test clocks != accumulate(+, fill(1/30, 12))      # the two part by an ulp
         @test state(model, "a").n == 1 + 12
     end
+end
 
+function lattices_ticks_and_boundaries()
     @testset "ticks that line up with the steps leave the trajectory, bitwise and on the analytic solution (§2.2, §10.2, §10.5, D-449, D-577)" begin
         ω, ζ, k, r = 2.0, 0.1, 4.0, 0.7
         A = SMatrix{2,2}(0.0, -ω^2, 1.0, -2ζ * ω)
@@ -341,7 +343,9 @@ function test_lattices()
         @test sim.model.executor.clock.t === 0.35 && sim.model.steps == 14
         @test latest(sim).t === 0.35 && checkpoint(sim).state.t === 0.35
     end
+end
 
+function lattices_clock_limits()
     @testset "the integers' last position ends a run: a step toward an instant past it throws `ClockLimit`, and nothing refuses it in advance (§10.5, §12.6, §13.4, D-572, D-578)" begin
         deployment = Deployment(build(long_period_rig()); h_max = 2, Δt_base = 1)
         model = Model(deployment)
@@ -437,7 +441,9 @@ function test_lattices()
                       unique((0, 1, steps ÷ 2, steps)))
         end
     end
+end
 
+function lattices_cut_steps()
     @testset "a `land_at` instant cuts a fixed step, which the next one finishes, and every later end keeps its place (§2.4, §10.5, D-449, D-579)" begin
         # Spans of 7, 3, 4 and 6 units in steps no longer than 5, and instants
         # inside a step, two in one step, at a step's end and before the origin.
@@ -551,7 +557,9 @@ function test_lattices()
         init!(sim, set(u = (in = 1.0,)))
         @test step!(sim; t_end = 0.0) == 0 && lifecycle(sim) === :stopped
     end
+end
 
+function lattices_refused_steps()
     # An origin whose `Float64` moves in steps of 1/8 s.
     far = 1e15
 
@@ -768,7 +776,9 @@ function test_lattices()
                   for d in refused(counter_rig(2^62), 1//2^62; firing_budget = 0)) ==
               Set([(:Δt_base, :range), (:firing_budget, :range)])
     end
+end
 
+function lattices_exact_clocks()
     @testset "a step's length is the difference of its two clocks, under a bound that divides nothing and a due instant that cuts a span, and a remainder from a `t*` the distance to its step's end (§10.4, §10.5, D-455)" begin
         # Counters due every 0.07 s and 0.1 s, the bound 3/100 s, from the origin
         # 1/7: each span in equal steps whose clocks no float sum reproduces.
@@ -922,5 +932,13 @@ function test_lattices()
             @test history.y == [0.0, 0.0, 0.0, 1.0, 1.0]
         end
     end
+end
 
+function test_lattices()
+    lattices_equal_steps()
+    lattices_ticks_and_boundaries()
+    lattices_clock_limits()
+    lattices_cut_steps()
+    lattices_refused_steps()
+    lattices_exact_clocks()
 end
