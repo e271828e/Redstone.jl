@@ -142,6 +142,12 @@ item changes what the spec says, the spec edit is part of the item.
   localizations is a step's, so long steps over frequent events spend it and a shorter `h_max` is the
   cure. That `localization_abstol` is due at a tight tolerance. That the log is uneven, and `land_at`
   gives regular instants.
+  It owes a section on stiff models (§10.2, D-594). The remedy that comes first, which is to replace a
+  fast state by its steady value. When to pick `Rodas5P`, by the fast rate times the tick period and the
+  number of states. The guard that misses an overshoot inside a step. A jump in a forcing written as
+  `t < t_s` or `t ≥ t_s`, which has a hazard of its own at the end of the step before `t_s`. The
+  clock at a Unix time, which rounds each step too coarsely for a tight tolerance under any
+  method.
 
 ## Unordered
 
@@ -222,13 +228,26 @@ breaking user code, and each may benefit from user feedback first.
   busy for good (§11.4, D-545).
   No interrupt handling is added before then, since the new delivery replaces
   it all.
-- **An implicit method for stiff models** (§7.2, §10.2, §14.10, D-017, D-266,
-  D-461). Open, and it waits for a model that needs it. A prototype shows
-  that the step protocol suffices, and that the `Dual` sweep gives the
-  Jacobian except through a declared stop-gradient. Under frequent ticks it
-  beats RK4 only at high fast rates. The analysis, the prototype and the open
-  questions are `design/reports/20261216_implicit_methods/report.md`. The
-  move it needed first, the stepper onto the `Model`, is done (D-534).
+- **What the first implicit method leaves open** (§10.2, §14.10, D-594 to D-599). `Rodas5P` is
+  shipped, and each item below is additive. The figures are in
+  `design/increments/20261228_implicit_fable/notes_implicit_fable.md` and in `studies/` beside it.
+  - The fixed form, `Rodas5P` with one step a tick and no error test, is a public choice for the
+    user. Its cost is the same whatever the stiffness. With 10 ms ticks and a product of fast rate
+    and tick period of 100, `BS3`, the adaptive form and the fixed one cost 698, 370 and 70 µs per
+    simulated second at 4 states, and 2600, 8148 and 1523 at 48, on a loaded machine. Its end error is
+    5 to 6 times larger there. It has no error control, and in a step of 10 ms it keeps 0.75 of a
+    mode at 350 rad/s without a sign. The figures are in section 8 of the notes.
+  - Sparse or block linear algebra, and a coloured seeding, from the structure the build already
+    has. It is what takes the method to 50 states and more.
+  - A W-method with one Jacobian per tick, for a dear flow. `ROS34PW2` is the candidate (D-596).
+  - Exact partials for a model at a `Dual`, by a scratch at a nested one. `Source` and `Freeze` would
+    drop every `Dual` layer, where their documented rule drops one, so it is a choice about the
+    library for the user (D-598).
+  - A check of `J·v` against one difference of the flow along `v`, which finds a stop-gradient that no
+    declaration shows. How often it warns in vain at a kink is measured first (D-599).
+  - Whether the package does more than name `nansafe_mode`. It could warn once where a model under
+    `Rodas5P` meets a `NaN` partial without it, or repair the row by a second seeded pass, whose
+    probe is `studies/prototype/j8.jl` (D-597).
 - **A component backed by an external library, demonstrated** (§8.2,
   §14.10, D-266). The FFI door of §8.2 is designed and has never been
   exercised. Add to the examples package the twin of one discrete
