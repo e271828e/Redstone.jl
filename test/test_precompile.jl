@@ -214,11 +214,12 @@ compiled_in_fresh_process(script) = filter(contains("Redstone"), traced_in_fresh
 
 # The name of the Redstone function a traced `precompile(Tuple{…})` compiles, a
 # keyword call's or a closure's owner included, or `nothing` for another package's.
+# Julia 1.14 prints a constructor's type as `Core.TypeEgal{…}`, 1.13 as `Type{…}`.
 function redstone_callee(statement)
     arguments = Meta.parse(statement).args[2].args
     head = string(arguments[2])
     head == "typeof(Core.kwcall)" && (head = string(arguments[4]))
-    named = match(r"^(?:typeof\(|Type\{\(*)?Redstone\.(?:var\"#+)?([\w!]+)", head)
+    named = match(r"^(?:typeof\(|(?:Type|Core\.TypeEgal)\{\(*)?Redstone\.(?:var\"#+)?([\w!]+)", head)
     named === nothing ? nothing : String(named[1])
 end
 

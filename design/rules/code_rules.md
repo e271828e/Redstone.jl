@@ -468,7 +468,7 @@ rendering testset, and the build tests assert kind and payload. Where two
 raisers share a diagnostic, every sentence is checked against each. A new
 warning-severity kind joins that file's `warning_kinds`.
 
-**The gate** is the full suite, run twice. The first run takes Julia's default
+**The gate** is the full suite, run three times. The first run takes Julia's default
 flags, under which users run the package:
 
     JULIA_LOAD_PATH="@" julia -t auto --startup-file=no --warn-overwrite=yes --depwarn=yes --project=test test/runtests.jl
@@ -476,6 +476,18 @@ flags, under which users run the package:
 The second adds `--check-bounds=yes`, which checks every index that an
 `@inbounds` leaves unchecked, in the tree and in its dependencies. The flag
 changes the compiled code, so neither run stands for the other.
+
+The third is the first one under Julia 1.14, with `julia +1.14`. It reads a manifest of
+its own, `Manifest-v1.14.toml`, which Julia picks by its name. A checkout or a worktree
+without one takes, from its root:
+
+    cp Manifest.toml Manifest-v1.14.toml
+    julia +1.14 --project=test -e 'using Pkg; Pkg.instantiate(update_on_mismatch = true)'
+
+A failure under 1.14 alone is explained before the push. Until 1.14.0 is final it blocks
+the push only where the cause is ours. A fault of Julia's is reported upstream and gets a
+bullet in `pending.md`. From the final release on, every failure blocks. The first run and
+the third can go side by side, each with half the workers (`REDSTONE_TEST_WORKERS`).
 
 Every worker runs under the driver's flags. `Base.julia_cmd()` carries all but the
 thread layout and `--warn-overwrite`, which the driver adds from its own,
@@ -487,14 +499,17 @@ an increment or outside one. A row that reads all of it is the full suite under
 those flags. An increment runs the gate twice, in the cold review and on its
 final tip (`increment_rules.md`), and the routed subset elsewhere. The gate
 also runs before every push, on the tip to be pushed, unless that tip has
-already passed it. The suite is green at every push.
+already passed it. The suite is green at every push, but for a fault of Julia's in the
+third run.
 
 Keep each test function well under 10 000 basic blocks. Julia 1.13 can
 miscompile a larger function (llvm/llvm-project#138208).
 
-CI (`.github/workflows/CI.yml`) runs the gate, each run a job, on Linux
-and Windows for every push to master and every pull request, and skips
-changes that touch only `docs/`, `design/` and Markdown files. `Coverage.yml`
+CI (`.github/workflows/CI.yml`) runs the suite under both versions and both
+sets of flags, each a job, on Linux and Windows for every push to master and
+every pull request, and skips changes that touch only `docs/`, `design/` and
+Markdown files. Until 1.14.0 is final, a job under 1.14 that fails leaves the
+workflow green, so its result is read by hand. `Coverage.yml`
 beside it runs the suite under instrumentation, and its comments say how.
 
 A one-liner that returns a constant can run and still read as a miss in the

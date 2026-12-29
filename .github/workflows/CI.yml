@@ -15,6 +15,7 @@ jobs:
   test:
     name: Julia ${{ matrix.julia-version }} - ${{ matrix.os }} - check-bounds=${{ matrix.check-bounds }}
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.julia-version == '~1.14.0-0' }}  # until 1.14.0 is final
     timeout-minutes: 60
     permissions:  # lets julia-actions/cache delete the old caches it created
       actions: write
@@ -23,8 +24,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        julia-version: ['1.13']
-        check-bounds: ['auto', 'yes']  # the gate's two runs; auto is Julia's default
+        julia-version: ['1.13', '~1.14.0-0']  # the second admits the pre-releases
+        check-bounds: ['auto', 'yes']  # the gate's two sets of flags; auto is Julia's default
     defaults:
       run:
         shell: bash  # the gate line is bash syntax; Windows defaults to PowerShell
