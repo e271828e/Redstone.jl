@@ -2471,7 +2471,8 @@ continuous [tier](#g-tier) (the continuous or discrete side) a leaf follows
 the scalar of the [activation](#g-activation) (the build's typed products at
 a given scalar type), in a contract and in the state type alike. A contract
 leaf declared pinned does not. The discrete side pins wholesale.
-[§8.2][s8-2] states how the declarations spell this.
+[§8.2][s8-2] states how the declarations spell this. The clock follows the scalar as a
+state does, and so does a signal computed from it ([D-600][d-600]).
 
 At a non-nominal scalar, partials enter only through the directions seeded
 for that evaluation, never through a declaration. Declared initial values
@@ -3447,10 +3448,16 @@ leaf and legible on the page. The leaf forms read as follows.
   schema-visible. The wrapper is stripped at nominal, so the cell is `P` at
   every activation. It is whole-leaf freezing, declared and
   conformance-checked. That delivers the recorded freeze door
-  ([§14.10][s14-10]). Declare `Pinned{Float64}` and strip with
-  `ForwardDiff.value` inside the stage ([D-286][d-286]). The stop-gradient is
-  then stated in the contract instead of buried mid-expression. The marker
-  sits at the top of the entry and nowhere below it ([D-265][d-265]).
+  ([§14.10][s14-10]). On a continuous output it states that the value changes at
+  events alone, as that of a block that reads only instance data and a mode. To
+  hide a real dependence on the state, on an input or on the time, route the
+  signal through the library's `Freeze` ([§13.7][s13-7], [D-600][d-600]). The stop-gradient is
+  then a block on the page. Two cases strip inside the stage instead, a struct,
+  which `Freeze` does not admit, and a stage that calls foreign code. They declare
+  the leaf pinned. **`drop_partials` strips it, by every `Dual` layer it has**
+  ([D-598][d-598]). `ForwardDiff.value` drops one, and a model at a `Dual` under an implicit
+  method runs its flow at two ([§10.2][s10-2]). The marker sits at the top of the entry
+  and nowhere below it ([D-265][d-265]).
 - `Int`/`Bool`/enum leaves pin ([D-079][d-079]).
 - A mutable type's parameters pin by rule ([D-263][d-263]).
 
@@ -5437,9 +5444,9 @@ discrete output held at the value `init!` established ([§9.4][s9-4],
 [D-481][d-481]). Its continuous state is the nominal model's until a tick
 changes a discrete output on the nominal model, or an event fires there.
 From then on it describes the held system, and no diagnostic reports the
-difference. Under an explicit method the partials it carries are the sensitivities
-of that trajectory to the seeded directions. Under an implicit one they approximate
-them ([§14.10][s14-10], [D-598][d-598]). `companions/dual_model_uses.md` works
+difference. The partials it carries are the sensitivities of that trajectory to the
+seeded directions, under every method ([§14.10][s14-10], [D-598][d-598]).
+`companions/dual_model_uses.md` works
 several uses of them and shows the limits. [§14.10][s14-10] records the
 extension that would differentiate through the ticks.
 
@@ -6254,7 +6261,8 @@ activation is cached never changes a result** ([D-052][d-052]).
   at construction. A `Simulation` owns its `Model{Float64}`, and the loop's
   zero-allocation stepping runs on that model's buffers ([D-317][d-317]).
 - The stepper of an implicit method owns the buffers of a second executor, at
-  `ServiceDual`, for as long as its `Model` lives ([§10.2][s10-2], [D-595][d-595]).
+  a `Dual` over the `Model`'s scalar, for as long as its `Model` lives ([§10.2][s10-2],
+  [D-595][d-595]). The mode stores and the execution cursor in it are the model's own.
 - Every service invocation owns the scratch set it instantiates from those
   same layouts. [§14.8][s14-8] states this for `trim!`. It is the general rule,
   not one local to trim.
@@ -6403,7 +6411,7 @@ The bug the convert-on-write rejection guards against, silently zeroed
 partials, cannot arise from honest code. The reason is that accidental
 `Float64`s from `Dual` operands are impossible (`MethodError` at the operation
 site). The residual is
-deliberate stripping (`ForwardDiff.value`), a stated intent to discard
+deliberate stripping (`drop_partials`), a stated intent to discard
 partials, producing a silent zero in the Jacobian. That is the stop-gradient
 idiom. It is occasionally legitimate, as with deliberately frozen couplings
 and opaque non-Julia wrappers. Applied mid-expression it is equally invisible
@@ -7378,7 +7386,7 @@ buffer ([D-017][d-017]). Together they are about a hundred lines. They are
 trivially zero-allocation, so they can be audited against the CI invariant
 ([§9.8][s9-8]). They are also trivially `T`-generic. **Every backend steps a model at a
 `Dual`** ([D-598][d-598]), since a user can materialize one and step it for its sensitivities
-([§9.2][s9-2]). What its partials then mean depends on the method ([§14.10][s14-10]).
+([§9.2][s9-2]). Its partials are the derivative of the run it computes ([§14.10][s14-10]).
 
 **The first adaptive backend is Bogacki–Shampine 3(2) under
 proportional-integral control**, `BS3(; reltol = 1e-3, abstol = 1e-6)`
@@ -7464,8 +7472,9 @@ xₙ₊₁ = x + Σⱼ bⱼ·kⱼ
 ```
 
 The constants `γ`, `a`, `b`, `c`, `d` and `g` are the method's tableau. An
-attempt evaluates the model nine times, once for each stage and once for `ẋₜ`.
-It evaluates it once more at a `Dual` for every eight states, for `J`.
+attempt evaluates the model eight times, once for each stage. A substep's first
+attempt also evaluates it at a `Dual`, for `J` and `ẋₜ`, once for every eight of
+the states and the time.
 
 Four parts of the method are its own.
 
@@ -7473,31 +7482,36 @@ Four parts of the method are its own.
   fivefold** ([D-594][d-594]). When a tick moves a fast state, the error hardly falls with
   the length until the step resolves that state. A shrink sized by the error would
   then spend the attempt budget.
-- **`ẋₜ` is one difference of the model's own flow** ([D-594][d-594]), over
-  `min(h, sqrt(h·eps(max(|t|, h))))`, so it never looks past the attempt's end. It is
-  zero where the clock does not resolve that length. The clock is not seeded
-  instead, because the library's `Source`, which reads it, pins its output.
 - **The linear algebra is a dense LU factorization with partial pivoting, written
-  in Julia** ([D-594][d-594]). A matrix with no usable pivot is a rejection at the
-  strongest shrink, since the next length has another matrix. A start whose
-  derivative is not finite is rejected alike. Either ends the attempt before a
-  stage could call the model's code at a state that is not finite.
+  in Julia** ([D-594][d-594]), at the model's scalar.
+- **A stage that is not finite ends the attempt, at the strongest shrink** ([D-594][d-594]). A
+  singular matrix gives such a stage, and the next length has another matrix. A start
+  whose derivative is not finite is rejected alike. The model's code is then never
+  called at a state that is not finite.
 - The dense output is the method's own ([§10.4][s10-4]).
 
 **The Jacobian comes from the seeded pass that linearization runs**
-([D-595][d-595], [§14.10][s14-10]). The stepper owns a scratch executor at `ServiceDual`, compiled
-from the same build. Before each Jacobian it copies into the scratch what the
+([D-595][d-595], [§14.10][s14-10]). The stepper owns a scratch executor, compiled from the same
+build at `ServiceDual`. Before each Jacobian it copies into the scratch what the
 continuous side reads and does not compute. That is the state, the clock, the root
-inputs, the held outputs of the discrete components and the modes. It then seeds
-the states, eight to an evaluation. The matrix is the `A` that `linearize` would
-return there with every state in its `x` list. The model's own buffers and table
-are not written, and nothing allocates. **A model that cannot be evaluated at a
+inputs and the held outputs of the discrete components. The modes are the model's
+own stores. It then seeds the states, eight to an evaluation. The matrix is the `A`
+that `linearize` would return there with every state in its `x` list. The model's
+own buffers and table are not written, and nothing allocates. **The clock is one more
+seeded direction, and its partials are `ẋₜ`** ([D-600][d-600]). It answers for a stage that reads
+the time without asking which one does. The library's `Source` publishes a function of
+the time, so its output carries these partials ([§13.7][s13-7]). **A model that cannot be evaluated at a
 `Dual` is refused when its `Model` is constructed under `Rodas5P`** ([D-595][d-595]), with the
 diagnostics of that activation ([§9.4][s9-4]).
 
-**Every attempt takes a Jacobian of its own** ([D-596][d-596]). None is kept from one step
-to the next, nor across a rejection. A checkpoint therefore carries no matrix, and
-nothing has to be told when one goes stale.
+For a model at a `Dual` the scratch, the matrix and the solves are at that scalar, so
+the scratch nests a second `Dual` in it. The partials of the run then include those of
+the Jacobian itself ([D-598][d-598], [§14.10][s14-10]).
+
+**A substep's first attempt takes the Jacobian, and its retries keep it** ([D-596][d-596]). A
+retry starts where the attempt before it did, so the matrix is the same. None is kept
+from one step to the next. A checkpoint therefore carries no matrix, and nothing has
+to be told when one goes stale.
 
 **A partial that is not finite is read as zero** ([D-597][d-597]). A function can have a
 slope at a point where its `Dual` arithmetic gives none. The drag `norm(v)·v` has a
@@ -7509,7 +7523,9 @@ method's or shorter. **The run reports it as `NonfinitePartial`, once per episod
 each state whose derivative has one** ([D-597][d-597], [§11.8][s11-8]). The attempts of one step are
 one fault. ForwardDiff's preference `nansafe_mode`, a setting of the user's project,
 takes `0·Inf` as 0 and keeps the partials that would be spoiled. A function that
-is smooth at the point cures it as well, such as `sqrt(v⋅v + ε²)` for `norm(v)`.
+is smooth at the point cures it as well, such as `sqrt(v⋅v + ε²)` for `norm(v)`. Close to such a point the partials are finite and very
+large, and nothing warns. A run that starts `1e-10` to `1e-14` away from one can end far
+past its tolerance.
 
 **Under `Rodas5P` the deployment warns of each output that is pinned and can hide a
 dependence on the state** ([D-599][d-599]). A `Pinned` leaf carries no partials
@@ -7520,9 +7536,10 @@ It names each port of a continuous component that has a floating-point leaf with
 no partials and comes from a stage that takes the state, or an input that can
 carry partials. A stage whose inputs are all pinned hides nothing. The declared
 contracts decide it, so it costs a step nothing. Where such an output
-changes at events alone, its zero is right and the warning can be ignored. A
-`ForwardDiff.value` inside a stage hides a dependence that no declaration shows
-([§9.5][s9-5]), and nothing warns of it.
+changes at events alone, its zero is right and the warning can be ignored. Nothing
+warns of a `drop_partials` inside a stage, which hides a dependence that no declaration
+shows ([§9.5][s9-5]), nor of a pinned output that follows the time. The practice of
+[§8.2][s8-2] avoids both.
 
 The method has limits of its own.
 
@@ -14087,6 +14104,9 @@ The spec names a library component where a ruling spells it: the `Junction`, wit
 `Constant{V}`, `Freeze{V}`, `StopRequest` and `StateSpace`. The full inventory, and the Simulink mapping that prunes it, live
 in `companions/library_inventory.md`. `UnitDelay` is the spelling the second
 loop-breaking remedy ([§5.5][s5-5]) needs. `Constant{V}` is the source component ([D-143][d-143]).
+`Source{V}(f)` publishes `f(t)`. **Its output walks, and `f` receives the clock at the
+activation's scalar** ([D-600][d-600]), so a consumer's derivative by the time is exact. An `f` that takes
+a `Float64` alone strips the clock itself, as `t -> table(drop_partials(t))`.
 `Freeze{V}` is the declared stop-gradient ([D-266][d-266]). `StopRequest` is the library
 spelling of a [stop request](#g-stop-request) (an output port of the framework enum `StopFlag`)
 ([§13.5][s13-5], [D-316][d-316]). `StateSpace` is the ordinary component a
@@ -14281,7 +14301,7 @@ struct Freeze{V <: Union{Float64, SArray{<:Tuple, Float64}}} <: AbstractComponen
 x_init(::Freeze) = nothing
 u_types(::Freeze{V}) where {V} = V
 y_types(::Freeze{V}) where {V} = Pinned{V}
-y_feedthrough(::Freeze, (; u)) = ForwardDiff.value.(u)   # leafwise strip, by broadcast
+y_feedthrough(::Freeze, (; u)) = drop_partials.(u)   # leafwise strip, by broadcast
 ```
 
 At nominal the strip is the identity, so the component costs one gather and one
@@ -16807,7 +16827,7 @@ extension is additive along existing [seams](#g-seam).
   changes shape, which gives graceful migration with no flag day.
 - One new activation, "continuous chain + `x_deriv` + the discrete tier's
   output stages + `s_update`" ([§9.4][s9-4]).
-- Forward sensitivities through the in-house explicit steppers, for free. That is a
+- Forward sensitivities through the in-house steppers, for free. That is a
   payoff of owning the loop ([§10.1][s10-1]). **An adaptive method's error
   norm reads the values alone** ([§10.2][s10-2], [D-461][d-461]), so a `Dual`
   model takes the steps its `Float64` twin takes, and the partials ride a
@@ -16821,13 +16841,10 @@ stepped across one period with the discrete outputs held, carries
 $\partial x^+/\partial x$ and the partials to the seeded root inputs
 ([§9.2][s9-2]). The extension adds the blocks through $s$.
 
-**Those partials are the derivative of the run computed only under an explicit
-method** ([D-598][d-598]). `Rodas5P` takes its Jacobian over the values, so the partials miss
-how that Jacobian itself changes along the seeded directions
-([§10.2][s10-2]). Their error is of second order in the step, and the error test does
-not read it. It vanishes where the Jacobian is constant, and it is small on a
-nearly linear model. A shorter `h_max` lowers it. The values stay those of the
-`Float64` twin.
+**Those partials are the derivative of the run computed, under every method**
+([D-598][d-598]). `Rodas5P` takes its Jacobian at the model's scalar, so they include how that
+Jacobian itself changes along the seeded directions ([§10.2][s10-2]). The values stay those
+of the `Float64` twin.
 
 The honest limit is that $\Phi$ is differentiable only where the event pattern
 is locally constant. Exactness across a firing needs saltation corrections (the
@@ -16870,9 +16887,9 @@ lookup(tb, u::Float64) = c_lookup(tb, u)                      # nominal: straigh
 
 function lookup(tb, u::ForwardDiff.Dual{Tag}) where {Tag}      # Dual: the local rule
     u0 = ForwardDiff.value(u)
-    y0 = c_lookup(tb, u0)
-    h  = sqrt(eps(u0))                                         # or a step the table's grid suggests
-    dy = (c_lookup(tb, u0 + h) - y0) / h
+    y0 = lookup(tb, u0)                                        # this method again under a nested `Dual`
+    h  = sqrt(eps(drop_partials(u0)))                          # or a step the table's grid suggests
+    dy = (lookup(tb, u0 + h) - y0) / h
     return ForwardDiff.Dual{Tag}(y0, dy * ForwardDiff.partials(u))
 end
 ```
@@ -16880,7 +16897,9 @@ end
 The block strips the partials with `ForwardDiff.value` mid-expression, which [§9.5][s9-5]
 leaves legal at an unpinned leaf, and the seeded pass sees the component as an
 ordinary differentiable one. The derivative is finite-difference in quality on
-this one component and exact everywhere else. **Linearization keeps this one
+this one component and exact everywhere else. At a nested `Dual` the rule differences
+its own slope, and a step as short as the one above loses that in rounding, so a table
+used there takes the longer step that its grid suggests. **Linearization keeps this one
 mechanism and no perturbation-based fallback** ([D-266][d-266]). The derivative-free trim
 fallback ([§14.8][s14-8]) would serve problems with no Jacobian columns, a case
 linearization does not have. `handle_walk_walkthrough.md` places the rule beside
@@ -17279,7 +17298,7 @@ What a [component](#g-component) or [assembly](#g-assembly) defines ([§8.2][s8-
   (by allocation), `u_types` and `y_types` (by type, a `NamedTuple` or one
   type, a [bare contract](#g-bare-contract), [§8.2][s8-2]; `Pinned{P}` marking a
   frozen leaf, and `NoFeedthrough{P}` an input that no output stage reads),
-  and `state_events`. Its [stages](#g-stage-function) are
+  and `state_events`. `drop_partials(x)` strips a leaf for a pinned output ([D-598][d-598]). Its [stages](#g-stage-function) are
   `y_state` and `y_feedthrough`, its update law `x_deriv`, and its event
   functions [guard](#g-guard)/handler pairs
   ([`StateEvent(guard, handler; localized)`](#g-state-event)) and `x_projection`.
@@ -20442,10 +20461,11 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-593]: log.md#d-593--count-the-loops-own-thread-in-the-thread-budget
 [d-594]: log.md#d-594--ship-rodas5p-a-rosenbrock-method-of-order-54-as-the-implicit-backend-for-stiff-models
 [d-595]: log.md#d-595--take-an-implicit-methods-jacobian-by-the-seeded-pass-in-a-scratch-executor-of-the-steppers
-[d-596]: log.md#d-596--keep-no-jacobian-across-steps-or-rejections
+[d-596]: log.md#d-596--keep-an-implicit-methods-jacobian-across-a-rejection-and-never-across-steps
 [d-597]: log.md#d-597--read-a-partial-that-is-not-finite-as-zero-under-an-implicit-method-and-warn-once-per-episode
-[d-598]: log.md#d-598--step-a-model-at-a-dual-under-every-method-with-partials-that-are-approximate-under-an-implicit-one
+[d-598]: log.md#d-598--step-a-model-at-a-dual-under-every-method-with-partials-that-are-the-derivative-of-its-run
 [d-599]: log.md#d-599--warn-at-the-deployment-of-a-pinned-output-that-can-hide-a-dependence-from-an-implicit-method
+[d-600]: log.md#d-600--take-an-implicit-methods-derivative-by-the-time-from-the-same-seeded-passes-and-let-source-walk
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

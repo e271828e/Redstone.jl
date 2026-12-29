@@ -1,0 +1,17 @@
+C. a kick at every tick: boundaries per tick, evaluations, floor reports
+  λ 100.0 kick 0.1 tol 0.001: 8.14 per tick, evals 3642/407, floor 0
+  λ 100.0 kick 0.1 tol 1.0e-6: 26.14 per tick, evals 11042/1307, floor 0
+  λ 100.0 kick 100.0 tol 0.001: 8.26 per tick, evals 3666/413, floor 0
+  λ 100.0 kick 100.0 tol 1.0e-6: 29.24 per tick, evals 12978/1462, floor 0
+  λ 1000.0 kick 0.1 tol 0.001: 15.44 per tick, evals 6962/772, floor 0
+  λ 1000.0 kick 0.1 tol 1.0e-6: 44.48 per tick, evals 18962/2224, floor 0
+  λ 1000.0 kick 100.0 tol 0.001: 15.92 per tick, evals 7154/796, floor 0
+  λ 1000.0 kick 100.0 tol 1.0e-6: 48.0 per tick, evals 21034/2400, floor 0
+  λ 10000.0 kick 0.1 tol 0.001: 19.66 per tick, evals 9434/983, floor 0
+  λ 10000.0 kick 0.1 tol 1.0e-6: 51.74 per tick, evals 22266/2587, floor 0
+  λ 10000.0 kick 100.0 tol 0.001: 20.16 per tick, evals 9626/1008, floor 0
+  λ 10000.0 kick 100.0 tol 1.0e-6: 57.56 per tick, evals 25738/2878, floor 0
+  λ 100000.0 kick 0.1 tol 0.001: 22.06 per tick, evals 11106/1103, floor 0
+  λ 100000.0 kick 0.1 tol 1.0e-6: 52.84 per tick, evals 23274/2642, floor 0
+  λ 100000.0 kick 100.0 tol 0.001: 20.7 per tick, evals 10330/1035, floor 0
+  λ 100000.0 kick 100.0 tol 1.0e-6: 58.24 per tick, evals 26410/2912, floor 0

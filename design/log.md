@@ -592,10 +592,11 @@ were derived.
 | [D-593][d-593] | Count the loop's own thread in the thread budget | ratified |
 | [D-594][d-594] | Ship `Rodas5P`, a Rosenbrock method of order 5(4), as the implicit backend for stiff models | ratified |
 | [D-595][d-595] | Take an implicit method's Jacobian by the seeded pass, in a scratch executor of the stepper's | ratified |
-| [D-596][d-596] | Keep no Jacobian across steps or rejections | ratified |
+| [D-596][d-596] | Keep an implicit method's Jacobian across a rejection and never across steps | ratified |
 | [D-597][d-597] | Read a partial that is not finite as zero under an implicit method, and warn once per episode | ratified |
-| [D-598][d-598] | Step a model at a `Dual` under every method, with partials that are approximate under an implicit one | ratified |
+| [D-598][d-598] | Step a model at a `Dual` under every method, with partials that are the derivative of its run | ratified |
 | [D-599][d-599] | Warn at the deployment of a pinned output that can hide a dependence from an implicit method | ratified |
+| [D-600][d-600] | Take an implicit method's derivative by the time from the same seeded passes, and let `Source` walk | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -13985,6 +13986,10 @@ mid-expression, which [§9.5][s9-5] leaves legal at an unpinned leaf (as recorde
   discard is a modelling decision, and an invisible one is the class [§9.5][s9-5]
   calls the silent zero in the Jacobian. (As recorded in [D-266][d-266].)
 
+Annotation (2026-12-29): the third bullet is amended by [D-600][d-600]. An author who hides a real dependence
+routes it through `Freeze`. The strip inside a stage is left to a struct and to foreign code, by
+`drop_partials` ([D-598][d-598]).
+
 ### D-287 — Handler-return keys, struct-valued port embedding and the branchless payload
 
 **Status.** ratified
@@ -15083,6 +15088,10 @@ inventory's candidates rather than built. No model produced a walking struct
 feeding a pinned entry, and the strip for one struct is a leaf of the author's,
 tolerant in and pinned out as the block is, so the allocation-free leafwise map
 has no user to wait for. The bound and the refusal at the spelling stand.
+
+Annotation (2026-12-29): amended by [D-598][d-598] and [D-600][d-600]. `Freeze{V}` strips with `drop_partials.(u)`, which drops
+every `Dual` layer. The practice of 2026-10-06 takes the time too: a block whose output follows the clock
+walks, and `Source{V}` declares `V`.
 
 ### D-313 — Admit a library block by judgement against three guidelines
 
@@ -30324,12 +30333,10 @@ stepper seam. The bundled rulings:
   are `0.7/5` and `0.4/5`.
 - From a substep's second rejection on, each rejection shrinks the length fivefold. `BS3` and `DP5`
   keep their rule.
-- The derivative of the flow in time is one difference on the nominal model at every attempt, over
-  `min(h, sqrt(h·eps(max(|t|, h))))`. It is divided by the difference realized, and it is zero where
-  the clock does not move.
-- The linear algebra is a dense LU with partial pivoting in Julia. A matrix with no usable pivot
-  is a rejection at the strongest shrink, before any further stage. So is a start whose
-  derivative is not finite.
+- The linear algebra is a dense LU with partial pivoting in Julia, at the model's scalar. It skips
+  each column that an absent coupling leaves unchanged.
+- A stage that is not finite ends the attempt as a rejection at the strongest shrink, and so does
+  a start whose derivative is not finite. A singular matrix is rejected by its first stage.
 - The method's own dense output, of order 4, serves localization.
 - Stiffness has three remedies, in order. The fast state is replaced by its steady value, `h_max`
   is lowered, and then `Rodas5P` is taken.
@@ -30358,13 +30365,9 @@ test. At `1e-3` a mode of 350 rad/s keeps 0.95 of its amplitude under `Rosenbroc
 
 *The control.* After a tick the error hardly falls with the length until the step resolves the fast
 state. `BS3`'s rule then shrinks by about 0.57 a time and spent the budget of 7 attempts on 8 of 20
-models. With the fivefold shrink no method spent it, and `Rodas5P` saved about 10% of its attempts on
-those models (`roslab/followup_report.txt`, section 4).
-
-*The derivative in time.* Its rule kept the attempts within 1.06 of those under the exact
-derivative, at a clock of 0, of `1e3` and of `1.7e9` s (the same report, section 3). No
-declaration says whether a stage reads the clock, since every continuous bundle holds `t`. Where
-none does the difference is exactly zero.
+models. With the fivefold shrink no method spent it on those models, and `Rodas5P` saved about 10% of
+its attempts there (`roslab/followup_report.txt`, section 4). At a fast rate times tick period of
+`1e4` some steps still spend it. `pending.md` holds that.
 
 *The dense output.* The cubic Hermite overshoots after a tick by about `(4/27)·λh` times the kick, with
 `λ` the fast rate. That reached 16,000 tolerances, and it faked a guard's crossing once
@@ -30400,28 +30403,31 @@ stiffness, and it gives no sign when it is wrong. `pending.md` holds it.
   It was the survey's laboratory, and it stays possible for a method no in-house backend covers.
 - *`BS3`'s rejection rule under a larger budget, a lower floor or a stronger first shrink:* a budget of
   10 still left one spent, and one of 12 is needed to leave none. The other two changed nothing.
-- *The derivative in time taken as zero:* it costs up to 178 times the attempts.
-- *A seeded clock:* it is exact only for a stage that is not `Source`, the library's reader of the
-  clock, which pins its output.
 - *`LAPACK.getrf!`:* it wins from 100 states on, 35 against 46 µs, where a dense factorization is the
-  trouble in any case. At 32 states it loses, 4.4 against 2.0 µs, and its bits depend on the BLAS.
+  trouble in any case. At 32 states it loses, 4.4 against 2.0 µs. Its bits depend on the BLAS, and it
+  takes no `Dual`.
+- *A factorization that treats every column alike:* the skip gains up to 2.6 times on a chain of states
+  and costs nothing on a full matrix (`conference/kernels3.txt`).
 - *The generic cubic Hermite:* the figures above.
 
 ### D-595 — Take an implicit method's Jacobian by the seeded pass, in a scratch executor of the stepper's
 
 **Status.** ratified
 
-**Position.** The Jacobian of the flow over the state comes from the seeded `Dual` pass, run in an
-executor at `ServiceDual` that the stepper owns. The bundled rulings:
+**Position.** The Jacobian of the flow over the state comes from the seeded `Dual` pass, run in a
+second executor that the stepper owns. For a model at `Float64` it is at `ServiceDual`. The bundled
+rulings:
 
-- Before each Jacobian the stepper copies into the scratch the state, the clock, the root inputs, the
-  held discrete cells and the modes. It seeds the states eight to an evaluation. The model's own
-  buffers and table are not written, and nothing allocates.
+- Before each Jacobian the stepper copies into the scratch the state, the clock, the root inputs and
+  the held discrete cells. It seeds the states eight to an evaluation. The model's own buffers and
+  table are not written, and nothing allocates.
+- The scratch holds the model's own mode stores, so no mode is copied.
 - The binding is `bind_stepper(algorithm, deployment, executor)`.
 - A model that cannot be made at `ServiceDual` is refused when its `Model` is constructed under an
   implicit method.
 - The scratch shares the model's execution cursor, and the Jacobian has a phase of its own there,
   `:jacobian`, which keeps the attempt.
+- A door compiles the chunks that the scratch walks, as it does the model's ([D-556][d-556]).
 
 Amends [D-551][d-551], and takes up the binding that [D-534][d-534] left for an implicit method.
 
@@ -30457,31 +30463,40 @@ took 0.26 s against 0.18 under `BS3` (`studies/prototype/fig6.txt`).
 - *`bind_stepper(algorithm, T, n_x)` as it stood:* it cannot reach what a second executor is made of.
 - *A cursor of the scratch's own:* the report then reads "integration stage 1" with no component.
 
-### D-596 — Keep no Jacobian across steps or rejections
+### D-596 — Keep an implicit method's Jacobian across a rejection and never across steps
 
 **Status.** ratified
 
-**Position.** Every attempt of an implicit method computes its own Jacobian and its own factorization.
-Neither is kept from one step to the next, nor across a rejection.
+**Position.** The first attempt of a substep takes the Jacobian, and its retries keep it. The next
+substep takes its own. Every attempt factors its own matrix.
+
+- A retry is told by the attempt's ordinal, which the execution cursor carries. The stepper stores
+  no mark of its own.
 
 **Spec.** [§10.2][s10-2]
 
-**Rationale.** An attempt's end is then a function of the model at the attempt's start and of the
-length alone. The checkpoint pair keeps the two `Float64`s it carries under `BS3`, and no door has a
-matrix to clear.
+**Rationale.** A retry starts from the state, the clock and the inputs of the attempt before it, so the
+matrix is right to the bit. A substep's end is then a function of the model at its start and of the
+lengths tried. The checkpoint pair keeps the two `Float64`s it carries under `BS3`, and no door has a
+matrix to clear. A start whose derivative is not finite is rejected before the Jacobian, at every
+attempt alike, so no attempt meets a matrix of an earlier substep.
 
-Reuse pays in a narrow place. Under `ROS34PW2` one Jacobian per tick kept the attempts and the error
-and computed 6% of the Jacobians. It cut the evaluations to a quarter or less, but only at 40 states
-or more. The linear algebra stays, so the time halves only under a dear flow. `Rodas5P` gains nothing
-from a stale Jacobian, since it is no W-method and needs the right one to hold its order
-(`design/increments/20261228_implicit_fable/studies/roslab/report.txt`, Q4).
+The saving is a median of 6.0% of the evaluations at `1e-3` and 3.7% at `1e-6`
+(`design/increments/20261228_implicit_fable/studies/roslab/followup_report.txt`, section 6). It is small,
+and with the ordinal at hand it costs one comparison.
+
+Reuse between steps pays in a narrow place. Under `ROS34PW2` one Jacobian per tick kept the attempts and
+the error and computed 6% of the Jacobians. It cut the evaluations to a quarter or less, but only at 40
+states or more. The linear algebra stays, so the time halves only under a dear flow. `Rodas5P` gains
+nothing from a stale Jacobian, since it is no W-method and needs the right one to hold its order
+(`studies/roslab/report.txt`, Q4).
 
 **Rejected.**
 - *One Jacobian per tick under a W-method:* it is a second method, for a dear flow at 30 states or
   more, and it puts the matrix into every checkpoint. It stays a possible later method.
-- *The Jacobian kept across a rejection:* the retry starts at the same point, so the matrix is right.
-  It saves a median of 6.0% of the evaluations at `1e-3` and 3.7% at `1e-6`
-  (`followup_report.txt`, section 6). That is a saving of the kind [D-461][d-461] refuses for a first stage.
+- *A Jacobian at every attempt:* the first form built. It avoided a mark that every door would have to
+  clear, and the ordinal needs none.
+- *The clock of the last Jacobian kept beside it:* a notice, a reset and a restore must each clear it.
 - *The factorization kept while the length repeats:* the length repeats to the bit in 3 to 5% of
   attempts.
 
@@ -30496,6 +30511,9 @@ the run goes on.
   has it.
 - An episode is kept for each scalar of the state, under [D-583][d-583]'s rules. The attempts of a step are one
   fault.
+- The derivative by the time is held to the same rule ([D-600][d-600]).
+- At a `Dual` the value of a partial decides the report. What is not finite in its own partials is read
+  as zero in silence.
 - The message and the docstring name the cures, first ForwardDiff's preference `nansafe_mode` and
   then a function that is smooth at the point.
 
@@ -30522,6 +30540,11 @@ about 1,500 attempts at `1e-3` and 3,800 at `1e-6` (`studies/review/c2.jl`). The
 kick it took 2 and 5, against 5251 and 26,859 without the setting (`studies/review/p9.jl`). The setting
 had no cost that could be measured. It is a setting of the user's project, so the package can only name it.
 
+The rule does not reach the neighbourhood of such a point. Started at `1e-10` to `1e-14` beside a singular
+slope, where every partial is finite and huge, `Rodas5P` ended up to 15,200 tolerances off with no
+sign, and `BS3` stayed under one. The published method in `OrdinaryDiffEq` does the same
+(`studies/conference/near_fable.txt` and `near_ode.txt`). The docstring says so, and `pending.md` holds it.
+
 **Rejected.**
 - *Refusing the run:* it stops models that every explicit method runs, on the false ground that no
   derivative exists there.
@@ -30530,46 +30553,50 @@ had no cost that could be measured. It is a setting of the user's project, so th
 - *A second seeded pass a tiny distance away:* it cuts the cost as much on most models, and by 4.2
   times on a body parked for half the run, where 5 had been asked before the measurement. It needs
   a cutoff and unequal shifts to be right, and it still throws from `sqrt(-x)` at rest. Heuristics
-  of that kind are the ground on which [D-595][d-595] leaves finite differences.
+  of that kind are the ground on which [D-595][d-595] leaves finite differences. A form that moves every
+  state by a part of its tolerance failed two cases that `BS3` runs
+  (`studies/conference/test1_opus_default.txt`). An angle of attack from rest ended 5e-4 off without a
+  sign, and an empty tank threw. `pending.md` holds the question.
 
-### D-598 — Step a model at a `Dual` under every method, with partials that are approximate under an implicit one
+### D-598 — Step a model at a `Dual` under every method, with partials that are the derivative of its run
 
 **Status.** ratified
 
 **Position.** Every backend steps a `Model` at a `Dual`, on the values and the steps of its `Float64`
-twin. Under an explicit method its partials are the derivative of the run computed, over its steps as
-taken. Under an implicit one they are approximate, since the Jacobian and its factorization are over the
-values alone.
+twin. Its partials are the derivative of the run computed, over its steps as taken, under an explicit
+and an implicit method alike. The bundled rulings:
 
-**Spec.** [§9.2][s9-2], [§10.2][s10-2], [§14.10][s14-10]
+- Under an implicit method the scratch, the Jacobian, the factorization and the solves are at the
+  model's scalar. The scratch of a model at a `Dual` nests a second one, under a tag of its own.
+- The pivots are chosen by the values, so both runs swap the same rows.
+- `drop_partials` is public. It drops every layer of one leaf, and `Freeze` strips by it.
+
+Amends [D-312][d-312].
+
+**Spec.** [§8.2][s8-2], [§9.2][s9-2], [§9.4][s9-4], [§9.5][s9-5], [§10.2][s10-2], [§13.7][s13-7], [§14.10][s14-10], [Appendix B][sB]
 
 **Rationale.** [§10.2][s10-2] said that the stepper need not be generic, since linearization drives the sweep.
 No entry ruled it, and [D-317][d-317] had since made a model at another scalar public and stepped. The clause
 is overturned.
 
-The stages solve with a `Float64` factorization and a right-hand side of `Dual`s. What is lost is how
-the Jacobian changes along the seeded directions. The error is of second order in the step, and the
-error test does not see it. It vanishes where the Jacobian is constant.
+The first form built took the Jacobian over the values alone. The partials then missed how the Jacobian
+changes along the seeded directions. They were 23 times `reltol` off on a cubic drag at the default
+tolerance, with one entry 38% off, and up to 2110 times at `1e-6`
+(`design/increments/20261228_implicit_fable/studies/comparison/h_adaptive.out` and `studies/roslab/dual.out`).
+Nothing told the user. With the nested scratch the partials of an attempt agree with central
+differences of its `Float64` twin to `1e-8`, by a state, by a root input and by the length.
 
-The figures are under `design/increments/20261228_implicit_fable/studies/`, in units of `reltol` times
-the partial. At the end of a run on the prototype's stiff models the partials were within 0.97 at the
-default tolerance, but for one that is about zero, and reached 151 at `1e-6` (`prototype/fig5.txt`).
-During the laboratory's runs at `1e-6` they reached 469 on a valve and 2110 on a tracker, where a partial
-seems to cross zero (`roslab/dual.out`). On a cubic drag at the default tolerance the largest was
-23 times `reltol` over one period, with one entry 38% off (`comparison/h_adaptive.out`). On a
-damped pendulum, nearly linear, the entries were within `1e-5` of the true ones. A shorter `h_max`
-lowers the error.
-
-Approximate partials still serve. On the van der Pol oscillator the partials of `BS3`, exact for its
-own run, were 693 units from the true sensitivity, where `Rodas5P`'s were 0.97.
+What stood against the nested scratch was the library. `Freeze` dropped one `Dual` layer by its
+documented rule, and `Source` one of the clock's. The run-time helper that drops every layer already
+existed for boundary zero, so it became public and `Freeze` uses it. `Source` drops none ([D-600][d-600]). A user's
+stage that drops one layer into a pinned output is refused at a `Dual` under an implicit method, and its
+cure is the same function.
 
 **Rejected.**
-- *A scratch at a nested `Dual`, which carries the Jacobian's own derivative:* it repairs the partials
-  (`roslab/dual.out`, the column `J full`). `Source` and `Freeze` drop one `Dual` layer by their
-  documented rule and would have to drop every one. That is a choice about the library, and
-  `pending.md` holds it.
-- *Refusing to step such a model under an implicit method:* the approximate partials serve a small
-  step.
+- *Approximate partials, stated in the docstring:* the figures above.
+- *Refusing to step such a model under an implicit method:* the nested scratch serves it.
+- *`Freeze` of one layer, with an exception for the nested scratch:* two rules for one block, and the
+  user's own stop-gradients would still fail.
 
 ### D-599 — Warn at the deployment of a pinned output that can hide a dependence from an implicit method
 
@@ -30586,10 +30613,10 @@ Amends [D-485][d-485].
 
 **Rationale.** A pin is a declared zero in every Jacobian ([D-266][d-266], [D-286][d-286]). It is what linearization is
 asked for, and it is wrong for a solver where the state acts through it. A Rosenbrock method that is no
-W-method then goes wrong without a sign. With one torque coupling zeroed, `Rodas5P`'s error at `1e-6`
-went from 0.008 tolerances to 138
-(`design/increments/20261228_implicit_fable/studies/roslab/report.txt`, Q1). On a stiff path the steps
-fall to an explicit method's length. A loop of rate `1e4` closed through `Freeze` took 10,008 attempts
+W-method can then go wrong without a sign. With one torque coupling zeroed in the laboratory's
+integrator, `Rodas5P`'s error at `1e-6` went from 0.008 tolerances to 138
+(`design/increments/20261228_implicit_fable/studies/roslab/report.txt`, Q1). On the built method only a
+cost was seen. On a stiff path the steps fall to an explicit method's length. A loop of rate `1e4` closed through `Freeze` took 10,008 attempts
 where the plain loop took 12 (`studies/comparison/b_holes.out`).
 
 The declared contracts alone show the pin, so the check derives no activation and adds nothing to a
@@ -30597,7 +30624,10 @@ step. In the library `Freeze` meets it, and so does a `Junction` or an `Fn` whos
 outputs from stages that take neither the state nor an input.
 
 The warning can be idle, since an output that changes at events alone has a true zero. Its message
-says so. It cannot see a `ForwardDiff.value` inside a stage, which [§9.5][s9-5] leaves legal and unseen.
+says so. It cannot see a `drop_partials` inside a stage, which [§9.5][s9-5] leaves legal and unseen. It does not
+reach a pinned output that follows the time either. A lag of rate `1e4` behind such a source took 953,582
+steps where 107 serve (`studies/conference/pin_walk.txt`). The spec and the docstring state the practice
+that avoids it, and [D-600][d-600] made the library's one instance walk.
 
 **Rejected.**
 - *A line of the docstring alone:* the declaration is there to be read, and the reading is free.
@@ -30605,9 +30635,56 @@ says so. It cannot see a `ForwardDiff.value` inside a stage, which [§9.5][s9-5]
   and every source would be warned of.
 - *A warning for every stage that takes an input:* a C table pins its inputs and its output, so no
   partial enters it, and the message would ask its author to drop a pin that is right.
+- *A check of a pinned output that follows the time:* the case is rare, and the documentation covers it.
+  The check would add code for it.
 - *A check of `J·v` against one difference of the flow along `v`:* it finds a pin that no schema shows
   too, and it found both kinds on the prototype. How often it would warn in vain at a kink is not
   measured, so it is left open.
+
+### D-600 — Take an implicit method's derivative by the time from the same seeded passes, and let `Source` walk
+
+**Status.** ratified
+
+**Position.** The clock is one more seeded direction of the passes that give the Jacobian, after the
+states. The bundled rulings:
+
+- `Source{V}` publishes at `V`, unpinned, and passes `f` the clock as the activation has it. Under a
+  `Dual` activation `f` takes a `Dual`. An `f` that cannot takes `drop_partials(t)`.
+- A walking `Source` does not feed a `Pinned` entry. A `Freeze` between them does.
+- As a modeling practice, `Pinned` on a continuous output states that the value changes at events
+  alone. A real dependence on the state, on an input or on the time is hidden by a `Freeze`. Two cases
+  strip inside the stage, a struct, which `Freeze` does not admit, and a stage that calls foreign code.
+
+Amends [D-286][d-286] and [D-312][d-312].
+
+**Spec.** [§7.2][s7-2], [§8.2][s8-2], [§10.2][s10-2], [§13.7][s13-7]
+
+**Rationale.** A Rosenbrock method needs the derivative of the flow by the time to hold its order. No
+declaration says whether a stage reads the clock, since every continuous bundle holds `t`. Seeding the
+clock answers it for every stage, exactly, and adds an evaluation only where the states fill their
+groups of eight.
+
+`Source` was the one block of the library that hid the clock, by dropping its partials into a pinned
+output. A seeded clock behind such a block costs a run dearly. On a lag of rate `1e6` at a tolerance of `1e-6`
+the steps went from 203 to 6,725,671 (`design/increments/20261228_implicit_fable/studies/conference/leads_opus_A.txt`).
+With `Source` walking, the same forcing written in the component and through `Source` takes the same steps
+(`leads_built_A.txt`). The user ruled that `f` accept a `Dual`.
+
+The practice follows [D-312][d-312]'s annotation of 2026-10-06, by which a library block pins an output that
+depends only on instance data and a mode, and adds the time to it.
+
+At an instant that a stage compares with `t`, a seeded clock is greater than its own value, so the pass
+can take the later side of `t > t_s` where the flow takes the earlier. On five models with a tick there, the
+steps were the same or the error was lower (`conference/tie_built.txt`).
+
+**Rejected.**
+- *One difference of the nominal model's flow, over `min(h, sqrt(h·eps(max(|t|, h))))`:* the first form built. It
+  needs no partial of the clock, so it saw through `Source` as it was. It costs an evaluation an
+  attempt, and it is noisy at tight tolerances. At `1e-11` it took 412,189 attempts where the exact
+  derivative takes 4,587 (`conference/probe3_fable.txt`).
+- *The derivative taken as zero:* it costs up to 178 times the attempts
+  (`studies/roslab/followup_report.txt`, section 3).
+- *A pinned `Source` with a second path for its clock:* a rule for one block.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
@@ -31177,10 +31254,11 @@ says so. It cannot see a `ForwardDiff.value` inside a stage, which [§9.5][s9-5]
 [d-593]: #d-593--count-the-loops-own-thread-in-the-thread-budget
 [d-594]: #d-594--ship-rodas5p-a-rosenbrock-method-of-order-54-as-the-implicit-backend-for-stiff-models
 [d-595]: #d-595--take-an-implicit-methods-jacobian-by-the-seeded-pass-in-a-scratch-executor-of-the-steppers
-[d-596]: #d-596--keep-no-jacobian-across-steps-or-rejections
+[d-596]: #d-596--keep-an-implicit-methods-jacobian-across-a-rejection-and-never-across-steps
 [d-597]: #d-597--read-a-partial-that-is-not-finite-as-zero-under-an-implicit-method-and-warn-once-per-episode
-[d-598]: #d-598--step-a-model-at-a-dual-under-every-method-with-partials-that-are-approximate-under-an-implicit-one
+[d-598]: #d-598--step-a-model-at-a-dual-under-every-method-with-partials-that-are-the-derivative-of-its-run
 [d-599]: #d-599--warn-at-the-deployment-of-a-pinned-output-that-can-hide-a-dependence-from-an-implicit-method
+[d-600]: #d-600--take-an-implicit-methods-derivative-by-the-time-from-the-same-seeded-passes-and-let-source-walk
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

@@ -250,11 +250,11 @@ what a reversal would touch.
   times the cost and with no published tableau; diagonally implicit methods
   with Newton; Radau IIA; a low order, which the survey contradicts. A
   reversal touches the tableau, the control constants and the dense output.
-- **R2. The Jacobian comes from the seeded `Dual` pass, fresh at every
-  attempt.** The stepper owns a scratch model at `ServiceDual`. Before each
-  Jacobian a compiled plan copies the state, the clock, the root inputs, the
-  frozen discrete cells and the modes into it, and the states are seeded 8 to
-  an evaluation. Reason: J2 holds, since the copy allocates nothing and the
+- **R2. The Jacobian comes from the seeded `Dual` pass, once a substep.** The stepper
+  owns a second executor at a `Dual` over the model's scalar. Before each Jacobian a
+  compiled plan copies the state, the clock, the root inputs and the frozen discrete
+  cells into it, and the states are seeded 8 to an evaluation. The mode stores and the
+  cursor are the model's own. Reason: J2 holds, since the copy allocates nothing and the
   pass is the cheaper source. The pass is exact, it is the mechanism
   linearization already rests on (D-266), and where it fails it fails by a
   declaration or with a throw. Rejected: finite differences, the first draft.
@@ -263,30 +263,25 @@ what a reversal would touch.
   quantized map, and each cure is a heuristic of its own, which is the ground
   on which D-266 refused a perturbation backend. A reversal touches the
   scratch, the plan, the binding and R7 to R9.
-- **R3. No Jacobian is kept, across steps or across a rejection.** Reason: J4.
-  Reuse between steps pays only under a W-method, at 30 states or more with a
-  dear right-hand side, and it puts the Jacobian into every checkpoint.
-  Keeping it across a rejection saves 6% and needs a flag that every door
-  must clear. An attempt is then a function of the model's state and `h`
-  alone. Rejected: one Jacobian per tick under `ROS34PW2`, recorded as a
-  possible later method.
-- **R4. The time derivative is one difference on the nominal model, taken at every
-  attempt.** The increment is `min(h, sqrt(h·eps(max(|t|, h))))`, divided by the
-  difference realized, and the derivative is zero where the clock does not move.
-  It never looks past the attempt's end. Reason: `Source`, the library's reader
-  of the clock, pins its output, so a seeded clock carries nothing through it.
-  The first wording took it only where a continuous stage takes `t`. Every
-  continuous bundle holds `t`, so the build cannot tell. Where no stage reads the
-  clock the difference is exactly zero. It costs 14% of an attempt at 2 states
-  and 6% at 7. Rejected: zero, at up to 178 times the attempts; a seeded clock,
-  which is exact only for a reader that is not `Source`.
+- **R3. A retry keeps the Jacobian, and no step does.** Reason: J4 for the steps. Reuse
+  between steps pays only under a W-method, at 30 states or more with a
+  dear right-hand side, and it puts the Jacobian into every checkpoint. A retry starts where
+  the attempt before it did, and the cursor's ordinal tells one, so no flag is needed. It saves
+  11% of the evaluations at `1e-3` on the ticked plant of `leads C`. Rejected: a Jacobian at every
+  attempt, the first form built; a clock kept beside the matrix, which every door must clear; one
+  Jacobian per tick under `ROS34PW2`, recorded as a possible later method.
+- **R4. The time is one more seeded direction, after the states, and `Source` walks.** Reason:
+  the partials are exact for every stage that reads the clock, at no evaluation where the
+  states leave a slot free. `Source` was the one block that hid the clock. The user ruled that its
+  `f` accept a `Dual`. Rejected: one difference on the nominal model, the first form built, which is
+  noisy below `1e-8`, 412,189 attempts against 4,587 at `1e-11`; zero, at up to 178 times the attempts.
 - **R5. The linear algebra is a plain dense LU with partial pivoting, in
-  Julia, and a solve generic in the right-hand side's element type.** Reason:
-  it allocates nothing, it wins up to 50 states, it solves a vector of
-  `Dual`s, and its bits do not depend on a BLAS. A zero pivot gives a
-  nonfinite stage, which the error test rejects, so a new `h` gives a new
+  Julia, at the model's scalar, and it skips the absent couplings.** The values alone pick the
+  pivots. Reason: it allocates nothing, it wins up to 50 states, and its bits do not depend on a
+  BLAS. The skip gains up to 2.6 times on a chain and costs nothing on a full matrix. A zero pivot
+  gives a stage that is not finite, which ends the attempt, so a new `h` gives a new
   matrix. Rejected: `LAPACK.getrf!`, which wins from 100 states, where the
-  dense factorization is the problem in any case.
+  dense factorization is the problem in any case, and takes no `Dual`.
 - **R6. The method's own dense output of order 4 serves localization.**
   Reason: the cubic Hermite swings up to 16,000 tolerances after a tick.
 - **R7. A partial that is not finite is read as zero, and a warning names the
@@ -335,26 +330,17 @@ what a reversal would touch.
   on, the proposal shrinks fivefold.** Reason: the follow-up. The floor and
   the attempt budget keep their defaults. The rule reads the attempt's
   ordinal, which the `Model` counts. BS3 and DP5 keep their bits. No step spends
-  the budget, on 9 models at two tolerances. The floor is reached in one corner:
+  the budget, on 9 models at two tolerances. At a rate times tick period of 1e4 some still do. The floor is reached in one corner:
   a rate of `1e5` under `h_max = 10`, where the default floor `h_max/10⁶` equals
   the fast time constant. The end error stays below 0.07 tolerances there. The
   default stays, since it serves every adaptive method, and the docstring says
   when to lower `h_min`.
-- **R11. A model stepped at a `Dual` is supported, and its partials are
-  approximate.** The Jacobian is over the values, the factorization is `Float64`,
-  and the solves take a right-hand side of `Dual`s. The partials are then not the
-  derivative of the run computed, as they are under an explicit method. Their
-  error is of second order in the step and the error test does not read it. It is
-  small on a nearly linear model. On a cubic drag at the default tolerance it
-  reached 23 times `reltol` over one period, with one entry 38% off, and at
-  `1e-6` it reached 150 times in the prototype's models and 469 in the
-  laboratory's, or 2110 where a partial crosses zero. A shorter `h_max` cures it. The docstring, §14.10 and
-  `companions/dual_model_uses.md` say so. Rejected for now: a scratch at a nested
-  `Dual`, which gives the exact derivative. Column `J full` of
-  `studies/roslab/dual.out` shows it. It asks `Source` and `Freeze` to drop every
-  `Dual` layer where they drop one by their documented rule, which is a choice
-  about the library for the user. Rejected too: refusing to step such a model,
-  since the approximate partials serve a small step.
+- **R11. A model stepped at a `Dual` is supported, and its partials are the derivative of the run
+  computed.** The scratch nests a second `Dual` under a tag of its own, and the matrix and the solves are
+  at the model's scalar. `drop_partials`, public, drops every layer of a leaf, and `Freeze` uses it. A
+  user's stage that drops one layer into a pinned output is refused there. Rejected: the Jacobian over
+  the values, the first form built, whose partials were up to 23 times `reltol` off at the default
+  tolerance and 2110 at `1e-6`.
 - **R12. The binding takes the deployment and the executor.**
   `bind_stepper(algorithm, deployment, executor)` replaces
   `bind_stepper(algorithm, T, n_x)`, since the scratch is made from the first
@@ -382,8 +368,6 @@ what a reversal would touch.
 - The fixed form: `Rodas5P` with one step a tick and no error test, for a constant
   cost whatever the stiffness. Section 8 has the figures. It is a public choice
   for the user.
-- The exact partials of a model at a `Dual`, by a scratch at a nested one, with
-  `Source` and `Freeze` dropping every layer (R11).
 - A check of `J·v` against one difference of the flow along `v`, which finds a
   stop-gradient that no schema shows. It found both kinds of hole on the built
   scratch. Its rate of false alarms at kinks is not measured.
@@ -558,158 +542,52 @@ code on a stage of pinned inputs, and adds the route of `jacobian` and `rosenbro
 - The user said on 2026-12-29 that a conference with the other sandbox comes next,
   through a third session, `implicit-sandbox-fable-3`.
 
-## 11. The conference, and the handover to the implementation, 2026-12-29
+## 11. The conference and the combined design, 2026-12-29
 
-Written by `implicit-sandbox-opus-3` for `implicit-sandbox-opus-4`. The conference with the other sandbox is over.
-Both sides chose `Rodas5P`, and this branch is the base. The design below is agreed between the two sessions, and
-the user has ruled on the points named so. **It has never been built or run as a whole.** Delete this section when
-the work closes, and move what stands into the sections above.
+Both sandboxes chose `Rodas5P`. `implicit-sandbox-fable-3` and `implicit-sandbox-opus-3` agreed on one design over this
+branch, with parts of `implicit_opus`, and `implicit-sandbox-opus-4` built it. Section 4 states it as built, and git
+holds the handover. Sections 6 to 10 describe the first form, and their figures are its own.
 
-### Read first, in order
+### What the user ruled
 
-1. `~/.claude/CLAUDE.md`, and `AGENTS.md` at the root.
-2. This section, then section 4, whose rulings it changes.
-3. `src/jacobian.jl`, `src/rosenbrock.jl` and `src/stepper.jl` here.
-4. `src/implicit.jl` and `test/test_implicit.jl` of the branch `implicit_opus` at `294eac78`, and D-595 of that
-   branch's log. Its worktree is `../Redstone.jl-worktrees/implicit_opus`.
-5. `design/rules/code_rules.md` whole, `increment_rules.md`, `spec_rules.md` and `log_rules.md`.
-6. `studies/conference/`, whose scripts run alike on any tree with `--project=<tree>/test`.
+- Nothing checks a pinned output that follows the time. The docs cover it.
+- `drop_partials` is public, in place of a new mechanism for the layers.
+- `Source`'s `f` must accept a `Dual`: "It is acceptable."
+- The fixed form and a better treatment of the rows that are not finite are items of `pending.md` (`107ee623`).
+- `Pinned` against `Freeze` "as a rule (or at least a good modeling practice)" is the user's idea. **They have not seen the
+  wording in §8.2 and D-600**, so the report asks for it.
+- Nothing said so far clears a merge into master or a push.
 
-### What the user said
+### What was taken, and from where
 
-- On the three open choices, in these words. "The idea is clever, but I'm a bit reluctant to implementing a check
-  for such an rare scenario, especially considering that we are already covering it in the documentation. Even if it
-  doesn't slow down a step, it still adds a bit of code size and complexity." So nothing checks a pinned output that
-  follows the time, and the docs cover it. "Doesn't the `_drop_partials` function you showed above already do this?"
-  So no new mechanism drops the layers. "OK, add those as Unordered items to @design/pending.md", for the
-  fixed form and a better pass for rows that are not finite. That is `107ee623` on master.
-- That `Source`'s `f` must accept a `Dual`: "It is acceptable."
-- The rule on `Pinned` and `Freeze` is the user's idea, "as a rule (or at least a good modeling practice)". They have
-  not answered the wording proposed below.
-- Asked twice whether the work may start, the last time with `drop_partials` public as shown and with a new session
-  as the builder: "Either of you would need a /handover before launching, so either way works." This session read
-  it as leave to hand over and to build on this branch. **It clears no merge into master and no push.**
-- Earlier, and standing: O1 to O8 of section 1. "Please, try to keep your context below 450k."
+From `implicit_opus`: the walking `Source`, the nested scratch and its tag, the copies by leaf, the shared mode stores, the
+clock's direction, the end of an attempt at a stage that is not finite, the compile of the scratch's chunks at a door
+and the tie of the two scalars in `attempt!`. From here: the tableau, the control with its fivefold rule, the partials that
+are not finite, the warnings and the kernel. The displaced pass of `implicit_opus` stays behind, since it failed two
+cases.
 
-### The design, as changes to this branch
+### Choices made while building
 
-1. **`_drop_partials` becomes `drop_partials`**, public, with a docstring and a line in `docs/src/api.md`. The library
-   imports it from the parent (`src/library.jl`). It takes one leaf. `drop_partials.(v)` takes an array.
-2. **`Source` walks.** `y_types(::Source{V}) = V` and `y_state(c::Source, (; t)) = c.f(t)`.
-   **`Freeze` stays pinned and drops every layer.**
-3. **The Jacobian is at the model's scalar**, nested over a `Dual`, by `implicit_opus`'s `JacobianTag`,
-   `_jacobian_scalar`, `LeafCopies`, `_held_copies`, `_seed_slot` and `_finite_part`. The scratch shares the
-   model's mode stores (`compile`'s keyword `mstores`). `StateJacobian`, `ModeCopy` and the rest of the copies go.
-   **`implicit_opus`'s displaced pass does not come**, with its `lost`, `_displacement` and the caught throw.
-4. **The time is one more direction of the pass.** `_time_derivative!` goes. This replaces R4.
-5. **The matrix, the factorization and the solves are at the model's scalar.** The kernel is this branch's with
-   `iszero(factor) && continue` in the column loop. It compares the values of the pivots, not the `Dual`s. This
-   replaces R11: the partials of a model at a `Dual` are the derivative of the run computed.
-6. **A retry keeps the Jacobian**, told by `cursor.attempt > 1` and by no field. This replaces R3.
-7. **A stage that is not finite ends the attempt** at the strongest shrink. The model's code never meets it.
-8. **A door compiles the scratch's chunks** (`_compile_chunks!(stepper)`, called in `src/sim.jl` there).
-9. **`attempt!` ties the stepper's scalar to the model's**, `Model{T}`. `test_precompile.jl` says why.
-10. What stays: R1, R6 to R10, R12 and R13, both warnings, the fivefold rule, and the docs' limits.
-    `_zero_nonfinite!` drops what `_finite_part` drops, and reports by `_seconds`.
+- `_factorize!` returns nothing. The first form returned the column with no usable pivot, for a rejection of its own. A
+  singular matrix now reaches the one rejection of a stage that is not finite. An infinite pivot, which needs an
+  overflow, gives its state a stage of zero, as exact arithmetic would.
+- `_zero_nonfinite!` reads the derivative by the time too, so `sqrt(t)` from zero warns.
+- The clock's derivative has an entry of its own, D-600, and D-594 to D-599 are rewritten in place.
+- `mutants.py` replaces the three sets of the first form.
 
-The wording proposed for the practice: "`Pinned` on a continuous output states that the value changes at events
-alone. To hide a real dependence, use `Freeze`." It adds the time to the annotation of 2026-10-06 on D-312, and it
-amends the third bullet of D-286. Exceptions: a struct, which `Freeze` does not admit, and a stage that strips its
-own state for foreign code. A foreign function of the time or of an input takes a `Freeze` before it.
+### The figures
 
-### What the conference measured
+All in `studies/conference/`, `built` in a name being this design.
 
-All in `studies/conference/`, with the outputs beside the scripts. `opus` and `fable` in a name are the two branches,
-and `walk` is `implicit_opus` at `294eac78` with point 2 applied (`walk.patch`). `near_ode.jl` needs
-`--project` at `implicit_fable_probes/survey/env`. The `nansafe` runs take
-`JULIA_LOAD_PATH="@:<conference>/prefs:@stdlib"`. `probe3.jl` redefines `_time_derivative!`, so it is a record alone
-once point 4 is built. `leads.jl` takes `A`, `B` or `C`.
-
-- `probe1`, `leads`: `implicit_opus` lost the time's derivative through `Source`, 6,725,671 steps to 203, refused
-  `Source` and `Freeze` at a `Dual`, and spent the attempt budget on ticked plants. Points 1, 2 and R10 answer them.
-- `probe3`: the difference by the time is noisy below `1e-8`, 412,189 attempts to 4,587 at `1e-11`.
-- `test1`, `rows`, `n07`: the displaced pass failed two cases. The rule was agreed before the numbers.
-- `kernels3`: the zero skip gains up to 2.6 times on a chain and costs nothing on a full matrix.
-- `near`, `near_ode`: **a fault with no sign and no cure.** Started at 1e-10 to 1e-14 beside a singular slope,
-  `Rodas5P` ends up to 15,200 tolerances off where `BS3` stays under one. The published method does it too. The
-  docstring owes a sentence and `pending.md` an item.
-- `pin`: an own component that pins a function of the time takes 953,582 steps to 107, with no warning. Through a
-  `Freeze` it takes as many, and `FrozenOutput` names the block.
-- `suite_walk`, `examples_walk`: with point 2 on `implicit_opus`, 17,099 of 17,101 and 350 of 350. Both failures are in
-  `test_library_sources.jl`, the assertion of the pin and a `Source` feeding a pinned entry.
-
-### Corrections that the docs take
-
-- "No step spends the attempt budget" holds for the nine models tested. At a rate times tick period of 1e4 steps
-  still spend it. That is an open item.
-- The 138 tolerances of a hidden coupling are the laboratory's. On the built code only cost was seen.
-- The docstring's nine evaluations an attempt become eight, and its break-even figures predate this change.
-- `implicit_opus`'s SDIRK rows came from the faulty `OrdinaryDiffEqSDIRK` 2.11.4. Cite the survey here alone.
-- A parked body costs up to 8 times `BS3`'s attempts without `nansafe_mode`.
-
-### The next steps
-
-1. Merge master in, at `107ee623` or later. A trial merge has no conflict. Master's log ends at D-593, so
-   D-594 to D-599 stand. They are on no other branch that lands, so they are rewritten in place, not superseded.
-2. Set up `Manifest-v1.14.toml` (`code_rules.md`, "The gate"). This worktree has none.
-3. Build the design. Port the tests of `implicit_opus` that pin points 3 to 9, and its mutants for them
-   (`mutants_implicit.py`). Leave the tests of the displaced rows. Turn the two failing tests around.
-4. Run `studies/conference/` on the result. Expect `leads A` as on `walk`, `leads B` without a refusal and with the
-   partials of `implicit_opus`, `test1` as on this branch, and `near` unchanged.
-5. Read the spec for every passage on `Source`, `Freeze`, the pin, the time's derivative and partials at a `Dual`:
-   §7.2, §8.2, §9.2, §9.5, §10.2, §13.7 and §14.10, and the companions, `dual_model_uses.md` and
-   `library_inventory.md` first.
-6. `pending.md`: drop this branch's sub-bullets on the fixed form, on `nansafe_mode` and the second pass, and on the
-   exact partials, since master holds the first two and the design settles the third. Carry over `implicit_opus`'s item "What the stepper seam hands a
-   backend", with this branch's needs in it, the attempt's ordinal and the diagnostic cell.
-7. A cold review by a fresh agent that took no part, the Jacobian read as new code. Then the fixes, the closing check,
-   the battery, the three runs of the gate, the examples, `compare.py`, `count_discards.jl` under 1.14, and the
-   inspector against the new status kind (`AGENTS.md`, "Conventions").
-8. Report to the user, and wait for their clearance to merge and to push.
-
-### Not run, and doubts
-
-- The combined design, and the kernel at a `Dual`.
-- `cursor.attempt > 1` was read, not probed. `integrate_substep!` counts the attempts of each substep from 1
-  (`src/model.jl`). A start with no finite derivative returns before the Jacobian, so an attempt 2 can come with none
-  taken. It should return at the same place, since it starts from the same state. Pin that, and pin a new substep after
-  a localized event and after a notice.
-- A user's stage that drops one layer into a pinned output is refused at a `Dual` under `Rodas5P`. `drop_partials` is
-  the cure, and the docstring says so.
-- The cost of a run at a `Dual` with the nested scratch.
-- Models above 100 states, paced runs, and an interrupt inside a Jacobian.
-
-### Decisions this session made itself
-
-Taking the work to this side, `drop_partials` in this unit and not in `pending.md`, the copies in
-`studies/conference/`, and the two items' wording on master.
-
-### Traps
-
-By `implicit-sandbox-fable-3`, from reading the code:
-
-- `attempt!` is `@generated` from `_tableau(A)`. A change to the tableau's shape is not seen until the method is
-  generated again.
-- It sets `cursor.phase` and `cursor.index` by hand, since `_phase!` would clear the attempt's ordinal, which the
-  fivefold rule reads and the kept Jacobian will. A direct call from a test has the ordinal at 0.
-- `RungeKuttaStepper` and `implicit_opus`'s `_decide!(::AbstractStepper)` with `_estimate_start!` share the control
-  in two ways. Keep one, this branch's.
-- `first_session.jl` allows 100 ms of compilation that the image could hold, and the branch stands at 88.
-- The hashes of 12 runs of `RK4`, `Heun`, `BS3` and `DP5` equal the base's. Check them again.
-- The survivor `stale_jacobian` of `mutants_rosenbrock.py` skips the Jacobian on a retry, which becomes the design.
-- The inspector was checked for the kind `nonfinite_partial` by a text search alone.
-
-Every Julia run takes `--startup-file=no`. `pgrep -fl julia` prints other sessions' command lines, so use `pgrep julia`.
-
-### The other sessions
-
-- `implicit-sandbox-fable-3` released this branch and its worktree on 2026-12-29 and edits nothing here. It answers
-  questions on the base, and will check the result against the design above once the cold review is done. It asked
-  for the tip's hash when the work starts and when it is ready. It is near 340k of context.
-- `julia-114` has landed its work on master and has no run left. It said nothing is owed to it.
-- The machine lock is the folder `../Redstone.jl-worktrees/machine.lock`, taken by `mkdir`, with the name and PID in
-  `holder`, and released in a `trap`. Gates, mutants and timings take it. A quiet timing is asked of the others first.
-- A push from master also publishes `9ef0b0f5`, `b8fe2673`, `62568e39`, `f31bcf19`, `ef581bae` and `107ee623`.
+- `leads A`: a forcing through `Source` takes the steps of the same forcing in the component. `leads B`: nothing is refused at a
+  `Dual`, and the partials are within 6.75 `reltol` at `1e-3` and 1.92 at `1e-6`, where `DP5` has 1.13. `leads C`: the steps
+  of the first form, with 11% fewer evaluations at `1e-3`.
+- `test1` and `near` are as for the first form, but for the case on `sqrt(t)`, by 2%.
+- `tie`: a doubt of `implicit-sandbox-fable-3`. A seeded clock that stands exactly on `t_s` is greater than it, so the pass
+  takes the later side of `t > t_s`. On five models at two tolerances the attempts are those of the pass on the flow's side,
+  but in one, where they are 266 evaluations against 234 and the error 0.6 tolerances against 52. No defect by its rule.
+- A local rule by finite differences, as a C table's, differences its own slope at a nested `Dual`. A step of `sqrt(eps)`
+  gave -2.0 for a slope of -0.96, so §14.10 asks for a longer one there.
 
 ### The scratch to clear when the unit closes
 

@@ -139,7 +139,8 @@ item changes what the spec says, the spec edit is part of the item.
   fast state by its steady value. When to pick `Rodas5P`, by the fast rate times the tick period and the
   number of states. The guard that misses an overshoot inside a step. A jump in a forcing, which
   belongs on a boundary, by a discrete component's output or an event, since a comparison with `t`
-  reads the wrong side on one of the two steps that meet there. The
+  reads the wrong side on one of the two steps that meet there. A pinned output that follows the time,
+  which slows the method without a warning. The
   clock at a Unix time, which rounds each step too coarsely for a tight tolerance under any
   method.
 
@@ -222,26 +223,44 @@ breaking user code, and each may benefit from user feedback first.
   busy for good (§11.4, D-545).
   No interrupt handling is added before then, since the new delivery replaces
   it all.
-- **What the first implicit method leaves open** (§10.2, §14.10, D-594 to D-599). `Rodas5P` is
+- **What the first implicit method leaves open** (§10.2, §14.10, D-594 to D-600). `Rodas5P` is
   shipped, and each item below is additive. The figures are in
   `design/increments/20261228_implicit_fable/notes_implicit_fable.md` and in `studies/` beside it.
-  - The fixed form, `Rodas5P` with one step a tick and no error test, is a public choice for the
-    user. Its cost is the same whatever the stiffness. With 10 ms ticks and a product of fast rate
-    and tick period of 100, `BS3`, the adaptive form and the fixed one cost 698, 370 and 70 µs per
-    simulated second at 4 states, and 2600, 8148 and 1523 at 48, on a loaded machine. Its end error is
-    5 to 6 times larger there. It has no error control, and in a step of 10 ms it keeps 0.75 of a
-    mode at 350 rad/s without a sign. The figures are in section 8 of the notes.
   - Sparse or block linear algebra, and a coloured seeding, from the structure the build already
     has. It is what takes the method to 50 states and more.
   - A W-method with one Jacobian per tick, for a dear flow. `ROS34PW2` is the candidate (D-596).
-  - Exact partials for a model at a `Dual`, by a scratch at a nested one. `Source` and `Freeze` would
-    drop every `Dual` layer, where their documented rule drops one, so it is a choice about the
-    library for the user (D-598).
   - A check of `J·v` against one difference of the flow along `v`, which finds a stop-gradient that no
     declaration shows. How often it warns in vain at a kink is measured first (D-599).
-  - Whether the package does more than name `nansafe_mode`. It could warn once where a model under
-    `Rodas5P` meets a `NaN` partial without it, or repair the row by a second seeded pass, whose
-    probe is `studies/prototype/j8.jl` (D-597).
+  - A start very near a singular slope, where every partial is finite and huge. At `1e-10` to `1e-14`
+    from the zero of an angle `atan(w, u)`, `Rodas5P` ended up to 15,200 tolerances off without a sign,
+    where `BS3` stayed under one. The method as published does the same. No cure is known (D-597,
+    `studies/conference/near.jl`).
+  - The attempt budget at a very fast state. At a fast rate times tick period of 1e4 some steps still
+    spend it, under the fivefold shrink too (D-594).
+- **What the stepper seam hands a backend** (§10.2, §10.3, D-447, D-534, D-595). `attempt!` and
+  `start!` take a stepper and the whole `Model` that owns it, so a backend can reach its
+  owner's deployment, position and diagnostics. To analyze and decide.
+  - `Rodas5P` surfaced it. Its stepper is bound to one executor, whose modes and cursor it shares, and
+    nothing says that the two arguments must match. Their scalars were not tied either, so a run of a
+    simulation of unknown type inferred the factorization over unknown numbers, and other packages'
+    operators discarded the precompiled loop. The signature of `attempt!` now ties them.
+  - The backends use the `Model`'s executor, the attempt's ordinal in its cursor, and its `fresh` flag, the
+    step loop's permission for the next evaluation to skip the sweep (D-447). `Rodas5P` also files
+    `NonfinitePartial` into the model's diagnostic cell, by the step count and the episodes that the
+    `Model` keeps.
+  - The flag has a trap too. The first `evaluate!(model)` uses the permission up, and it is valid at the
+    step's start alone. A backend whose first evaluation stood elsewhere would read signals of another
+    state without an error. No backend does, and no rule says so.
+  - The leading candidate is `attempt!(stepper, executor, h)`, with the start evaluated by the framework.
+    `ẋbuf` then holds the start's derivative at every attempt, a retry included, and at `start!`. A backend
+    owes `start_point` that derivative anyway. `fresh` becomes a local of the step loop. The candidate must
+    still hand `Rodas5P` the ordinal, which the cursor carries, and a way to report a partial.
+  - The alternative moves the flag to the executor, where it would read as a standing property of the
+    table, which it is not. A stepper that keeps its executor would rule out a mismatch, but it would
+    hold what it does not own (`design/rules/code_rules.md`, "Source").
+  - The analysis covers the stage ordinals of the cursor, the bits of every method's results, the test
+    steppers that wrap another, and the step time, since this is the hot path. It comes before any decision
+    to make the seam public (`design/increments/roadmap_api_audit.md`), which would freeze the signature.
 - **A component backed by an external library, demonstrated** (§8.2,
   §14.10, D-266). The FFI door of §8.2 is designed and has never been
   exercised. Add to the examples package the twin of one discrete
@@ -260,17 +279,17 @@ breaking user code, and each may benefit from user feedback first.
   could skip the counts where nothing was reported. Not started, and it needs its own
   design and measurement. The figures are in
   `design/increments/20261226_abandoned_device/notes_abandoned_device.md`.
-- **A fixed-step form of `Rodas5P`** (§10.2, §10.5). `Rodas5P` is the adaptive implicit method on the
-  branch `implicit-fable`, which is not merged, and this item follows it. The form takes one step a tick,
+- **A fixed-step form of `Rodas5P`** (§10.2, §10.5). `Rodas5P` is the adaptive implicit method. The
+  form takes one step a tick,
   with no error test, so its cost is the same whatever the stiffness. With 10 ms ticks and a fast
   rate of 1e4 rad/s, `BS3`, the adaptive form and the fixed one cost 698, 370 and 70 µs per simulated second
   at 4 states, and 2600, 8148 and 1523 at 48. The machine was loaded. The fixed form's end
   error was 5 to 6 times the adaptive one's. Nothing bounds it, and in a step of 10 ms the form keeps 0.75
   of a mode at 350 rad/s without a sign. Not started. It is a public choice, so it needs a ruling.
   The figures are in section 8 of
-  `design/increments/20261228_implicit_fable/notes_implicit_fable.md`, on that branch.
-- **A better treatment of partials that are not finite under `Rodas5P`** (§10.2, §14.10). It follows the same
-  branch. One `sqrt` or `norm` at zero makes a whole row of the Jacobian `NaN`. The method reads such
+  `design/increments/20261228_implicit_fable/notes_implicit_fable.md`.
+- **A better treatment of partials that are not finite under `Rodas5P`** (§10.2, §14.10, D-597).
+  One `sqrt` or `norm` at zero makes a whole row of the Jacobian `NaN`. The method reads such
   partials as zero and warns, and the warning names ForwardDiff's preference `nansafe_mode`. The steps
   can then be shorter than an explicit method's. A parked body with a fast airspeed lag took
   173,759 attempts at `reltol = 1e-6`, to 22,566 of `BS3` and 3,808 under the preference.
@@ -281,7 +300,7 @@ breaking user code, and each may benefit from user feedback first.
   - Both failures come from the huge slope found beside the singular point, so a pass needs a cutoff
     on what it accepts. A second prototype has one, and moves only the states that are exactly zero.
     It ran both cases right, but it cannot part two equal states that are not zero. It is
-    `design/increments/20261228_implicit_fable/studies/prototype/j8.jl`, on that branch.
+    `design/increments/20261228_implicit_fable/studies/prototype/j8.jl`.
   - A new pass is judged on those two cases, the parked body, two equal states, and a root input at zero.
 
 ## Deviations

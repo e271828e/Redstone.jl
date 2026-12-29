@@ -214,7 +214,7 @@ splits the static array.
 | `Constant(value)` | shipped | the pinned source; the zero-contributor wire and the rig stub |
 | `Step(; t_step, before = 0.0, after = 1.0, localized = true)`, with a guard on the bundle's `t` in either form | shipped | the jump is localized, or lands on a step boundary, as `localized` declares ([D-566][d-566]) |
 | `Sequence(; times, values, localized = true)`, `N` strictly ascending breakpoints and `N + 1` values | shipped | the breakpoint schedule, `Step` at `N = 1`, covering Signal Builder, Repeating Sequence Stair and a finite pulse train |
-| `Source{V}(f)`, a user function of the nominal `t` | shipped | covers ramps and sines without a component each; pinned ([D-312][d-312]): `t` is the activation scalar, stripped before `f` |
+| `Source{V}(f)`, a user function of `t` | shipped | covers ramps and sines without a component each; walks with the clock ([D-600][d-600]), so `f` takes `t` at the activation scalar, and `drop_partials(t)` serves one that cannot |
 | `GaussianWhiteNoise(; seed, μ, σ, psd)`, a discrete Gaussian white noise process, seed as instance data | shipped | a counter-based draw; `σ` per sample, or the two-sided density `psd` read against the bundle's `Δt` as `σ² = psd/Δt` |
 
 **`Sequence`.** A mode counts the breakpoints passed, read by `y_state`. One
@@ -502,6 +502,7 @@ qualifies the two they share, `StateSpace` and `TransferFunction`.
 [d-554]: ../log.md#d-554--take-a-controllers-saturation-engaged-and-v-as-ordinary-parameters
 [d-566]: ../log.md#d-566--declare-an-events-detection-policy-and-hold-its-guard-to-it
 [d-599]: ../log.md#d-599--warn-at-the-deployment-of-a-pinned-output-that-can-hide-a-dependence-from-an-implicit-method
+[d-600]: ../log.md#d-600--take-an-implicit-methods-derivative-by-the-time-from-the-same-seeded-passes-and-let-source-walk
 [s10-6]: ../spec.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
 [s13-5]: ../spec.md#135-termination-is-a-state-not-an-exception
 [s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library

@@ -373,8 +373,8 @@ alone is not enough:
   BS3, DP5 and Rodas5P carry their next proposal and their controller's memory, which
   `restore_stepper!` puts back. The overlay raises the stepper's
   discontinuity notice, and each backend decides what the notice clears.
-  The three clear their controller's memory. Rodas5P's Jacobian is computed at every
-  attempt, so no matrix has to be cleared.
+  The three clear their controller's memory. A step of Rodas5P takes its own
+  Jacobian, so no matrix has to be cleared.
 - **Publication.** One snapshot at the stopped run's `t`, a second at that
   time, which is already what `restore!` does at a trajectory's start.
 

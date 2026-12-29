@@ -167,7 +167,7 @@ the stage cannot receive a `Dual`. Neither can a workspace allocated without
 the `T` that `ws_init(c, T)` hands over.
 
 **Casting to `Float64`.** `Float64(x)` on a `Dual` has no method. The one
-sanctioned way to drop partials is `ForwardDiff.value`, and [§8.2][s8-2] asks that
+sanctioned way to drop partials is `drop_partials`, and [§8.2][s8-2] asks that
 the intent be spelled as a `Pinned` leaf rather than buried mid-expression.
 
 A component that forwards the deck state needs no care of its own. If it
@@ -205,7 +205,7 @@ x_init(::FreezeDeck) = nothing
 u_types(::FreezeDeck) = DeckState{Float64}
 y_types(::FreezeDeck) = Pinned{DeckState{Float64}}
 y_feedthrough(::FreezeDeck, (; u)) =
-    DeckState(ForwardDiff.value(u.heave), ForwardDiff.value(u.pitch))
+    DeckState(drop_partials(u.heave), drop_partials(u.pitch))
 
 local_wires(::Rig) = (
     "sea/deck" => "freeze/u",
@@ -240,9 +240,9 @@ lookup(tb, u::Float64) = c_lookup(tb, u)                       # nominal: straig
 
 function lookup(tb, u::ForwardDiff.Dual{Tag}) where {Tag}       # Dual: the local rule
     u0 = ForwardDiff.value(u)
-    y0 = c_lookup(tb, u0)
-    h  = sqrt(eps(u0))                                          # or a step the table's grid suggests
-    dy = (c_lookup(tb, u0 + h) - y0) / h
+    y0 = lookup(tb, u0)                                         # this method again under a nested `Dual`
+    h  = sqrt(eps(drop_partials(u0)))                           # or a step the table's grid suggests
+    dy = (lookup(tb, u0 + h) - y0) / h
     return ForwardDiff.Dual{Tag}(y0, dy * ForwardDiff.partials(u))
 end
 ```
@@ -251,7 +251,9 @@ The stripping happens mid-expression, which [§9.5][s9-5] leaves legal at an unp
 leaf, and the partials are rebuilt by the chain rule, so the seeded pass sees
 the component as an ordinary differentiable one. The derivative is
 finite-difference in quality on this one component and exact everywhere
-else. Where an analytic slope is available, it goes in the same place.
+else. At a nested `Dual`, as in a run at a `Dual` under `Rodas5P`, the rule differences its
+own slope. The step above is too short for that, and one that the grid suggests serves.
+Where an analytic slope is available, it goes in the same place.
 
 This is why linearization keeps one mechanism and no perturbation-based
 fallback ([D-266][d-266]). Every stage is a pure map, so the local rule always

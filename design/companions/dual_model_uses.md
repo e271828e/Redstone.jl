@@ -38,19 +38,15 @@ integrates the continuous dynamics with those outputs held ([§9.2][s9-2]).
 **The steps are the nominal model's.** An adaptive method's error norm reads
 the values alone ([§10.2][s10-2], [D-461][d-461]). The `Dual` model takes the steps its
 `Float64` twin takes, and the partials differentiate that fixed sequence of
-steps. Under an explicit method they are the exact derivatives of the trajectory the
-simulation computes, which is the stepper's approximation of the flow.
+steps. They are the exact derivatives of the trajectory the simulation computes, which
+is the stepper's approximation of the flow.
 
-**Under `Rodas5P` the partials are approximate** ([§14.10][s14-10], [D-598][d-598]). An implicit
-method solves with the Jacobian of the state's derivative, and `Rodas5P` takes that
-Jacobian over the values alone. The partials then miss how the Jacobian itself
-changes along the seeded directions. Their error falls with the square of the
-step, and the error test does not see it. It is nothing where the Jacobian is
-constant, and small on a nearly linear model. On a cubic drag at the
-default tolerance one entry of the Jacobian over one period was 38% off, so a
-strongly nonlinear model needs a check (section 6). A shorter `h_max` lowers the
-error. The runs of this note take the default method, `RK4()`, which is
-explicit.
+**Under `Rodas5P` the same holds** ([§14.10][s14-10], [D-598][d-598]). An implicit method
+solves with the Jacobian of the state's derivative. `Rodas5P` takes that Jacobian at
+the model's scalar, so the partials include how the Jacobian itself changes along the
+seeded directions. The model's flow then runs at a `Dual` nested in the model's own, and
+a stage that writes a pinned output strips both layers, with `drop_partials`. The runs of
+this note take the default method, `RK4()`.
 
 ## 2. A worked run
 
@@ -137,9 +133,8 @@ At rest the trajectory stays at the point, so the Jacobian of the flow is the
 exponential of the Jacobian there. The `2.3e-08` left is the integration
 error of one step. In motion the state travels during the period, and $A$
 changes along the way. The exponential freezes $A$ at the start of the
-period. The `Dual` model differentiates the step as it was integrated, so under
-an explicit method `flow` is the exact Jacobian of the step the simulation
-takes.
+period. The `Dual` model differentiates the step as it was integrated, so `flow`
+is the exact Jacobian of the step the simulation takes.
 
 The stretch up to the next tick is also the horizon over which a sampled law
 in the loop does no harm, since the real system holds its discrete outputs
@@ -148,9 +143,7 @@ between ticks too (section 5).
 ## 4. Other uses
 
 None of the sketches in this section was run. Each needs only the doors
-sections 2 and 3 already use. They take the partials as exact, which holds under an
-explicit method. Under `Rodas5P` a Newton iteration on them can take more steps to
-converge, and a covariance or a multiplier carries their error (section 1).
+sections 2 and 3 already use.
 
 **The state transition matrix over a horizon.** Seed every state leaf and
 step to $T$, as section 2 does. Three consumers read $\Phi(T, 0)$.
@@ -276,8 +269,7 @@ differ from its twin in the last bits. Compare to a tolerance there. A
 difference that grows from one step to the next is the limit of section 5,
 not rounding.
 
-The twin checks the values and not the partials. Under `Rodas5P` the values agree
-while the partials are approximate (section 1). Two checks reach the partials.
+The twin checks the values and not the partials. Two checks reach the partials.
 One is a second run under half the `h_max`, whose partials should hardly move.
 The other is a central difference of two `Float64` runs, at a tolerance tight
 enough that the difference is not the step control's.
@@ -297,7 +289,7 @@ explicit method. Section 3 computes that block.
 [d-320]: ../log.md#d-320--admit-only-a-scalar-into-which-float64-embeds-exactly-at-the-model-door
 [d-461]: ../log.md#d-461--ship-bogackishampine-32-under-proportional-integral-control-as-the-first-adaptive-backend
 [d-481]: ../log.md#d-481--establish-the-frozen-cells-at-init-on-a-model-at-a-non-nominal-scalar
-[d-598]: ../log.md#d-598--step-a-model-at-a-dual-under-every-method-with-partials-that-are-approximate-under-an-implicit-one
+[d-598]: ../log.md#d-598--step-a-model-at-a-dual-under-every-method-with-partials-that-are-the-derivative-of-its-run
 [s10-2]: ../spec.md#102-the-stepper-seam
 [s14-10]: ../spec.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
 [s8-2]: ../spec.md#82-the-declaration-inventory
