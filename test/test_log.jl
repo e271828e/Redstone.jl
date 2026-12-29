@@ -153,7 +153,7 @@ maps_whole(address, bytes) =
     [(pointer(array), sizeof(array)) for array in arrays if !isempty(array)]
 end
 
-function test_log()
+function log_boundaries()
     @testset "every boundary publishes: t* included, boundary-consistent (§11.2, §10.6)" begin
         model = Group((; src = Sawtooth(1.0), s = Stamper(0.315));
                       local_wires = ("src/q" => "s/sig",))
@@ -343,7 +343,9 @@ function test_log()
         # the first endpoint re-publishes boundary 4, and every third past it is kept
         @test series(restored, reads()).boundary == [4, 7, 10, 13]
     end
+end
 
+function log_status_reads()
     @testset "status_series is a stopped-sim read behind the §11.3 gate" begin
         sim = Simulation(fed(Plant(), "u"); h_max = 1//100000)
         attach!(sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
@@ -468,7 +470,9 @@ function test_log()
         end
         @test ok
     end
+end
 
+function log_selections()
     @testset "a selection logs its entries' whole cells, read as the whole log reads them (§11.2)" begin
         function posed_run(; kw...)
             sim = Simulation(Group((; c = PoseSource(), src = Sawtooth(1.0))); h_max = 1//10)
@@ -511,7 +515,9 @@ function test_log()
         @test diags[1].reason === :store_selector
         @test lifecycle(sim) === :stopped
     end
+end
 
+function log_storage()
     @testset "a refused reservation leaves the old run, its log readable (§11.2, §9.8)" begin
         sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 1.0,)))
@@ -666,7 +672,9 @@ function test_log()
         init!(sim, authored; log_signals = reads(c = get_output("plant", :y)))    # another cell
         @test specialization_counts(helpers) == counts
     end
+end
 
+function log_advisories()
     @testset "a log past half of memory is reported once into the loop's cell (§11.2, §9.8)" begin
         sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)); log_max = 4)
@@ -728,7 +736,9 @@ function test_log()
         end
         @test bytes[1] == bytes[2] == bytes[3]
     end
+end
 
+function log_columns()
     # --- the series over the log (§11.2, D-407) --------------------------------------
 
     @testset "columns are the comprehension's values, typed by the leaf (§11.2, D-407)" begin
@@ -931,4 +941,13 @@ function test_log()
         series(sim, reads(q1 = get_output("c", "q[1]")))          # a new chain to a leaf of a seen type
         @test specialization_counts((series, Redstone._column)) == counts
     end
+end
+
+function test_log()
+    log_boundaries()
+    log_status_reads()
+    log_selections()
+    log_storage()
+    log_advisories()
+    log_columns()
 end
