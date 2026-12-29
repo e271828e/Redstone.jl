@@ -654,14 +654,14 @@ the log had small inaccuracies. The examples passed 350 of 350 on that tip, and 
 - The inspector's suite. A text search found that it calls no name that changed, feeds no pinned entry from a `Source`, and has one
   `Source` function, which takes a `Dual`. So no pin bump is owed by this branch.
 
-### The scratch to clear when the unit closes
+### Merged
 
-- The worktrees `implicit_fable` and `implicit_opus`, and their two branches. **`implicit_opus` stays until its pieces and
-  tests are carried over**, and nothing else of it lands, D-594 and D-595 of its log included.
-- `implicit_fable_probes/`. Until the close, keep `survey/env` and `survey/patched`, the only copy of the patched SDIRK
-  package, `roslab/env`, `gate/`, `prototype/finish/fig2.jl`, `fig2_zero.jl` and `COMMON.md`.
-- `implicit_opus_probes/`.
-- `~/.cache/redstone-bench/9ef0b0f5ef-cfb1c85dda-8f515ad7` and `~/.cache/redstone-bench/9ef0b0f5ef-6cface8786-09c918b6`.
-- `~/.cache/redstone-mutants` is shared. `tutorial_baseline`, `streamline-handover` and the lock belong to others.
-- `../Redstone.jl-worktrees/implicit_review` and `../Redstone.jl-worktrees/implicit_review_probes`, the cold review's, once its
-  probes that count are in `studies/review/`.
+The user cleared the merge and the push on 2026-12-29. Master took `1d14b685` as a fast-forward, after the gate had passed on it,
+17,006 of 17,006 in each of its three runs, and the examples. `implicit-sandbox-fable-3` had checked it against the design of the
+conference and found no defect.
+
+CI passed on it, in all eight jobs of the suite.
+
+The record needs nothing more of `implicit_fable_probes/`. The survey's private copy of `OrdinaryDiffEqSDIRK` 2.11.4 is kept as
+`studies/survey/sdirk_2.11.4.patch`. The worktree and the branch `implicit_opus` stay, with `implicit_opus_probes/`, until its pieces and tests are carried over. Nothing else
+of it lands, D-594 and D-595 of its log included.

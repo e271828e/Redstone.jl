@@ -1,0 +1,12 @@
+diff -ruN a/src/generic_imex_perform_step.jl b/src/generic_imex_perform_step.jl
+--- a/src/generic_imex_perform_step.jl	2026-12-29 14:13:01
++++ b/src/generic_imex_perform_step.jl	2026-12-29 14:13:01
+@@ -702,6 +702,8 @@
+                     integrator, nlsolver.cache.linsolve; b = _vec(tmp),
+                     linu = _vec(est)
+                 )
++                # survey patch: W = J - I/(g dt), so the filter (I - g dt J)^-1 needs the factor
++                est .= est ./ nlsolver.cache.W_γdt
+                 integrator.stats.nsolve += 1
+             else
+                 est = tmp
