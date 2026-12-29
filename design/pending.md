@@ -184,6 +184,15 @@ breaking user code, and each may benefit from user feedback first.
   - the bullet of `flight_case_studies.md` section 1 on the flat vector,
     reworded: it names OrdinaryDiffEq, which §10.2 dropped, and HDF5 logging
     among its users.
+- **The final release of Julia 1.14.** Until then a job under 1.14 that fails leaves CI green, and
+  a failure under 1.14 blocks a push only where the cause is ours. On that release:
+  - `CI.yml` drops `continue-on-error`, and its matrix takes `1.14` for `~1.14.0-0`;
+  - the two passages of `design/rules/code_rules.md` on the time before the release go, under "The
+    gate" and in the paragraph on CI;
+  - the gate runs on the final version, and the two versions are compared again on a quiet machine
+    with `JULIA_OBJCACHE=0`, since 1.14 otherwise loads native code from its cache on disk;
+  - the user rules on whether 1.14 becomes the primary version, the one that the gate runs under both
+    sets of flags. The minimum version, now 1.13, is settled at the first release.
 - **The operator interrupt on Julia 1.15** (§12.4, D-132, D-394). Julia
   master delivers Ctrl-C as a cancellation, not an `InterruptException`, so
   the mechanism of §12.4 stops working there while its contract can stay.
