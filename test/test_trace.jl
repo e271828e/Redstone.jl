@@ -1407,7 +1407,8 @@ end
 # The harness arm of the same discard, with a concurrent route into it: a
 # spawned device whose `stage!(sim, …)` — the harness writer's own surface,
 # not the device's claim — lands mid-replay, step after step, from its own
-# task beside the loop on the calling task (§11.1).
+# task beside the loop on the calling task (§11.1). It waits after each stage, since a
+# step skips a cell with a stage in flight, and a suspended poker could hide every one.
 mutable struct HarnessPoker <: AbstractDevice
     sim::Any
     @atomic stages::Int
@@ -1415,7 +1416,7 @@ end
 HarnessPoker() = HarnessPoker(nothing, 0)
 loop(dev::HarnessPoker, handle) = (while running(handle);
                                    stage!(dev.sim, "ref" => 99.0); @atomic dev.stages += 1;
-                                   yield(); end;
+                                   wait_next_snapshot(handle); end;
                                    nothing)
 
 function trace_discarded_harness()
