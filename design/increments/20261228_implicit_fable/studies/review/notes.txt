@@ -1,0 +1,8 @@
+M1 Tue Dec 29 00:40:33 CET 2026: bits.jl: BS3/DP5/RK4/Heun keep bits vs base. p1.jl: copy plan OK on mixed leaves (200 steps). p2.jl: sqrt(t) forcing gives NonfinitePartial though the state partial is finite (zero partials * Inf)
+M2 Tue Dec 29 00:41:31 CET 2026: p4.jl FINDING: clock or walking root input at sqrt(0) -> NaN row, 5251 vs 2 attempts, message blames the state
+M3 Tue Dec 29 00:42:05 CET 2026: p5 ok: 9 evals, cursor right, refusal same as linearize. gate1, gate2 exit 0 (16870).
+M4 Tue Dec 29 00:42:41 CET 2026: tableau identical to OrdinaryDiffEq's (tab.jl). gate 16870x2, examples 350
+M5 Tue Dec 29 00:44:02 CET 2026: p6 example ok; p7 jump just after start -> StepFloor, wrong-signed first step (low). executor.jl:35-38 comment stale. Next: mutants_review.py
+M6 Tue Dec 29 00:45:55 CET 2026: p9.jl ForwardDiff nansafe_mode cures R7's cost: 5251->2, 26859->5 attempts; not among R7/J8 alternatives
+M7 Tue Dec 29 00:51:40 CET 2026: mutants_review.py: 9 caught, 12 survived (mutants_first.log). p10 nansafe costs nothing; p11 duals ok
+M8 Tue Dec 29 00:55:20 CET 2026: done, report next

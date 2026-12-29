@@ -1,0 +1,48 @@
+1 of 3  passed    unmutated jacobian              35 s
+2 of 3  passed    unmutated rosenbrock            61 s
+3 of 3  passed    unmutated adaptive              80 s
+1 of 21  caught    late_coupling_weight            44 s  test_rosenbrock.jl:157
+2 of 21  caught    coupling_weight                 44 s  test_rosenbrock.jl:157
+3 of 21  caught    dense_last_row                  47 s  test_rosenbrock.jl:167
+4 of 21  caught    time_weight                     47 s  test_rosenbrock.jl:157
+5 of 21  survived  one_slot_a_cell                 106 s
+6 of 21  survived  first_mode_alone                108 s
+7 of 21  survived  bs3_shrinks_fivefold            122 s
+8 of 21  survived  dp5_shrinks_fivefold            122 s
+9 of 21  caught    error_times_h                   54 s  test_rosenbrock.jl:193
+10 of 21  caught    nonfinite_start_kept            93 s  test_rosenbrock.jl:441
+11 of 21  survived  nonfinite_start_shrinks_softly  93 s
+12 of 21  caught    attempt_ordinal_lost            93 s  test_rosenbrock.jl:284
+13 of 21  survived  first_stage_in_the_jacobian     92 s
+14 of 21  survived  difference_not_realized         93 s
+15 of 21  caught    clock_scale_lost                45 s  test_rosenbrock.jl:157
+16 of 21  survived  stale_time_derivative           91 s
+17 of 21  survived  infinite_pivot_taken            84 s
+18 of 21  caught    factors_not_swapped             85 s  test_rosenbrock.jl:501
+19 of 21  survived  stage_one_unwarned              80 s
+20 of 21  survived  state_reader_unwarned           80 s
+21 of 21  survived  flag_output_warned              75 s
+
+survived  one_slot_a_cell                 106 s
+survived  first_mode_alone                108 s
+survived  nonfinite_start_shrinks_softly  93 s
+survived  first_stage_in_the_jacobian     92 s
+survived  difference_not_realized         93 s
+survived  stale_time_derivative           91 s
+survived  infinite_pivot_taken            84 s
+survived  stage_one_unwarned              80 s
+survived  state_reader_unwarned           80 s
+survived  flag_output_warned              75 s
+survived  bs3_shrinks_fivefold            122 s
+survived  dp5_shrinks_fivefold            122 s
+caught    coupling_weight                 44 s  test_rosenbrock.jl:157
+caught    late_coupling_weight            44 s  test_rosenbrock.jl:157
+caught    time_weight                     47 s  test_rosenbrock.jl:157
+caught    dense_last_row                  47 s  test_rosenbrock.jl:167
+caught    error_times_h                   54 s  test_rosenbrock.jl:193
+caught    nonfinite_start_kept            93 s  test_rosenbrock.jl:441
+caught    attempt_ordinal_lost            93 s  test_rosenbrock.jl:284
+caught    clock_scale_lost                45 s  test_rosenbrock.jl:157
+caught    factors_not_swapped             85 s  test_rosenbrock.jl:501
+
+12 survived, 9 caught. The logs are in /Users/miguel/.cache/redstone-mutants/4f238d40fe2a.

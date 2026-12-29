@@ -314,7 +314,8 @@ what a reversal would touch.
   R2 left finite differences. The first cure is a setting of the user's project,
   ForwardDiff's preference `nansafe_mode`, under which `0·Inf` is 0. It keeps the
   finite partials of the row: the parked body then takes 2 attempts at `1e-3` and
-  5 at `1e-6`, against 5251 and 26859 without it. It costs nothing measurable. The
+  5 at `1e-6`, against 5251 and 26859 without it (`studies/review/p9.jl`, its
+  figures in `notes.txt` there). It costs nothing measurable. The
   package cannot set it for its users, so the docstring and the warning name it,
   and smoothing comes second. The bad partial need not be the state's. A `sqrt` of
   an input or of a clock that stands at zero spoils the row as well, since both
@@ -347,7 +348,7 @@ what a reversal would touch.
   small on a nearly linear model. On a cubic drag at the default tolerance it
   reached 23 times `reltol` over one period, with one entry 38% off, and at
   `1e-6` it reached 150 times in the prototype's models and 469 in the
-  laboratory's. A shorter `h_max` cures it. The docstring, §14.10 and
+  laboratory's, or 2110 where a partial crosses zero. A shorter `h_max` cures it. The docstring, §14.10 and
   `companions/dual_model_uses.md` say so. Rejected for now: a scratch at a nested
   `Dual`, which gives the exact derivative. Column `J full` of
   `studies/roslab/dual.out` shows it. It asks `Source` and `Freeze` to drop every
@@ -636,7 +637,7 @@ under `--check-bounds=yes`, and the examples 350 of 350. The hashes of 12 runs o
 | F4. No test pins the rejection rule of `BS3` and `DP5` | accepted, a pin |
 | F5. The cursor's comment lacks `:jacobian` | accepted |
 | F6. `FrozenOutput` is tested on one path of three | accepted, a fixture |
-| F7. A forcing that jumps just after a step's start, as `t <= 0`, sends the step to the floor | a sentence of the docstring. `BS3` has a milder form of it |
+| F7. A forcing that jumps just after a step's start, as `t <= 0`, sends the step to the floor | a sentence of the docstring, but not the one proposed. `t < t_s` moves the fault to the step that ends at `t_s`, whose last stages read the new value, 155 to 1100 tolerances off in `studies/roslab/followup_report.txt`. No comparison with the clock is safe. The advice is to put the jump on a boundary, by a discrete component's output or an event |
 | no test frames a throw of the first stage, nor divides by the realized difference | accepted, two pins |
 
 The accepted survivors of `mutants_review.py` are `nonfinite_start_shrinks_softly`,
@@ -678,3 +679,12 @@ What the older report saw and this unit had missed:
   steady value. The docstring and the plan of the user guide take it.
 - **R8 warned of a pinned output behind pinned inputs**, where nothing is lost.
   Fixed, as R8 now says.
+
+## 9. The docs, 2026-12-29
+
+`15433390` writes the spec, the log and the companions, with D-594 to D-599.
+`24f69a0e` retires the `pending.md` item and opens what the unit left. The numbers
+are taken on a branch, so the merge renumbers them where master or the other
+sandbox has taken them since. Owed after the code settles: the sentences of §10.2
+and D-599 on a stage of pinned inputs, a row for `jacobian` and `rosenbrock` in the
+routes of `code_rules.md`, and the break-even timed on a quiet machine.
