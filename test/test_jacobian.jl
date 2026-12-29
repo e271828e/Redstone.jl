@@ -46,6 +46,33 @@ everything_deployment() = Deployment(everything_rig(); h_max = 1//20, Δt_base =
 everything_taps() = taps(x = NamedTuple(Symbol(:x, i) => get_state("c", "x[$i]") for i in 1:10))
 start_values(T = Float64) = set(u = (drive = T(0.7), frozen = 0.4))
 
+# A discrete source of a cell with several leaves of one kind and of one with leaves of
+# two kinds, each new at every tick.
+const Mixture = @NamedTuple{first::Float64, on::Bool, last::Float64}
+struct Palette <: AbstractComponent end
+s_init(::Palette) = (n = 0,)
+y_types(::Palette) = (gains = SVector{3,Float64}, mixture = Mixture)
+y_state(::Palette, (; s)) = (gains = SVector(1.0, 2.0, 3.0) .+ 10s.n,
+                             mixture = (first = 4.0 + 10s.n, on = isodd(s.n), last = 5.0 + 10s.n))
+s_update(::Palette, (; s)) = (n = s.n + 1,)
+
+# A linear flow whose Jacobian has one entry for each leaf of those cells and of a vector
+# root input, and one for its mode.
+struct Blend <: AbstractComponent end
+x_init(::Blend) = zero(SVector{6,Float64})
+m_init(::Blend) = (gear = 1.0,)
+u_types(::Blend) = (gains = SVector{3,Float64}, mixture = Mixture, aim = SVector{2,Float64})
+y_types(::Blend) = Float64
+y_state(::Blend, (; x)) = x[1]
+x_deriv(::Blend, (; x, m, u)) =
+    SVector(u.gains[1] * x[1] + u.gains[2] * x[2] + u.gains[3] * x[3] + u.mixture.first * x[4] +
+            (u.mixture.on ? 6.0 : 7.0) * x[5] + u.mixture.last * x[6],
+            u.aim[1] * x[1] + u.aim[2] * x[2] + m.gear * x[3], -x[3], -x[4], -x[5], -x[6])
+blend_rig() = Group((; palette = Palette(), a = Blend(), b = Blend());
+    input_wires = ("aim" => ("a/aim", "b/aim"),),
+    local_wires = ("palette/gains" => "a/gains", "palette/gains" => "b/gains",
+                   "palette/mixture" => "a/mixture", "palette/mixture" => "b/mixture"))
+
 # A state whose flow has no derivative where `edge` puts it, and throws below.
 struct Brink <: AbstractComponent end
 x_init(::Brink) = 1.0
@@ -82,6 +109,19 @@ function test_jacobian()
         @test in_step() && jacobian.matrix[2, 8] == 7.0
         restore!(sim, cp)
         @test in_step() && jacobian.matrix[2, 8] == 2.0
+    end
+
+    @testset "the Jacobian follows every leaf of a vector and of a mixed cell, and every component that shares a mode type (§9.4, §10.2)" begin
+        model = Model(blend_rig(); h_max = 1//20, Δt_base = 1//10)
+        jacobian = StateJacobian(model.deployment, model.executor)
+        init!(model, combine(set(u = (aim = SVector(8.0, 9.0),)),
+                             at("a", set(m = (gear = 2.0,))), at("b", set(m = (gear = 3.0,)))))
+        # the two flows' first two rows, over their own six states
+        rows() = (state_jacobian!(jacobian, model.executor); (jacobian.matrix[1:2, 1:6], jacobian.matrix[7:8, 7:12]))
+        expected(first_row, gear) = [first_row'; 8.0 9.0 gear 0.0 0.0 0.0]
+        @test rows() == (expected([1.0, 2.0, 3.0, 4.0, 7.0, 5.0], 2.0), expected([1.0, 2.0, 3.0, 4.0, 7.0, 5.0], 3.0))
+        steps!(model, 2)
+        @test rows() == (expected([11.0, 12.0, 13.0, 14.0, 6.0, 15.0], 2.0), expected([11.0, 12.0, 13.0, 14.0, 6.0, 15.0], 3.0))
     end
 
     @testset "a model at a `Dual`, the service's or another, has the Jacobian of its values (§9.4, §14.10)" begin

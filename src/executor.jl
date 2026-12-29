@@ -32,11 +32,11 @@ const ESTABLISH = -2
 mutable struct ExecutionCursor
     comp::Int        # the component's index in the flat, 0 = none
     fn::CursorFn     # the function the dispatch runs, FN_NONE = none
-    phase::Symbol    # :drain | :start | :integrate | :arrival | :validation | :trial | :project | :round | :ticks |
-                     # :evaluation, a service's bare evaluation | :restore
+    phase::Symbol    # :drain | :start | :integrate | :jacobian | :arrival | :validation | :trial | :project |
+                     # :round | :ticks | :evaluation, a service's bare evaluation | :restore
     index::Int       # the RK stage, the event round, the trial ordinal, the evaluation ordinal;
                      # 0 where none applies
-    attempt::Int     # the step's attempt ordinal, from 1 inside `:integrate`; 0 elsewhere
+    attempt::Int     # the step's attempt ordinal, from 1 inside `:integrate` and `:jacobian`; 0 elsewhere
     tick::Int        # the tick the boundary walk's gates read (see `_walk`)
 end
 ExecutionCursor() = ExecutionCursor(0, FN_NONE, :drain, 0, 0, OFF_TICK)

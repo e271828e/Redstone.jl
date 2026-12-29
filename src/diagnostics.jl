@@ -1917,10 +1917,11 @@ message(d::StepFloor) =
     "attempt is at the floor, $(d.h) s against h_min = $(d.h_min) s — further floor " *
     "steps are not reported until a step takes none (§10.2)"
 message(d::NonfinitePartial) =
-    "$(_at_path(d.path)): the derivative of state leaf `$(d.leaf)` has a partial of $(d.value) over " *
-    "the state at t = $(d.t), and each such partial of it is read as zero — the error test still " *
-    "holds the step to the tolerance, but the steps may shorten; write the function so that it is " *
-    "smooth there, as `sqrt(v⋅v + ε²)` for `norm(v)`; the next steps with one are not reported " *
+    "$(_at_path(d.path)): the derivative of state leaf `$(d.leaf)` has a partial of $(d.value) at " *
+    "t = $(d.t), and each such partial of it is read as zero — a function of the state, of an input " *
+    "or of the clock has no finite slope there, and the steps may shorten; set ForwardDiff's " *
+    "preference `nansafe_mode` in your project, or else write the function so that it is smooth " *
+    "there, as `sqrt(v⋅v + ε²)` for `norm(v)`; the next steps with one are not reported " *
     "until a step has none (§10.2)"
 message(d::DebtReanchor) =
     "the pacer forgave $(d.forgiven) s of debt, past the limit of $DEBT_LIMIT s, and re-anchored at " *

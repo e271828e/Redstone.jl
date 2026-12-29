@@ -301,6 +301,20 @@ function test_adaptive()
         end
     end
 
+    @testset "each rejection of a step shrinks by its own error under `BS3` and `DP5`, the later ones as the first (§10.2, D-461)" begin
+        for algorithm in (BS3(reltol = 1e-6, abstol = 1e-9), DP5(reltol = 1e-9, abstol = 1e-12))
+            sim = Simulation(kicked_rig(rate = 1e3, kick = 1.0); Δt_base = 1//100, h_max = 1//100,
+                             algorithm = Watched(algorithm))
+            init!(sim)
+            step!(sim; t_until = 0.2)
+            attempts = sim.model.stepper.attempts
+            later = [attempts[i][6] / attempts[i][2] for i in 2:length(attempts)
+                     if !attempts[i][3] && !attempts[i-1][3]]
+            # the strongest shrink is fivefold
+            @test count(>(0.3), later) > 5 && all(ratio -> 0.2 ≤ ratio < 0.9, later)
+        end
+    end
+
     @testset "a localized event fires at its crossing, and its t* ends a substep and never the step, which closes at the end it opened with (§10.4, D-460, D-577, D-582)" begin
         # The stamper crosses at 0.315, on a linear trajectory the method integrates
         # exactly. Past the first few steps each is 1/40 s, the one that crosses too.

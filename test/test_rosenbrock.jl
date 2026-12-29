@@ -117,6 +117,21 @@ y_types(::Incidence) = Float64
 y_state(::Incidence, (; x)) = x.lag
 x_deriv(::Incidence, (; x)) = (u = 1.0, w = 0.0, lag = 1.0 + atan(x.w, x.u) - x.lag)
 
+# A state whose first stage writes it three ways, behind a pin, as a flag and plainly.
+struct Dipstick <: AbstractComponent end
+x_init(::Dipstick) = 1.0
+y_types(::Dipstick) = (shown = Pinned{Float64}, low = Bool, level = Float64)
+y_state(::Dipstick, (; x)) = (shown = ForwardDiff.value(x), low = x < 0.5, level = x)
+x_deriv(::Dipstick, (; x)) = -x
+
+# A lag whose flow throws on a negative input.
+struct Nonnegative <: AbstractComponent end
+x_init(::Nonnegative) = 0.0
+u_types(::Nonnegative) = Float64
+y_types(::Nonnegative) = Float64
+y_state(::Nonnegative, (; x)) = x
+x_deriv(::Nonnegative, (; x, u)) = u < 0 ? error("negative") : u - x
+
 # The model of `rig` after `n` steps of length `h` that every error test passes.
 function free_steps(rig, h, n, T = Float64)
     model = Model(rig, T; h_max = 1000, h_min = 1//10^9, algorithm = Rodas5P(reltol = 1e9, abstol = 1e9))
@@ -360,6 +375,13 @@ function test_rosenbrock()
         end
     end
 
+    @testset "the derivative in time is exact on a flow linear in the clock, where the clock rounds the difference (§10.2)" begin
+        model = Model(single(Flow((t, x) -> t - 1.7e9, 0.0)); h_max = 1, h_min = 1//10^9, algorithm = Rodas5P())
+        init!(model; t0 = 1_700_000_000)
+        integrate!(model, 1e-4)
+        @test only(model.stepper.ẋₜ) ≈ 1.0 rtol = 1e-9
+    end
+
     partials_reported(sim) = [d for status in status_series(sim).status
                               for d in writer_status(status, "loop").recent if d isa NonfinitePartial]
     partial_episodes(sim) = writer_status(latest(sim), "loop").totals.nonfinite_partial
@@ -449,6 +471,15 @@ function test_rosenbrock()
         @test (err.cursor.path, err.cursor.fn, err.cursor.phase, err.cursor.index, err.cursor.attempt) ==
               ("b", :x_deriv, :jacobian, 1, 1)
         @test occursin("Jacobian, evaluation 1", sprint(showerror, err))
+        # a throw on the values alone is the first stage's, before any Jacobian
+        fed = Simulation(Group((; a = Expo(-1.0), b = Nonnegative()); input_wires = ("in" => "b/u",)); h_max = 1//10,
+                         algorithm = Rodas5P())
+        init!(fed, set(u = (in = 1.0,)))
+        step!(fed)
+        stage!(fed, "in" => -1.0)
+        err = failure(() -> step!(fed))
+        @test (err.cursor.path, err.cursor.fn, err.cursor.phase, err.cursor.index, err.cursor.attempt) ==
+              ("b", :x_deriv, :integrate, 1, 1)
         # the third stage's node is the first past 0.5 of the step to throw
         late = Simulation(single(Flow((t, x) -> t > 0.06 ? error("late") : -x, 1.0)); h_max = 1//10,
                           algorithm = Rodas5P(reltol = 1e6, abstol = 1e6))
@@ -474,6 +505,10 @@ function test_rosenbrock()
         for algorithm in (RK4(), BS3())
             @test isempty(@test_logs warnings(Deployment(rig(); h_max = 1, algorithm)))
         end
+        # of a first stage's outputs the pinned real alone, neither the flag nor the plain one
+        deployment = @test_logs (:warn, r"^FrozenOutput") Deployment(single(Dipstick()); h_max = 1, algorithm = Rodas5P())
+        d = only(warnings(deployment))
+        @test (d.path, d.port, d.stage) == ("c", :shown, :y_state)
     end
 
     @testset "a singular system is a rejection before any stage meets a state that is not finite, and the next length has another (§10.2)" begin

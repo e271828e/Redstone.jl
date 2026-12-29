@@ -492,12 +492,33 @@ The Jacobian must be right for the method to be accurate. An output declared
 [`Pinned`](@ref) carries no partials, so a dependence on the state through it is missing
 there. The deployment warns `FrozenOutput` for each such output of a stage that takes the
 state or an input. A `ForwardDiff.value` inside a component hides a dependence that
-nothing can name. A partial that is not finite, as `norm(v)` gives at rest, is read as
-zero, and the run warns `NonfinitePartial` with the state whose derivative has it. The
-error test still holds the steps to the tolerance, but while the partial lasts they can be
-shorter than an explicit method's. A fast lag of the speed of a body at rest took 1.7 times
-the attempts of [`BS3`](@ref) at the default tolerance and 8 times at `reltol = 1e-6`.
-`sqrt(v⋅v + ε²)` is smooth at rest.
+nothing can name.
+
+A function with no finite slope at a point gives partials there that are not finite, as
+`norm(v)` does at rest, or the square root of an input or of the clock at zero. Each is
+read as zero, and so are the partials of the same derivative that it spoils. The run warns
+`NonfinitePartial` with the state whose derivative has them. The error test still holds the
+steps to the tolerance, but while the fault lasts they can be shorter than an explicit
+method's. A fast lag of the speed of a body at rest took 1.7 times the attempts of
+[`BS3`](@ref) at the default tolerance and 8 times at `reltol = 1e-6`.
+
+The first cure is ForwardDiff's preference `nansafe_mode`, which keeps the partials that
+such a function would spoil. A second of such a lag took 2 steps with it, against 5131
+without, at the default tolerance. Put these lines in the `Project.toml` of the project you
+run in, and start a new session.
+
+```toml
+[extras]
+ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
+
+[preferences.ForwardDiff]
+nansafe_mode = true
+```
+
+The setting can go in a `LocalPreferences.toml` beside it instead, under the header
+`[ForwardDiff]`, and the project still has to name ForwardDiff in its `[extras]` or
+`[deps]`. The function's own partials can stay not finite, and the run then still warns.
+The second cure is a function that is smooth there, as `sqrt(v⋅v + ε²)` is for `norm(v)`.
 
 A step's length is proposed, shaped and tested as under [`BS3`](@ref), against the same
 scale `abstol + reltol·max(|xₙ|, |xₙ₊₁|)`, and the first step after `init!` is estimated
@@ -508,6 +529,9 @@ A step can pass over the whole transient of a fast state. Its end is right, but 
 inside it. Give such a model a shorter `h_max`. Where the rate of the fastest state times
 `h_max` passes about `1e5`, give a lower `h_min` too, since its default follows `h_max`
 and can be too long to resolve that state.
+
+Write a jump in a forcing as `t < t_s` or `t ≥ t_s`, so that a step that starts there reads
+the new value.
 
 A `Model` at a `Dual` takes the steps of its `Float64` twin, since the error test reads the
 values alone. The error of its partials falls with the square of the step. On the stiff
