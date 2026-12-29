@@ -502,8 +502,8 @@ also runs before every push, on the tip to be pushed, unless that tip has
 already passed it. The suite is green at every push, but for a fault of Julia's in the
 third run.
 
-Keep each test function well under 10 000 basic blocks. Julia 1.13 can
-miscompile a larger function (llvm/llvm-project#138208).
+Split a test function by subject before it passes 5000 basic blocks, half the
+size above which Julia 1.13 can miscompile it (llvm/llvm-project#138208).
 
 CI (`.github/workflows/CI.yml`) runs the suite under both versions and both
 sets of flags, each a job, on Linux and Windows for every push to master and
