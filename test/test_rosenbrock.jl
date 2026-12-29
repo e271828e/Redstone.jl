@@ -188,7 +188,80 @@ function tight_end(rig, t_end; h_max, kw...)
     copy(model.executor.xbuf)
 end
 
+# The method in its classical form, from the published weights alone. The stages'
+# nodes and time weights are the row sums of the two matrices, so the package's own
+# are checked by them. `f(t, x)` takes and returns vectors.
+const PUBLISHED_GAMMA = 0.21193756319429014
+const PUBLISHED_A = [
+    0 0 0 0 0 0 0 0
+    3.0 0 0 0 0 0 0 0
+    2.849394379747939 0.45842242204463923 0 0 0 0 0 0
+    -6.954028509809101 2.489845061869568 -10.358996098473584 0 0 0 0 0
+    2.8029986275628964 0.5072464736228206 -0.3988312541770524 -0.04721187230404641 0 0 0 0
+    -7.502846399306121 2.561846144803919 -11.627539656261098 -0.18268767659942256 0.030198172008377946 0 0 0
+    -7.502846399306121 2.561846144803919 -11.627539656261098 -0.18268767659942256 0.030198172008377946 1 0 0
+    -7.502846399306121 2.561846144803919 -11.627539656261098 -0.18268767659942256 0.030198172008377946 1 1 0]
+const PUBLISHED_C = [
+    0 0 0 0 0 0 0 0
+    -14.155112264123755 0 0 0 0 0 0 0
+    -17.97296035885952 -2.859693295451294 0 0 0 0 0 0
+    147.12150275711716 -1.41221402718213 71.68940251302358 0 0 0 0 0
+    165.43517024871676 -0.4592823456491126 42.90938336958603 -5.961986721573306 0 0 0 0
+    24.854864614690072 -3.0009227002832186 47.4931110020768 5.5814197821558125 -0.6610691825249471 0 0 0
+    30.91273214028599 -3.1208243349937974 77.79954646070892 34.28646028294783 -19.097331116725623 -28.087943162872662 0 0
+    37.80277123390563 -3.2571969029072276 112.26918849496327 66.9347231244047 -40.06618937091002 -54.66780262877968 -9.48861652309627 0]
+function rosenbrock_reference(f, t₀, x₀, h)
+    γ = big(PUBLISHED_GAMMA)
+    Γ = inv(I / γ - big.(PUBLISHED_C))
+    α, t, x, step = big.(PUBLISHED_A) * Γ, big(t₀), big.(x₀), big(h)
+    J = ForwardDiff.jacobian(x -> f(t, x), x)
+    slope = ForwardDiff.derivative(t -> f(t, x), t)
+    k = zeros(BigFloat, length(x), 8)
+    for s in 1:8
+        earlier = 1:s-1
+        rate = f(t + sum(α[s, :]) * step, x + k[:, earlier] * α[s, earlier])
+        k[:, s] = (I - step * γ * J) \ (step * rate + step * J * (k[:, earlier] * Γ[s, earlier]) +
+                                         step^2 * sum(Γ[s, :]) * slope)
+    end
+    estimate = k * Γ[8, :]
+    (x₁ = x + k * (α[8, :] + Γ[8, :]), estimate)
+end
+
+# Two states that each other and the time drive, for the attempt in literals.
+coupled_pair(t, x) = [x[1] * x[2] * cos(t) - x[1]^2, sin(3t) * x[1] - 2x[2]^2]
+coupled_pair(t, x::SVector) = SVector(x[1] * x[2] * cos(t) - x[1]^2, sin(3t) * x[1] - 2x[2]^2)
+
 function test_rosenbrock()
+    @testset "a `Rodas5P` attempt's end, its error estimate and the controller's three factors are the published method's, against its classical form in `BigFloat` (§10.2, D-461, D-594, D-600)" begin
+        h, t₀ = 0.25, 0.5
+        # The state whose error decides falls from the first start and grows from the
+        # second, so each end of the step sets the scale once.
+        for (x₀, grows) in (([0.5, 0.8], false), ([0.5, 0.1], true))
+            (; x₁, estimate) = rosenbrock_reference(coupled_pair, t₀, x₀, h)
+            worst, decides = findmax(Float64.(abs.(estimate) ./ max.(abs.(x₀), abs.(x₁))))
+            @test (abs(x₁[decides]) > abs(x₀[decides])) == grows
+            # Rejected, accepted with no history, and accepted after an error of 0.3.
+            for (scaled_error, memory, factor) in ((1.5, 0.0, 0.9 * 1.5^(-1/5)), (0.5, 0.0, 0.9 * 0.5^(-1/5)),
+                                                   (0.5, 0.3, 0.9 * 0.5^(-0.7/5) * 0.3^(0.4/5)))
+                model = Model(VectorFlow(coupled_pair, SVector(x₀...)); h_max = 1,
+                              algorithm = Rodas5P(reltol = worst / scaled_error, abstol = 1e-300))
+                init!(model; t0 = t₀)
+                stepper = model.stepper
+                restore_stepper!(stepper, (h, memory))
+                @test attempt!(stepper, model, h) == (scaled_error < 1)
+                @test end_point(stepper) ≈ Float64.(x₁) rtol = 1e-13
+                @test sum(_tableau(Rodas5P).e .* stepper.k) ≈ Float64.(estimate) rtol = 1e-9
+                @test stepper.control.proposal ≈ h * factor rtol = 1e-8
+                @test stepper.control.memory ≈ (scaled_error < 1 ? scaled_error : memory) rtol = 1e-8
+                # The start is kept for the retry, and the interpolant meets both ends.
+                @test first(start_point(stepper)) == x₀ && last(start_point(stepper)) ≈ coupled_pair(t₀, x₀)
+                x̂ = zeros(2)
+                @test (dense!(stepper, x̂, x̂, 0.0, h); x̂ == x₀)
+                @test (dense!(stepper, x̂, x̂, 1.0, h); x̂ == end_point(stepper))
+            end
+        end
+    end
+
     @testset "`Rodas5P` is of order 5 on a stiff flow and on one that the time forces, and its dense output of order 4 (§10.2, §10.4, D-594)" begin
         orders(errs) = [log2(errs[i] / errs[i+1]) for i in 1:length(errs)-1]
         end_errors(rig, exact, counts) =

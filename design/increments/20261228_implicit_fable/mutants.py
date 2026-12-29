@@ -151,4 +151,6 @@ MUTANTS = [
          edits=[("src/model.jl", "cursor.comp, cursor.fn, cursor.index = _state_owner(model, flat_index), FN_NONE, 0", "cursor.comp, cursor.fn, cursor.index = 1, FN_NONE, 0")]),
     dict(name="seed_past_the_group", tests=["linearize"],
          edits=[("src/model.jl", "k in group ? k - first(group) + 1 : 0", "k - first(group) + 1")]),
+    dict(name="estimate_weight", tests=["rosenbrock"],
+         edits=[(S, "e = (0, 0, 0, 0, 0, 0, 0, 1)", "e = (0, 0, 0, 0, 0, 0, 0, 1.0001)")]),
 ]
