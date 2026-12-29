@@ -71,7 +71,7 @@ never a restatement.
 - A change that breaks the inspector, a major bump of the descriptor's
   format or a rename of a name it calls, obliges a pin bump there, and each
   breaking release an inspector release before the announcement
-  (`RedstoneInspector.jl/CONTRIBUTING.md`, "The pin").
+  (`RedstoneInspector.jl/design/rules/release_rules.md`, "The pin").
 - A loose local fix lands directly as its own small commit: source, test,
   retired bullet; no record, no ruling. A change that needs a ruling but no
   prototype takes the light path of `design/rules/increment_rules.md`.

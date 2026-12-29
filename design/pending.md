@@ -89,7 +89,7 @@ item changes what the spec says, the spec edit is part of the item.
   (D-546), so stage 2 also owes the read that tells the bridge the loop has
   taken its writes. A candidate acknowledgement is
   among stage 2's pending questions in
-  `RedstoneInspector.jl/design/initial_design.md`.
+  `RedstoneInspector.jl/design/increments/roadmap_later_stages.md`.
 - **The user guide and the API reference.** The reference is the Documenter
   build under `docs/`, deployed from master and already live over the
   current docstrings. The guide grows from the tutorial and the companions.

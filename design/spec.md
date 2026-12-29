@@ -14433,8 +14433,9 @@ grid parameters fix) or a failed build under a published format). This
 section covers, in order, what the descriptor is beside `show`, the envelope
 and its versioning, what the format carries, the kind marker, the instance
 context, the value the core returns, the schema and its test, the failure
-descriptor, and the carrier field it reads. The design record is
-`RedstoneInspector.jl/design/descriptor_design.md`, which is not normative.
+descriptor, and the carrier field it reads. What the
+inspector does with a descriptor is chapter 2 of
+`RedstoneInspector.jl/design/spec.md`.
 
 **`descriptor` renders a `Build` or a `Deployment` to data under a
 published, versioned format**, beside `show`'s rendering to text ([D-432][d-432]).
