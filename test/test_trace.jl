@@ -717,7 +717,7 @@ function replay_twin(k = 4.0; kw...)
     sim
 end
 
-function trace_replay_loop()
+function trace_replay_opening()
     @testset "a replayed step compiles no write, its writers' port types compiled as the simulation was built (§12.7, D-558)" begin
         # A port type no other test feeds, recorded by a writer the simulation has not.
         sim = Simulation(Group((; s = SumJunction{SVector{11,Float64},2}());
@@ -753,7 +753,9 @@ function trace_replay_loop()
         run!(opened)
         @test opened.model.steps == 0 && lifecycle(opened) === :initialized && mode(opened) === :live
     end
+end
 
+function trace_replay_fidelity()
     @testset "a replay reproduces the recorded trajectory bitwise (§12.7, D-101)" begin
         (sim, trc) = recorded_run()
         sim2 = replay_twin()
@@ -844,7 +846,9 @@ function trace_replay_loop()
         @test state(sim2, "acc") === state(sim, "acc")
         @test trace(sim2).batches == trc.batches
     end
+end
 
+function trace_partial_replay()
     @testset "partial replay halts at a step's end, and the next step reproduces (§12.7, §13.4, D-580)" begin
         (sim, trc) = recorded_run()
         sim2 = replay_twin()
@@ -959,7 +963,9 @@ function trace_replay_loop()
         @test step!(target; t_until = 0.9) == 8
         @test lifecycle(target) === :initialized && mode(target) === :live
     end
+end
 
+function trace_replay_end()
     @testset "the recording bounds a replaying advance, and the end flips the mode (§12.7, D-218)" begin
         (sim, trc) = recorded_run()
         sim2 = replay_twin()
@@ -1023,7 +1029,9 @@ function trace_replay_loop()
         @test step!(sim2) == 1
         @test signal(sim2, "", :ref) == 3.0
     end
+end
 
+function trace_continuations()
     @testset "a continuation is a live session from the replayed boundary (§12.7)" begin
         (sim, trc) = recorded_run()
         sim2 = replay_twin()
@@ -1634,7 +1642,7 @@ function assert_unwritten(sim, before::Checkpoint)
           (before.state.t, before.boundary, before.state.t₀, before.land_at, before.last_drain)
 end
 
-function trace_checkpoints()
+function trace_restore()
     @testset "`restore!` is a door: a fresh run from the checkpoint, one snapshot (§12.6, D-274)" begin
         (sim, _) = recorded_run()
         cp = checkpoint(sim)
@@ -1820,7 +1828,9 @@ function trace_checkpoints()
         @test d isa ArgumentInvalid && d.call === :restore!
         @test d.argument === :log_every && d.value == 0
     end
+end
 
+function trace_resumed_replay()
     @testset "a seek: the feed `from` a checkpoint the recording passed through (§12.7, D-274)" begin
         (sim, trc) = long_recorded_run()
         # the checkpoint at 0.5, from a second run of the recording halted there
@@ -1901,7 +1911,9 @@ function trace_checkpoints()
         # The second run's trace opens at the stop.
         @test trace(stopped).header.state.t === 0.5 === only(trace(stopped).batches).t
     end
+end
 
+function trace_fingerprint()
     @testset "the fingerprint covers what the restore copies by position (§12.6, §12.7, D-274)" begin
         source = Simulation(fed(Pendulum(), "u"); h_max = 1//10)
         init!(source, combine(at("c", condition(Pendulum(); θ = 0.3)),
@@ -2015,7 +2027,9 @@ function trace_checkpoints()
         # enters a `Float64` executor.
         @test_throws MethodError _restore_state!(low_high.model.executor, dual_state)
     end
+end
 
+function trace_model_checkpoints()
     @testset "`checkpoint` and `restore!` on a model: the state alone, and a standalone state entering a simulation (§12.6, D-319)" begin
         initial_condition = set(u = (ref = 1.0, rate = 0.0))
         model = Model(replay_model(); h_max = 1//10, Δt_base = 1//10)
@@ -2107,7 +2121,9 @@ function trace_checkpoints()
         @test lifecycle(sim) === :stopped
         assert_unwritten(sim, before)
     end
+end
 
+function trace_replay_from()
     @testset "`from` stands on the recording's clock (§12.7, D-274)" begin
         (_, trc) = recorded_run()        # t₀ = 0, eight steps to 0.8 s
 
@@ -2185,7 +2201,9 @@ function trace_checkpoints()
         @test [nameof(typeof(d)) for d in diagnostics(err)] == [:ArgumentInvalid, :CheckpointMismatch]
         @test first(diagnostics(err)).call === :replay!
     end
+end
 
+function trace_last_drain()
     @testset "a checkpoint holds the last drain its state has seen, through every door and with no trace, and a trace the last of its own run (§11.5, §12.6, §12.7, D-274, D-584)" begin
         point = set(u = (ref = 1.0, rate = 0.0))
         for trace in (true, false)
@@ -2795,14 +2813,23 @@ function test_trace()
     trace_recording()
     trace_storage()
     trace_entry_pass()
-    trace_replay_loop()
+    trace_replay_opening()
+    trace_replay_fidelity()
+    trace_partial_replay()
+    trace_replay_end()
+    trace_continuations()
     trace_discarded_staging()
     trace_discarded_late_staging()
     trace_departure_past_halt()
     trace_discarded_stepped_staging()
     trace_discarded_inflight_staging()
     trace_discarded_harness()
-    trace_checkpoints()
+    trace_restore()
+    trace_resumed_replay()
+    trace_fingerprint()
+    trace_model_checkpoints()
+    trace_replay_from()
+    trace_last_drain()
     trace_overlay()
     trace_end_times()
     trace_rest_at_crossing()
