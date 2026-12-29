@@ -193,7 +193,7 @@ world(model::Model) = (copy(model.executor.xbuf),
                        model.executor.clock.t)
 world(sim::Simulation) = world(sim.model)
 
-function test_readers()
+function readers_selectors()
     @testset "the five selectors read what they name, at either activation (§14.4)" begin
         for T in (Float64, D8)
             model = Model(readable(), T; h_max = 1//10, Δt_base = 1//10)
@@ -281,7 +281,9 @@ function test_readers()
               (other_label = -0.2, last_label = 1.5)
         @test specialization_counts(layer) == counts
     end
+end
 
+function readers_leaf_addresses()
     @testset "every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276)" begin
         # Structs in structs, mixed eltypes, tuples, `NamedTuple`s, a static array
         # that is a struct, an `SArray` of tuples, and every constructor kind.
@@ -364,7 +366,9 @@ function test_readers()
         @test specialization_counts((gather_cell,)) == counts
         @test gather(located, get_output("c", "l")) === LocatedOnly(SVector(0.5, 1.0, 1.5), 2.0)
     end
+end
 
+function readers_resolution()
     @testset "resolution collects every violation into one refusal (§14.4, §13.1)" begin
         readable_build = build(readable())
         err = failure(() -> _compile_reads(reads(a = get_state("plnt", :q),
@@ -516,7 +520,9 @@ function test_readers()
               d.candidates == ["plant", "ctl", "sum"] &&
               d.entry == "the read set at(\"inner\") → at(\"nope\")"
     end
+end
 
+function readers_mounts()
     @testset "a mounted read set reads what its root-authored twin reads (§14.9, D-277)" begin
         # Composition is inert: `at` prepends to the set's own chain, joins no
         # string and wraps nothing, since a read set is no condition node.
@@ -652,7 +658,9 @@ function test_readers()
         @test c isa ReadResolution && c.reason === :undeclared && c.declares === :output_port &&
               c.mount == "trig" && c.candidates == [:on]
     end
+end
 
+function readers_sources()
     @testset "`signal` reads a whole port off a snapshot free of the resolver's garbage, and reads what the resolver reads (§9.8, §11.2)" begin
         sim = Simulation(Group((; p = VectorPlant(), fb = StateFeedback(2.0), tank = Integrator(; x0 = 0.5));
                                local_wires = ("fb/u" => "p/u",), input_wires = ("qin" => "fb/q", "rate" => "tank/u"),
@@ -731,7 +739,9 @@ function test_readers()
               d.declared === SVector{3,Float64}
         @test isempty(built_sim.data_plane.roster)        # the two rejections left the roster as it was
     end
+end
 
+function readers_heads_and_activations()
     @testset "an address's head is parsed the same way at an assembly's faces as at a primitive's ports (§14.4, D-276, D-511)" begin
         sim = Simulation(parsed_model(); h_max = 1//10)
         init!(sim, parsed_condition())
@@ -876,7 +886,9 @@ function test_readers()
         @test seeded.executor.clock.t₀ === 1//4
         @test seeded.executor.clock.t isa D8 && ForwardDiff.value(seeded.executor.clock.t) === 0.25
     end
+end
 
+function readers_bare_names()
     @testset "a bare state's field is its letter, which a headless address supplies (§14.4, D-276, D-438)" begin
         # The parse: no head where the address leaves the field out, then the steps.
         @test Redstone.parse_leaf("") == (nothing, Redstone.AccessStep[])
@@ -1030,7 +1042,9 @@ function test_readers()
                                                           Model(Sawtooth(1.0); h_max = 1//10).deployment.build))))
         @test (d.reason, d.declares, d.candidates) == (:port_shape, :output_port, [:q])
     end
+end
 
+function readers_levels()
     @testset "`get_input` and `get_output` read a level's inputs and outputs by path, a primitive's ports and an assembly's faces, at the root and under a mount (§14.4, §14.9, D-517)" begin
         model = Model(wrapped_readable(); h_max = 1//10, Δt_base = 1//10)
         init!(model, at("inner", readable_condition()))
@@ -1107,6 +1121,17 @@ function test_readers()
         d = only(diagnostics(failure(() -> _compile_reads(reads(a = get_input("u")), readable_build))))
         @test d isa PathResolution && d.reason === :unknown_child && d.segment == "u"
     end
+end
+
+function test_readers()
+    readers_selectors()
+    readers_leaf_addresses()
+    readers_resolution()
+    readers_mounts()
+    readers_sources()
+    readers_heads_and_activations()
+    readers_bare_names()
+    readers_levels()
     test_gather_by_hand()
 end
 
