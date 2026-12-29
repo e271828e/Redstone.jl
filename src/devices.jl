@@ -155,8 +155,9 @@ call return, for example by closing the socket. A loop that blocks only in
 The framework calls it as the run shuts down, after the final
 [snapshot](@ref g-snapshot) is published. The call runs on the task that advances
 the simulation, not on the device's, and no timeout bounds it, so it must return
-promptly. It also comes for a device whose loop ended earlier in the run, after
-that device's `shutdown!`, so close only what is open.
+promptly. It can come after the device's `shutdown!`, where the loop ended earlier
+in the run, or at the same time as it. Close only what is open, and guard a
+resource that both hooks close.
 
 A device still busy in its loop or its `shutdown!` then holds the shutdown for up
 to the `join_timeout` of its [`Simulation`](@ref). Past that, the simulation
@@ -190,17 +191,17 @@ read.
 ```julia
 function loop(dev::Joystick, handle)
     while running(handle)
-        sleep(dev.period)
         stage!(handle, map_input(poll(dev), binding(handle))...)
+        sleep(dev.period)
     end
 end
 ```
 
 The framework cannot check these rules, and the body keeps them.
 
-- Make each blocking call one a stop can interrupt, and check `running` after it.
-  [`wait_next_snapshot`](@ref) returns at a stop, and [`unblock!`](@ref) makes the
-  device's own blocking calls return.
+- Keep each blocking call short, or make it one a stop can interrupt, and check
+  `running` after it. [`wait_next_snapshot`](@ref) returns at a stop, and
+  [`unblock!`](@ref) makes the device's own blocking calls return.
 - Hand `copy(snapshot)` to any other task that reads. The
   [snapshot](@ref g-snapshot) that [`latest`](@ref) and `wait_next_snapshot`
   return is the handle's own, rewritten at each of those calls.

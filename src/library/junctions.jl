@@ -325,16 +325,16 @@ end
 A continuous [primitive](@ref g-primitive) that publishes one of its inputs,
 picked by an enum input.
 
-`K` is an enum type. The component has one input per instance of `K`, named
-after the instance and typed `V`, and the input `select`, a `K`. The one output,
-`y`, is typed `V`. It is the input that `select` names, so over
+`K` is an enum type. The [component](@ref g-component) has one input per instance
+of `K`, named after the instance and typed `V`, and the input `select`, a `K`. The
+one output, `y`, is typed `V`. It is the input that `select` names, so over
 `@enum Leg CLIMB CRUISE` a wire reads `"sel/CRUISE"`. The
 [library component](@ref g-library-component) is stateless.
 
 Take `select` from an output that changes only at a [boundary](@ref g-boundary), such
-as one that publishes a mode or a discrete [component](@ref g-component)'s. One
-computed from a continuous quantity in a [stage](@ref g-stage-function) changes
-inside a [step](@ref g-step), which can cost accuracy with no warning.
+as one that publishes a mode or a discrete component's. One computed from a
+continuous quantity in a [stage](@ref g-stage-function) changes inside a
+[step](@ref g-step), which can cost accuracy with no warning.
 
 The output reads every input. A `select` wired from a memoryless function of the
 output therefore closes an [algebraic loop](@ref g-algebraic-loop), which the
@@ -376,11 +376,11 @@ The input `u` and the output `y` are typed `V`, a `Float64` or an `SArray` of
 [`Pinned`](@ref) input from an output that carries partials, which the build refuses
 to wire directly.
 
-[`linearize`](@ref Redstone.linearize) and [`trim!`](@ref Redstone.trim!) then read
-no coupling along that path. Neither does the method
-[`Rodas5P`](@ref Redstone.Rodas5P), which can shorten its steps or lose accuracy, and
-the deployment warns `FrozenOutput`. Freeze a value only where that coupling may be
-ignored.
+[`linearize`](@ref Redstone.linearize) then reads no coupling along that path.
+[`trim!`](@ref Redstone.trim!) still balances the true equations, but its search does not
+see how a decision acts through the component, so it can stall. The method
+[`Rodas5P`](@ref Redstone.Rodas5P) can shorten its steps or lose accuracy, and the
+deployment warns `FrozenOutput`. Freeze a value only where that coupling may be ignored.
 
 Any other `V` is refused as a `TypeError` where `Freeze{V}` is written.
 """
@@ -400,13 +400,12 @@ A continuous [primitive](@ref g-primitive) that publishes a
 [stop request](@ref g-stop-request) while its `Bool` input holds.
 
 A request ends the run at the [boundary](@ref g-boundary) that publishes it, unless
-[`run!`](@ref Redstone.run!) is told to ignore it. The component works anywhere in
-the tree, and its output needs no wire.
+[`run!`](@ref Redstone.run!) is told to ignore it. The [component](@ref g-component)
+works anywhere in the tree, and its output needs no wire.
 
 Its one input, `u`, is a `Bool`. Its one output, `y`, is a [`StopFlag`](@ref),
-`STOP_REQUESTED` while `u` holds and `NO_STOP` otherwise. Any
-[component](@ref g-component) of your own may publish a request too, on an output
-[port](@ref g-port) of that type.
+`STOP_REQUESTED` while `u` holds and `NO_STOP` otherwise. Any component of your own
+may publish a request too, on an output [port](@ref g-port) of that type.
 
 # Keywords
 

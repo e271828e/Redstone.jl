@@ -183,7 +183,9 @@ item changes what the spec says, the spec edit is part of the item.
   - **Workspaces** (§7.3, §8.2). In-place work goes in `ws`, and an isbits copy is returned as the state.
     A random generator lives in `ws`, and the words that fix its next draw in `s`.
   - **What a hidden dependence costs** (§8.2, §13.7). A pinned output passed through `drop_partials`, or a
-    `Freeze`, removes that coupling from `linearize`, `trim!` and the Jacobian of `Rodas5P`.
+    `Freeze`, removes that coupling from `linearize` and from the Jacobian of `Rodas5P`. The residuals of
+    `trim!` keep it, but its search does not see it, so it converges slowly or stalls. A loop closed
+    through a discrete controller reads as open in `linearize`.
   - **The limited integrators** (§10.4, §13.7, D-566). The default divides the step where the input
     crosses zero, at about 20 trial evaluations a departure. With `localized = false` the component leaves
     at the next boundary, with an error of at most about `a h² / 2` a departure, where `a` is the input's

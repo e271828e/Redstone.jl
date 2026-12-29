@@ -93,9 +93,9 @@ Its input is `u`, and its one output, `y`, is a `Bool`. A plain comparator takes
 `false` when `u` falls strictly below `lower`. Between the two it holds its last
 value.
 
-`y` changes only on a [boundary](@ref g-boundary). It is the declared way to feed a
-[`Switch`](@ref)'s `select` from a continuous quantity, and the switch's jump then
-lands where `y` changes. `localized` picks the boundary.
+`y` changes only on a [boundary](@ref g-boundary). Use it to feed a
+[`Switch`](@ref)'s `select` from a continuous quantity. The switch's jump then lands
+where `y` changes. `localized` picks the boundary.
 [Localized](@ref g-localized), each change divides the [step](@ref g-step) at the
 crossing. [Non-localized](@ref g-non-localized), it lands on the first boundary that
 observes the crossing.

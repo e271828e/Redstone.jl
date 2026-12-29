@@ -178,8 +178,9 @@ Return `true` when the record's [device](@ref g-device)
 [heartbeat](@ref g-heartbeat) lags the wall clock by more than two seconds.
 
 A device refreshes its heartbeat by its calls on the handle, as
-[`running`](@ref) lists. One that waits longer than two seconds in a call of its
-own therefore reads stale while nothing is wrong. The reading is advisory and
+[`running`](@ref) lists. One that waits longer than two seconds therefore reads
+stale while nothing is wrong, in a call of its own or in
+[`wait_next_snapshot`](@ref) while the run is paused. The reading is advisory and
 stops nothing. A device that has made no such call since [`attach!`](@ref) reads
 stale too. The records of the [harness writer](@ref g-harness-writer) and of the
 loop have no heartbeat, and return `false`.

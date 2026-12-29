@@ -53,8 +53,10 @@ A simulation's current run is `sim.run`, and [`closed`](@ref) takes it.
 each replace it with a fresh one, and nothing else does. A simulation starts
 with an empty run, so every read finds one.
 
-A run is open until its [termination record](@ref g-termination-record) is written,
-and closed after.
+A run opens as the call that builds it completes, and closes once its
+[termination record](@ref g-termination-record) is written. The empty run of a new
+simulation is neither, nor is one whose call threw, and [`lifecycle`](@ref) then
+reads `:built`.
 
 The run's contents are read through the simulation. [`series`](@ref) and
 [`status_series`](@ref) read the log. [`trace`](@ref) builds a [`Trace`](@ref)
@@ -1063,7 +1065,9 @@ recording's own. The recorded inputs that its state has not seen then apply.
 
 Under an adaptive method, a model with changed parameters takes steps of its own, and
 so does a replay resumed after a `t_end`. A recorded input can then land late, and the
-replay pass the recording's end, each by less than one step.
+replay pass the recording's end, each by less than one step. Under a fixed-step method
+such a model can pass the end likewise, where a stop request ended the recorded run
+inside a step.
 
 The run opens as under [`init!`](@ref). A new [log](@ref g-log) and a new
 [trace](@ref g-trace) replace the last run's, and every [batch](@ref g-batch) staged
@@ -1075,8 +1079,8 @@ it writes anything.
 
 - `ServiceLifecycle`: the simulation is `running` or `errored`.
 - `CheckpointMismatch`: the recording or `from` was taken under another deployment or a
-  build of another [fingerprint](@ref g-fingerprint), or `from` is off the recording's
-  clock.
+  build of another [fingerprint](@ref g-fingerprint), or `from` has another `t0` than
+  the recording or stands at a time outside it.
 - `ReplaySchemaMismatch`: the recording writes a [face](@ref g-face) the model lacks.
 - `ArgumentInvalid`: a `from` built by hand has a time or a last [drain](@ref g-drain)
   that no run from its origin reaches, or a header built by hand has a `land_at` instant
@@ -1168,11 +1172,14 @@ In the `:replay` [input mode](@ref g-input-mode) the run also halts at the
 recording's end. The simulation is then `initialized` and the mode `:live`, so
 another `run!` goes on from there.
 
-`run!` initializes the attached devices, gives each one that started a task of its
-own, and shuts them down as the run ends. [`attach!`](@ref) says when a device's
-failure stops the run. With fewer threads than devices plus one, the run warns
-`ThreadBudget`. The count takes the default pool's threads, and the loop's own where
-`run!` is called on an interactive thread, as at the prompt by default.
+`run!` initializes the attached devices and gives each one that started a task of its
+own. It shuts a device down once its [`loop`](@ref) returns or throws, or its `init!`
+throws, and ends the other loops as the run ends. [`attach!`](@ref) says when a
+device's failure stops the run.
+
+With fewer threads than devices plus one, the run warns `ThreadBudget`. The count takes
+the default pool's threads, and the loop's own where `run!` is called on an interactive
+thread, as at the prompt by default.
 
 A finite `pace` holds the run to the wall clock, and `1` is real time.
 [Pacing](@ref g-pacing) only inserts waits, so the same inputs give the same results
@@ -1914,9 +1921,9 @@ run continues without the device, whose claim holds until `detach!`. A device
 that does its work and returns early, such as one that stages a single value, is
 attached with `required = false`.
 
-`run!` leaves a device out while its task from an earlier run is still alive, past
-the `join_timeout` of [`Simulation`](@ref). Attaching the device again changes nothing
-until that task ends.
+`run!` leaves a device out, and warns `DeviceUnavailable`, while its task from an
+earlier run is still alive, past the `join_timeout` of [`Simulation`](@ref). Attaching
+the device again changes nothing until that task ends.
 
 The returned [`DeviceHandle`](@ref) is the one the device's [`loop`](@ref) receives.
 

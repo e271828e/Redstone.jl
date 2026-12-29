@@ -187,8 +187,9 @@ The [`Linearization`](@ref) returned holds the Jacobians `A`, `B`, `C` and `D` a
 the values at the operating point. The [tap set](@ref g-taps), built by
 [`taps`](@ref), names the states and the [root inputs](@ref g-root-input) to
 differentiate by, and the outputs to read. States and root inputs that no tap names
-stay constant at the operating point, and so do the discrete
-[components](@ref g-component).
+stay constant at the operating point. So do the outputs of the discrete
+[components](@ref g-component), so a loop closed through a discrete controller reads as
+open.
 
 By default the operating point is `checkpoint(model)`, the model's state at the
 [boundary](@ref g-boundary) its clock rests on, at that clock's time. `about`, a
@@ -204,8 +205,9 @@ The simulation's own method refuses the call then.
 The model is evaluated with dual numbers, at [`ServiceDual`](@ref).
 
 - Every stage must accept a `Dual`. One that throws on it is refused as
-  `UserCodeFraming`.
-- A dependence that a [`Pinned`](@ref) output or [`drop_partials`](@ref) hides
+  `UserCodeFraming`, and one that returns a `Dual` at a [`Pinned`](@ref) output as
+  `ConformanceFailure`.
+- A dependence that a `Pinned` output or [`drop_partials`](@ref) hides
   reads as zero in the Jacobians, with no warning.
 
 These calls are refused.

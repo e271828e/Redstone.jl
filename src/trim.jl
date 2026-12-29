@@ -27,9 +27,10 @@ discrete state, or another value held at `Float64`, is refused as
 `ConditionResolution`.
 
 Use `checks` for what the solution must satisfy and the search does not solve
-for, such as an airspeed that the condition derives. `trim!` reads the checks
-once, at the committed state, and warns `TrimCommitChecks` where one is outside
-its tolerance.
+for, such as an airspeed that the condition derives. `trim!` tests them at the
+committed state alone, and warns `TrimCommitChecks` where one is outside its
+tolerance. It also calls the function once at the guess, to validate what it
+returns, so `checks` must not throw there.
 
 Construction converts integers to `Float64` and validates nothing. `trim!` refuses
 a malformed field as `TrimProblemInvalid`, and a condition that does not resolve
@@ -443,16 +444,17 @@ residual sits within its tolerance. It returns a [`TrimReport`](@ref), whose
   for this.
 
 The search starts from the guess, moved to the nearest bound where it lies
-outside. It runs on copies of the model's state, with the clock at `t0`. It
-differentiates the model with dual numbers, so every continuous
-[component](@ref g-component) must accept them. No event fires in the search and no
-discrete component runs. The discrete outputs keep the values they have at the
-guess, even where they depend on a decision.
+outside. It runs apart from the model, with the clock at `t0`. What neither the
+baseline nor the problem sets is at its declared default, as under `init!`, and
+never at the model's current value. The search differentiates the model with dual
+numbers, so every continuous [component](@ref g-component) must accept them. No
+event fires in it and no discrete component runs. The discrete outputs keep the
+values they have at the guess, even where they depend on a decision.
 
 The commit runs [boundary zero](@ref g-boundary-zero), which computes those outputs
 anew, calls each `x_projection` and fires the [events](@ref g-state-event) that hold.
 Any of these can move the model off the solved point. `trim!` then reads the
-residuals and the problem's checks again, and logs a warning for each of these. The
+residuals again and tests the problem's checks, and logs a warning for each of these. The
 solution stays committed, and `converged` stays `true`.
 
 - `TrimCommitResiduals`: a residual is now outside its tolerance.

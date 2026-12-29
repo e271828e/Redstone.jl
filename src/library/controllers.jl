@@ -150,8 +150,9 @@ The inputs are the reference `r` and the measurement `y`, with the error
 The [library component](@ref g-library-component) holds two continuous states.
 `u_int` is the integral term, in the units of `u`, so a change of `Ki` makes no
 jump in the command. `yf` is the weighted measurement `w = y - c r` through a
-lag, `ẏf = (w - yf) / τd`. Both start at zero. To start at a trim, set them in the
-[condition](@ref g-condition).
+lag, `ẏf = (w - yf) / τd`. Both start at zero, so with a `Kd` a run that starts at a
+nonzero `w` opens with a kick. To start at a trim, set `yf` to `w` in the
+[condition](@ref g-condition), and `u_int` so that `u` is the trim's command.
 
 The defaults give a P controller without limits. The setpoint weights `b` and `c`
 multiply `r` alone. With the default `c = 0` a step in `r` makes no kick in the
@@ -161,22 +162,21 @@ Give a finite `Tt` with the limits. While `u` is clamped, the integral term is t
 pulled back with that time constant. The default `Tt = Inf` switches the correction
 off, and the integral term winds up. One law moves it:
 
-    u̇_int = Ki ε + (ref - u_raw) / Tt
+    u̇_int = Ki e + (u - u_raw) / Tt
 
-By default `ε` is `e` and `ref` is `u`. Three keywords change them, and
-[`AbstractAntiWindupController`](@ref) has the table of the cases.
+Three keywords change this law. [`AbstractAntiWindupController`](@ref) has the table
+of the cases, with `ε` in the place of `e` and `ref` in that of `u`.
 
-- `saturation` is the code of the path downstream. It must read `1` where a larger
-  `u` has no more effect, `-1` where a smaller one has none, and `0` otherwise. A
-  [`LimitedIntegrator`](@ref) and the discrete controllers publish such a code.
-  While the code has the sign of `e`, `ε` is zero. This suits a positive `Ki`, so
+- `saturation` is the code of the path downstream, `1` where a larger `u` has no more
+  effect, `-1` where a smaller one has none and `0` otherwise. A
+  [`LimitedIntegrator`](@ref) and the discrete controllers publish such a code. While
+  the code has the sign of `e`, the term `Ki e` is zero. This suits a positive `Ki`, so
   negate the code under a negative one.
-- `engaged` is `true` while the controller is in command. While it is `false`, `ε`
-  is zero whatever the code. Without `v`, the integral term then holds, and only the
-  correction against `u_min` and `u_max` moves it.
-- `v` is a value to follow, which `ref` takes in place of `u`. If `saturation` or
-  `engaged` is an input, `ref` is `v` only while the code is nonzero or `engaged` is
-  `false`. If neither is, `ref` is `v` always.
+- `engaged` is `true` while the controller is in command. While it is `false`, the term
+  `Ki e` is zero. Without `v`, only the correction then moves the integral term.
+- `v` is a value to follow, which takes the place of `u` in the law. If `saturation` or
+  `engaged` is an input, it does so only while the code is nonzero or `engaged` is
+  `false`. If neither is, it does so always.
 
 To engage the controller without a bump, give `engaged` and `v` as
 [`AsPort()`](@ref Redstone.Library.AsPort) and a short `Tt`. Wire to `v` the
@@ -195,12 +195,10 @@ alone, so each may be computed from the controller's own `u`. Any other input
 computed from `u` with no state between closes an
 [algebraic loop](@ref g-algebraic-loop) and is refused as an `AlgebraicCycle`.
 
-The signals, the states and every parameter but `saturation` and `engaged` share one
-type, the parameter `V`, `Float64` or an `SArray` of `Float64`. It is the broadcast
-of the keywords given as values, so a scalar pairs with a vector and integer values
-qualify. A vector controller therefore spells at least one value as a vector, as in
-`Kp = @SVector fill(2.0, 3)`. Over an `SArray` the law is componentwise, with one
-`Int8` code and one `Bool` flag per channel.
+The signals and the parameters are a `Float64`, or an `SArray` of `Float64` where a
+keyword is an array. The keywords given as values broadcast to one shape, so one array,
+as in `Kp = fill(2.0, 3)`, makes a vector controller. It works element by element, with
+one `Int8` code and one `Bool` flag each.
 
 A `u_min` above `u_max`, a `τd` or a `Tt` that is not positive, and a `v` with an
 infinite `Tt`, the default included, are each refused as an `ArgumentError`, in any
@@ -219,10 +217,9 @@ channel.
 - `u_max`: the upper limit of `u`.
 - `b`: the setpoint weight in the proportional term.
 - `c`: the setpoint weight in the derivative's weighted measurement.
-- `saturation`: the code of the path downstream, `1` at its upper limit, `-1` at
-  its lower one and `0` free.
-- `engaged`: `true` while the component is in command.
-- `v`: the reference to follow, `nothing` for none.
+- `saturation`: the code of the path downstream, `0` where it is free.
+- `engaged`: `true` while the controller is in command.
+- `v`: the value to follow, `nothing` for none.
 
 See also [`DiscretePID`](@ref), [`AbstractPID`](@ref), [`LQRTracker`](@ref).
 """
@@ -273,15 +270,16 @@ The inputs are the reference `r` and the measurement `y`, with the error
 
 `Δt` is the [component](@ref g-component)'s own period. The discrete state has two
 fields, the integral term `u_int` and `yf`, the weighted measurement `w = y - c r`
-through a lag. Both start at zero, and a [condition](@ref g-condition) can set them.
+through a lag. Both start at zero, so a [condition](@ref g-condition) sets them at a
+start away from zero, as in `PID`.
 Each [tick](@ref g-tick) moves them:
 
     u_int⁺ = u_int + Δt Ki ε + β (ref - u_raw),    β = 1 - exp(-Δt / Tt)
     yf⁺    = yf + Δt (w - yf) / (τd + Δt)
 
-`ε` is `e` and `ref` is `u`, unless `saturation`, `engaged` or `v` changes them as
-in `PID`. Give a finite `Tt` with the limits, since the default `Tt = Inf` switches
-the correction off and the integral term winds up.
+`ε` is `e` and `ref` is `u`, unless `saturation`, `engaged` or `v` changes them by the
+table of [`AbstractAntiWindupController`](@ref). Give a finite `Tt` with the limits,
+since the default `Tt = Inf` switches the correction off and the integral term winds up.
 
 The lag and the correction are stable at every period. Unlike in `PID`, `τd` and `Tt`
 may be zero. `τd = 0` makes the derivative the backward difference, and `Tt = 0`
@@ -450,9 +448,10 @@ By default `ε` is `e = K_int (z_ref - z)` and `ref` is `u`. Give a finite `Tt` 
 the limits, so that the correction pulls the integral term back while `u` is clamped.
 The default `Tt = Inf` switches it off, and the integral term winds up.
 
-Three keywords change `ε` and `ref` in each channel, as [`PID`](@ref) explains. A
-channel whose `saturation` code has the sign of its `e` takes a zero `ε`, and so does
-one not `engaged`. `v` is a value for `ref` to take in place of `u`. If `saturation`
+Three keywords change `ε` and `ref` in each channel, as in [`PID`](@ref). A channel
+whose `saturation` code has the sign of its `e` takes a zero `ε`, and so does one not
+`engaged`. Since `e` holds the gain `K_int`, a negative gain needs no negated code here,
+unlike in `PID`. `v` is a value for `ref` to take in place of `u`. If `saturation`
 or `engaged` is an input, `ref` is `v` only in a channel limited or not engaged. If
 neither is, `ref` is `v` always.
 

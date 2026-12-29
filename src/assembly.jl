@@ -419,10 +419,10 @@ is the path with `sep` in place of `/`, so the
 refuses a name that is no Julia identifier as `IllegalName`.
 
 `child_path` names an immediate child, as for [`resolve`](@ref), and a deeper path
-is refused as `PathResolution`. A call takes one of `except`, `only` and `select`.
-More than one is refused as `UnknownFaceSelection`, and so is a name in `except` or
-`only` that the child does not have. A selection that keeps nothing warns
-`EmptyFaceSelection`.
+is refused as `PathResolution`. A call takes at most one of `except`, `only` and
+`select`. More than one is refused as `UnknownFaceSelection`, and so is a name in
+`except` or `only` that the child does not have. A selection that keeps nothing
+warns `EmptyFaceSelection`.
 
 # Keywords
 
@@ -765,8 +765,8 @@ loop = Group((; plant = Integrator(), ctl = DiscretePID(Kp = 2.0));
 among them. Each key names a child, and the build refuses one that is no Julia
 identifier as `IllegalName`.
 
-Every wire reads along the signal flow. `"ctl/u"` is the [face](@ref g-face) `u` of
-the child `ctl`, an input or an output of it. A name with no `/` is an input or an
+Every wire reads along the signal flow. A path such as `"ctl/u"` names a child and one
+of its inputs or outputs, its [faces](@ref g-face). A name with no `/` is an input or an
 output of the `Group` itself. An [assembly](@ref g-assembly) that holds `loop` as a
 child then wires `"loop/r"` and `"loop/y"`.
 

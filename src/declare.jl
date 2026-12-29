@@ -209,10 +209,11 @@ An entry is one of these.
 - [`NoFeedthrough{P}`](@ref NoFeedthrough), for an input that [`y_feedthrough`](@ref) does
   not read.
 
-On a continuous [primitive](@ref g-primitive), an input with a `Float64` in its unpinned
-entry may arrive at the scalar of the [activation](@ref g-activation), such as the `Dual`
-of [`linearize`](@ref), or stay a `Float64`. Write the component's math for any `Real`. On a
-discrete primitive every entry stays as written.
+On a continuous [primitive](@ref g-primitive), an input whose unpinned entry holds a
+`Float64`, or is abstract, may arrive at the scalar of the
+[activation](@ref g-activation), such as the `Dual` of [`linearize`](@ref), or stay a
+`Float64`. Write the component's math for any `Real`. On a discrete primitive every entry
+stays as written.
 
 The build refuses these.
 
@@ -221,6 +222,10 @@ The build refuses these.
   that does not admit it, such as a `Pinned` one.
 - `AbstractAtRoot`: a [root input](@ref g-root-input) that feeds abstract entries alone,
   since nothing then fixes its type.
+- `RootInputTypeConflict`: a root input that feeds entries of different concrete types.
+- `MissingProbeValue`: a root input whose type is a struct with no `probe_value` method,
+  which gives the build a value to call the component with. Define
+  `probe_value(::Type{Wind}) = Wind(0.0)` for a type of your own.
 - `IllegalPortType`: an entry that is no type, a concrete one that `y_types` would refuse, an
   abstract one that subtypes `Function`, or a marker below the top of an entry.
 - `DeclarationOnWrongTier`: a `Pinned` entry on a discrete primitive.
@@ -259,8 +264,10 @@ does every entry of a discrete primitive.
 The build refuses these.
 
 - `IllegalPortType`: an entry that no port may hold, such as a `Vector`, a `Symbol`, a
-  `Char`, a function or a value that is no type. So is an unpinned entry of a continuous
-  primitive with a parameter that no `Dual` fits, as under a bound `T <: AbstractFloat`.
+  `Char`, a function or a value that is no type. So is a [`NoFeedthrough`](@ref) entry, a
+  `Pinned` below the top of an entry, and an unpinned entry of a continuous primitive with
+  a parameter that no `Dual` fits, as under a bound `T <: AbstractFloat`.
+- `DeclarationOnWrongTier`: a `Pinned` entry on a discrete primitive.
 - `IllegalName`: a name that is no Julia identifier, of a port or of a field inside its type.
 - `StatelessWithoutOutputs`: a primitive with an empty state and no `y_types`.
 - `DeclaredNotProduced`: a port that no stage returns.
@@ -292,7 +299,7 @@ Wrap a whole entry of [`u_types`](@ref) or [`y_types`](@ref), as in `Pinned{Floa
   `Dual` there is refused as `ConformanceFailure`, once the model is evaluated at one.
 
 No derivative passes through a pinned entry. A real dependence hidden by one reads as zero
-in `linearize` and `trim!`.
+in `linearize`, and can stall the search of `trim!`, whose residuals still hold it.
 
 A marker below the top of an entry, in a type parameter, is refused as `IllegalPortType`. A
 discrete primitive's entries never follow the scalar, so a `Pinned` entry there is refused
@@ -381,6 +388,10 @@ The build refuses these.
 - `FaceDirectionConflict`: an endpoint whose port has the wrong direction.
 - `TwoProducers`: an input fed twice.
 - `UnconnectedInput`: an input that nothing feeds.
+- `WireTypeMismatch`: an output whose type does not fit the input, as [`u_types`](@ref)
+  states.
+- `AlgebraicCycle`: a loop of wires through outputs that depend on their inputs, as
+  [`y_feedthrough`](@ref) states.
 - `ClassMixed`: a component that defines `local_wires` beside any
   [primitive](@ref g-primitive) declaration.
 """
@@ -636,9 +647,11 @@ these.
 The build refuses these.
 
 - `EventHalfMissing`: a guard or a handler with no method for the component.
+- `BundleFieldError`: a read of a name the bundle lacks.
 - `GuardForm`: a guard that returns another type than its policy asks for.
 - `HandlerReturnKey`: a returned key that names no store of the component.
-- `ConformanceFailure`: a returned `x` that lacks a field, or a value of another type.
+- `ConformanceFailure`: a handler's return that is no `NamedTuple`, an `x` that lacks a
+  field, an `m` that names no mode, or a value of another type.
 
 A later return that breaks one of the last three ends the run with the same diagnostic.
 
@@ -733,9 +746,10 @@ value itself under a [bare](@ref g-bare-contract) `y_types`, as in
 `y_state(::Integrator, (; x)) = x`. [`y_feedthrough`](@ref) receives the return as `y_x`, or
 `y_s` on a discrete primitive, so a value both stages need is computed once.
 
-Keep the stage free of side effects, since a continuous primitive's runs several times per
-[step](@ref g-step). A discrete primitive's stages run at `init!` and then only at its
-ticks, and its ports hold their values in between.
+Keep the stage free of side effects, since it can run several times per
+[step](@ref g-step), and a discrete primitive's again at a tick where an
+[event](@ref g-state-event) fires. A discrete primitive's stages run at `init!` and then
+only at its ticks, and its ports hold their values in between.
 
 The stage is optional. The build refuses these.
 
@@ -770,9 +784,11 @@ Here `y_x` or `y_s` is what `y_state` returned. Under a [bare](@ref g-bare-contr
 [`u_types`](@ref), `u` is the value of the one input.
 
 The stage returns a `NamedTuple` of port values at their [`y_types`](@ref) types, or the
-value itself under a bare `y_types`, as in `y_feedthrough(g::Gain, (; u)) = g.k * u`. Keep
-the stage free of side effects, since a continuous primitive's runs several times per
-[step](@ref g-step).
+value itself under a bare `y_types`, as in `y_feedthrough(g::Gain, (; u)) = g.k * u`.
+
+Keep the stage free of side effects, since it can run several times per
+[step](@ref g-step), and a discrete primitive's again at a tick where an
+[event](@ref g-state-event) fires.
 
 The stage is optional. The build refuses these.
 

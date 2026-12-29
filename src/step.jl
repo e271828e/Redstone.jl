@@ -28,7 +28,9 @@ The discrete components due at the step's end run there. A
 
 A step that would cross `land_at` is cut there. An adaptive method can still end
 the step short of the instant, so give the same `land_at` again until the clock
-reaches it. One the clock has reached has no effect.
+reaches it. A clock within 4 ulps of the instant has reached it, and the instant
+then has no effect. Test for it with `≈` and not `<`, since `3 * 0.1` lies just
+past a clock of `0.3`, and one more step would run on to the next end.
 
 `step!` calls the hooks at its start and at every boundary, as [`StepHooks`](@ref)
 says. It returns `true` where [`settled!`](@ref) asked to end the run, and `false`
