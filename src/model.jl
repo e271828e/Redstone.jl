@@ -719,7 +719,7 @@ end
 Evaluate the flow at the substep's start in `phase`, `:start` before a starting estimate and
 `:integrate` elsewhere, by a sweep unless the table is `fresh`, and hand it to the backend.
 """
-function _open_substep!(model::Model, fresh::Bool, phase::Symbol)
+@inline function _open_substep!(model::Model, fresh::Bool, phase::Symbol)
     (; executor, stepper) = model
     (; cursor) = executor
     # a model with no continuous state attempts no step (D-156)
@@ -727,7 +727,7 @@ function _open_substep!(model::Model, fresh::Bool, phase::Symbol)
     _phase!(cursor, phase)
     phase === :integrate && (cursor.attempt = 1)
     fresh ? (cursor.index = 1; executor.bodies.rhs()) : evaluate!(executor)
-    cursor.attempt = 1       # §13.4: what the backend evaluates here is the first attempt's
+    phase === :start && (cursor.attempt = 1)   # the backend's own are the first attempt's (§13.4)
     _report_partials!(model, open_substep!(stepper, executor))
 end
 
