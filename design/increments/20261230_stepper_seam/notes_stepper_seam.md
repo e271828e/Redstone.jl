@@ -3,7 +3,7 @@
 ## Handover, 2026-12-31
 
 From `stepper-seam-opus` to `stepper-seam-opus-2`. The increment was built, reviewed and gated, and the user
-then ruled that its plumbing is to be reworked before any merge. **Nothing of the rework is started.**
+then ruled that its plumbing is to be reworked before any merge. `stepper-seam-opus-2` took it over the same day, and master is merged.
 
 Read in this order: this section, "Decisions" and "The rulings on the prototype" with the marks on them, then
 `design/rules/increment_rules.md`, `code_rules.md`, `spec_rules.md` and `log_rules.md`.
@@ -84,6 +84,25 @@ Read in this order: this section, "Decisions" and "The rulings on the prototype"
   on the second Mac the three folders `~/.cache/redstone-bench/20ad10b303-*`.
 - Of others, not to touch: `manifests-backup-20261229`, `streamline-handover`, and everything named
   `tutorial_*` in `../Redstone.jl-worktrees`, and the other folders of that cache.
+
+## The second round: the plumbing
+
+What the user ruled on 2026-12-31, as decisions. Where one contradicts the first round below, this holds.
+
+1. **The three calls take the `Model`**: `open_substep!(stepper, model)`, `start!(stepper, model, reach, h_limit)`
+   and `attempt!(stepper, model, h, attempt)`. The seam stays internal, so there is no outside backend to keep
+   away from its owner. The contract says that a backend uses the `Model` for its executor, its evaluation and its
+   diagnostics alone. It replaces decisions 2 and 9.
+2. **`open_substep!` returns `nothing`.** `Rodas5P` files `NonfinitePartial` itself there, by `_report_partial!` as
+   on master, in the order of the columns. The warnings still come before any attempt can throw. It replaces
+   decision 5, ruling 2 and the third accepted effect.
+3. **`Executor` is the immutable struct of master**, and its pin goes. It replaces ruling 7. The three functions no
+   longer take it as an argument, so nothing is copied at their calls.
+4. **`_evaluate_start!` is not inlined by a mark**, until a figure asks for it. It suspends ruling 8.
+5. The rest of the first round stands.
+
+The rule that judges the timing is the one below, set before the numbers. A row counts when the tool marks it and
+a repeat on a fresh folder marks it again. The bits must equal master's in every probe.
 
 ## The first round
 
