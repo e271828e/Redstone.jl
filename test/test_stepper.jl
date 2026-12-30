@@ -51,13 +51,13 @@ bind_stepper(algorithm::Scheduled{N}, ::Deployment, (; xbuf)::Executor{T}) where
                           algorithm.h, 0, 0,
                         Tuple{Float64,Vector{T}}[], Float64[], Int[])
 propose(stepper::ScheduledStepper) = stepper.proposal
-function open_substep!(stepper::ScheduledStepper, executor::Executor)
+function open_substep!(stepper::ScheduledStepper, (; executor)::Model)
     stepper.openings += 1
     copyto!(stepper.x₀, executor.xbuf); copyto!(stepper.k₁, executor.ẋbuf)
     nothing
 end
 # It estimates nothing, so an infinite proposal stands.
-start!(::ScheduledStepper, ::Executor, reach, h_limit) = nothing
+start!(::ScheduledStepper, ::Model, reach, h_limit) = nothing
 discontinuity!(stepper::ScheduledStepper) =
     (stepper.algorithm.record && push!(stepper.notices, stepper.attempts); nothing)
 start_point(stepper::ScheduledStepper) = (stepper.x₀, stepper.k₁)
@@ -68,15 +68,15 @@ restore_stepper!(stepper::ScheduledStepper, (proposal, attempts)::Tuple{Float64,
     (stepper.proposal = proposal; stepper.attempts = attempts; nothing)
 reset_stepper!(stepper::ScheduledStepper) =
     (stepper.proposal = stepper.algorithm.h; stepper.attempts = 0; nothing)
-function attempt!(stepper::ScheduledStepper, executor::Executor, h, ::Int)
-    algorithm = stepper.algorithm
+function attempt!(stepper::ScheduledStepper, model::Model, h, ::Int)
+    executor, algorithm = model.executor, stepper.algorithm
     x, ẋ, (; x₀, k₁, k₂) = executor.xbuf, executor.ẋbuf, stepper
     t = executor.clock.t
     ordinal = (stepper.attempts += 1)
     algorithm.record && ordinal > 10_000 && error("the scheduled stub ran past 10 000 attempts")
     algorithm.record && push!(stepper.starts, (ForwardDiff.value(t), copy(x)))
     x .= x₀ .+ h .* k₁; executor.clock.t = t + h
-    evaluate!(executor); copyto!(k₂, ẋ)
+    evaluate!(model); copyto!(k₂, ẋ)
     stepper.xnext .= x₀ .+ (h / 2) .* (k₁ .+ k₂)
     if ordinal in algorithm.rejected || (algorithm.every > 0 && ordinal % algorithm.every == 0)
         algorithm.poison && fill!(stepper.xnext, NaN)
@@ -126,15 +126,12 @@ checkpoint_stepper(stepper::RecordedStepper) = checkpoint_stepper(stepper.inner)
 restore_stepper!(stepper::RecordedStepper, carried) = restore_stepper!(stepper.inner, carried)
 reset_stepper!(stepper::RecordedStepper) = reset_stepper!(stepper.inner)
 discontinuity!(stepper::RecordedStepper) = discontinuity!(stepper.inner)
-function open_substep!(stepper::RecordedStepper, executor::Executor)
-    zeroed = open_substep!(stepper.inner, executor)
-    _alternate!(stepper)
-    zeroed
-end
-start!(stepper::RecordedStepper, executor::Executor, reach, h_limit) =
-    (start!(stepper.inner, executor, reach, h_limit); _alternate!(stepper))
-function attempt!(stepper::RecordedStepper, executor::Executor, h, attempt::Int)
-    accepted = attempt!(stepper.inner, executor, h, attempt)
+open_substep!(stepper::RecordedStepper, model::Model) =
+    (open_substep!(stepper.inner, model); _alternate!(stepper))
+start!(stepper::RecordedStepper, model::Model, reach, h_limit) =
+    (start!(stepper.inner, model, reach, h_limit); _alternate!(stepper))
+function attempt!(stepper::RecordedStepper, model::Model, h, attempt::Int)
+    accepted = attempt!(stepper.inner, model, h, attempt)
     _alternate!(stepper)
     accepted
 end

@@ -24,8 +24,8 @@ bind_stepper(algorithm::Watched, deployment::Deployment, executor::Executor) =
     WatchedStepper(bind_stepper(algorithm.inner, deployment, executor), NTuple{6,Any}[], Vector{Float64}[])
 proposes(::Watched) = true
 propose(stepper::WatchedStepper) = propose(stepper.inner)
-open_substep!(stepper::WatchedStepper, executor::Executor) = open_substep!(stepper.inner, executor)
-start!(stepper::WatchedStepper, executor::Executor, reach, h_limit) = start!(stepper.inner, executor, reach, h_limit)
+open_substep!(stepper::WatchedStepper, model::Model) = open_substep!(stepper.inner, model)
+start!(stepper::WatchedStepper, model::Model, reach, h_limit) = start!(stepper.inner, model, reach, h_limit)
 checkpoint_stepper(stepper::WatchedStepper) = checkpoint_stepper(stepper.inner)
 restore_stepper!(stepper::WatchedStepper, carried) = restore_stepper!(stepper.inner, carried)
 reset_stepper!(stepper::WatchedStepper) = reset_stepper!(stepper.inner)
@@ -33,12 +33,12 @@ discontinuity!(stepper::WatchedStepper) = discontinuity!(stepper.inner)
 start_point(stepper::WatchedStepper) = start_point(stepper.inner)
 end_point(stepper::WatchedStepper) = end_point(stepper.inner)
 dense!(stepper::WatchedStepper, x̂, ẋ₁, θ::Float64, h′) = dense!(stepper.inner, x̂, ẋ₁, θ, h′)
-function attempt!(stepper::WatchedStepper, executor::Executor, h, attempt::Int)
+function attempt!(stepper::WatchedStepper, model::Model, h, attempt::Int)
     length(stepper.attempts) ≥ 10_000 && error("the watched backend ran past 10 000 attempts")
-    inner, t = stepper.inner, ForwardDiff.value(executor.clock.t)
+    inner, t = stepper.inner, ForwardDiff.value(model.executor.clock.t)
     before = inner.control.memory
-    push!(stepper.found, _seconds.(executor.xbuf))
-    accepted = attempt!(inner, executor, h, attempt)
+    push!(stepper.found, _seconds.(model.executor.xbuf))
+    accepted = attempt!(inner, model, h, attempt)
     push!(stepper.attempts, (Float64(ForwardDiff.value(t)), Float64(ForwardDiff.value(h)),
                              accepted, before, inner.control.memory, inner.control.proposal))
     accepted
@@ -246,8 +246,8 @@ function adaptive_accuracy()
             h_long, h_short = T(1//8), T(1//1024)
             @test !first_attempt!(model, h_long) && first_attempt!(model, h_short)
             @test allocated_bytes(_evaluate_start!, model, false, :integrate) == 0
-            @test allocated_bytes(attempt!, stepper, model.executor, h_long, 1) == 0
-            @test allocated_bytes(attempt!, stepper, model.executor, h_short, 1) == 0
+            @test allocated_bytes(attempt!, stepper, model, h_long, 1) == 0
+            @test allocated_bytes(attempt!, stepper, model, h_short, 1) == 0
             @test allocated_bytes(integrate!, model, h_long) == 0
             x̂, ẋ₁ = copy(model.executor.xbuf), copy(model.executor.ẋbuf)
             dense!(stepper, x̂, ẋ₁, 0.3, h_short)
@@ -870,7 +870,7 @@ function test_first_step()
     # The estimate as a run's first step makes it, its probe reaching `reach`.
     function estimate!(model, reach, h_limit)
         _evaluate_start!(model, false, :start)
-        start!(model.stepper, model.executor, reach, h_limit)
+        start!(model.stepper, model, reach, h_limit)
     end
     # The proposal that a method starts `f` from `x₀` with.
     function started(f, x₀, algorithm; reach = 1e-3, h_limit = 1e3, t0 = 0)

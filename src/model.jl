@@ -623,7 +623,6 @@ end
     nothing
 end
 
-# The services host it by name (see `_hosted`).
 @inline evaluate!(model::Model) = evaluate!(model.executor)
 
 # Design: §5.3, §6.3, §10.2, §10.5, §10.6, §11.8, §14.5, D-185, D-205, D-317,
@@ -714,12 +713,11 @@ end
 # --- the stepper seam, framework side (§10.2, D-452) ----------------------------
 
 # Design: §10.2, §10.3, §13.4, D-447, D-452, D-590, D-595, D-604.
-# The warnings of the partials read as zero are filed before any attempt, which can throw.
 """
 Evaluate the flow at the substep's start in `phase`, `:start` before a starting estimate and
 `:integrate` elsewhere, by a sweep unless the table is `fresh`, and hand it to the backend.
 """
-@inline function _evaluate_start!(model::Model, fresh::Bool, phase::Symbol)
+function _evaluate_start!(model::Model, fresh::Bool, phase::Symbol)
     (; executor, stepper) = model
     (; cursor) = executor
     isempty(executor.xbuf) && return nothing     # D-156
@@ -728,7 +726,8 @@ Evaluate the flow at the substep's start in `phase`, `:start` before a starting 
     fresh ? (cursor.index = 1; executor.bodies.rhs()) : evaluate!(executor)
     # what the backend evaluates is framed as the first attempt's (§13.4)
     phase === :start && (cursor.attempt = 1)
-    _report_partials!(model, open_substep!(stepper, executor))
+    open_substep!(stepper, model)
+    nothing
 end
 
 # Design: §10.2, §10.3, §13.4, D-157, D-452, D-460, D-604.
@@ -753,7 +752,7 @@ toward `t_limit`, and return the accepted length and end.
         attempt += 1
         _phase!(cursor, :integrate, 1)  # §13.4: `evaluate!` counts on from the start, stage 1
         cursor.attempt = attempt
-        accepted = attempt!(model.stepper, executor, h, attempt)
+        accepted = attempt!(model.stepper, model, h, attempt)
         # no shorter step is allowed, so the floor's attempt is taken (D-460)
         accepted || (_at_floor(model, h, t, t_limit) &&
                      (accepted = _report_floor!(model, t, h, attempt, :rejected)))
@@ -793,7 +792,7 @@ substep's start at the clock back.
     reach = min(max(Float64(deployment.h_min), ulp), _seconds(t_limit - t))
     _crosses(clock, t + reach, land_at) && (reach = land_at - _seconds(t))
     _phase!(executor.cursor, :start, 1)  # §13.4: `evaluate!` counts on from the start's
-    start!(stepper, executor, reach, Float64(deployment.h_max_start))
+    start!(stepper, model, reach, Float64(deployment.h_max_start))
     copyto!(executor.xbuf, first(start_point(stepper)))
     clock.t = t
     nothing
@@ -855,25 +854,6 @@ the acceptance.
     opens && report_cell!(model.step_diag, StepFloor(_seconds(t), _seconds(h),
                                                      Float64(model.deployment.h_min), attempts, reason))
     true
-end
-
-# Design: §10.2, §11.8, D-583, D-597, D-604.
-# The substeps of a step are one fault.
-"""
-File the warning of each partial that the backend read as zero in `zeroed`, as `open_substep!`
-returns them, where the step opens its state's episode.
-"""
-function _report_partials!(model::Model, zeroed::Vector{Float64})
-    for (row, value) in enumerate(zeroed)
-        isfinite(value) || _report_partial!(model, row, value)     # the report is the cold path
-    end
-    nothing
-end
-_report_partials!(::Model, ::Nothing) = nothing
-@noinline function _report_partial!(model::Model, row::Int, value::Float64)
-    _opens_episode!(model.partial_steps, row, model.steps) || return nothing
-    (path, leaf) = _state_leaf(model, row)
-    report_cell!(model.step_diag, NonfinitePartial(path, leaf, value, _seconds(model.executor.clock.t)))
 end
 
 # Design: §13.4, D-502.

@@ -30,9 +30,9 @@ propose(::RecorderStepper) = nothing
 checkpoint_stepper(::RecorderStepper) = nothing
 restore_stepper!(::RecorderStepper, ::Nothing) = nothing
 reset_stepper!(::RecorderStepper) = nothing
-open_substep!(stepper::RecorderStepper, executor::Executor) =
+open_substep!(stepper::RecorderStepper, (; executor)::Model) =
     (copyto!(stepper.x₀, executor.xbuf); copyto!(stepper.k₁, executor.ẋbuf); nothing)
-function attempt!(stepper::RecorderStepper, ::Executor, h, ::Int)
+function attempt!(stepper::RecorderStepper, ::Model, h, ::Int)
     push!(stepper.lengths, ForwardDiff.value(h))
     stepper.xnext .= stepper.x₀ .+ h .* stepper.k₁
     true

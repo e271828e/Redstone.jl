@@ -53,7 +53,7 @@ end
 # buffer and the clock are left where the backend left them.
 function first_attempt!(model, h)
     _evaluate_start!(model, false, :integrate)
-    attempt!(model.stepper, model.executor, h, 1)
+    attempt!(model.stepper, model, h, 1)
 end
 
 # The harness writer.

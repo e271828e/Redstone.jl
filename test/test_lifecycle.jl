@@ -58,8 +58,8 @@ bind_stepper(rig::Rigged, deployment::Deployment, executor::Executor) =
     RiggedStepper(bind_stepper(Heun(), deployment, executor), rig)
 proposes(::Rigged) = false
 propose(stepper::RiggedStepper) = propose(stepper.inner)
-open_substep!(stepper::RiggedStepper, executor::Executor) = open_substep!(stepper.inner, executor)
-attempt!(stepper::RiggedStepper, executor::Executor, h, attempt::Int) = attempt!(stepper.inner, executor, h, attempt)
+open_substep!(stepper::RiggedStepper, model::Model) = open_substep!(stepper.inner, model)
+attempt!(stepper::RiggedStepper, model::Model, h, attempt::Int) = attempt!(stepper.inner, model, h, attempt)
 start_point(stepper::RiggedStepper) = start_point(stepper.inner)
 end_point(stepper::RiggedStepper) = end_point(stepper.inner)
 reset_stepper!(stepper::RiggedStepper) = reset_stepper!(stepper.inner)

@@ -331,10 +331,10 @@ function rosenbrock_duals_and_restores()
             h_long, h_short = T(1//2), T(1//1024)
             @test !first_attempt!(model, h_long)
             model.executor.xbuf .= first(start_point(stepper)); model.executor.clock.t = 0
-            @test attempt!(stepper, model.executor, h_short, 2)
+            @test attempt!(stepper, model, h_short, 2)
             model.executor.xbuf .= first(start_point(stepper)); model.executor.clock.t = 0
             @test allocated_bytes(_evaluate_start!, model, false, :integrate) == 0
-            @test allocated_bytes(attempt!, stepper, model.executor, h_long, 1) == 0
+            @test allocated_bytes(attempt!, stepper, model, h_long, 1) == 0
             model.executor.xbuf .= first(start_point(stepper)); model.executor.clock.t = 0
             @test allocated_bytes(integrate!, model, h_long) == 0
             x̂, ẋ₁ = copy(model.executor.xbuf), copy(model.executor.ẋbuf)
@@ -609,9 +609,11 @@ function rosenbrock_nonfinite_partials()
         depth = sqrt(state(tank, "b"))
         @test -2 * (depth + log(1 - depth)) ≈ 1.0 rtol = 1e-5
         @test rows(tank) == [("b", "x", 0.0)] && partial_episodes(tank) == 1
-        # the first of a row's is the one named, here past a finite one
-        crossed = finished(single(VectorFlow((t, x) -> SVector(sqrt(x[2]), sqrt(x[1])), SVector(0.0, 0.0))))
-        @test isequal([(d.leaf, d.value) for d in partials_reported(crossed)], [("x[1]", NaN), ("x[2]", Inf)])
+        # They are reported in the order of the columns, each row by its first. A slope that
+        # overflows is not finite in its own column alone.
+        steep(x) = 1e200 * (1e200 * x)
+        crossed = finished(single(VectorFlow((t, x) -> SVector(steep(x[2]), steep(x[1]) - steep(x[2])), SVector(0.0, 0.0))))
+        @test [(d.leaf, d.value) for d in partials_reported(crossed)] == [("x[2]", Inf), ("x[1]", Inf)]
         # the finite partials beside a bad one stay
         model = Model(single(Drag(0.0)); h_max = 1, h_min = 1//10^6, algorithm = Rodas5P())
         init!(model)
@@ -772,7 +774,7 @@ function rosenbrock_failures()
         @test !first_attempt!(model, h) && propose(model.stepper) ≈ h / 5
         @test !isfinite(only(end_point(model.stepper)))
         model.executor.xbuf .= 1.0
-        @test attempt!(model.stepper, model.executor, h / 5, 2)
+        @test attempt!(model.stepper, model, h / 5, 2)
     end
 
     @testset "a stage that is not finite ends the attempt at the strongest shrink, the model's code never meets it, and the floor refuses it as `NonfiniteState` (§10.2, §13.4, D-460, D-594)" begin
