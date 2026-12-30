@@ -6167,7 +6167,7 @@ activation at `T` re-runs it with a different scalar and redoes five things:
   activation's scalar ([§8.2][s8-2]). Under a `Dual` activation the in-place
   math then runs through Julia's generic fallbacks, with no BLAS. A probe or a
   linearization runs few evaluations, so the loss is small there. An implicit
-  method evaluates the model at a `Dual` in every attempt ([§10.2][s10-2]). A stage that
+  method evaluates the model at a `Dual` in every substep ([§10.2][s10-2]). A stage that
   rests on a large matrix product then slows the whole run. Mistyped scratch
   detonates loudly at the `Dual` probe, since nothing downstream derives from
   a workspace's type.
@@ -7131,15 +7131,33 @@ discontinuity.
 
 ```julia
 propose(stepper)                    # the length the backend asks for next, or nothing
-start!(stepper, model, reach, h_limit)  # sets a run's first proposal from the model
-attempt!(stepper, model, h)         # one try at a substep of length h → accepted
+open_substep!(stepper, executor)    # hands over the substep's start → the partials read as zero
+start!(stepper, executor, reach, h_limit)  # sets a run's first proposal from the model
+attempt!(stepper, executor, h, attempt)  # one try at a substep of length h → accepted
 discontinuity!(stepper)             # the next substep starts at a discontinuity
-start_point(stepper)                # (xₙ, ẋₙ), where the last attempt started
+start_point(stepper)                # (xₙ, ẋₙ), where the substep started
 end_point(stepper)                  # xₙ₊₁, where it ended, accepted or not
 dense!(stepper, x̂, ẋ₁, θ, h′)        # the interpolant over the last accepted substep
 checkpoint_stepper(stepper)         # the carried state; restore_stepper! puts it back
 reset_stepper!(stepper)             # the carried state as bound, at init!
 ```
+
+**The `Model` evaluates a substep's start and hands it to the backend once, by
+`open_substep!`** ([D-604][d-604]). The state buffer then holds `xₙ` and the derivative
+buffer `ẋₙ`, and the backend keeps both. A substep has one start and may take
+several [attempts](#g-attempt) (tries at the substep, each of which the backend accepts or
+rejects). `start!` and every attempt go from the start the backend kept, and none
+evaluates the model there again. An implicit method takes its Jacobian in this
+call. **The call returns the partials that the backend read as zero, and the
+`Model` reports them before the first attempt** ([D-604][d-604]). They come as one
+`Float64` to a scalar of the state, finite where there is none, or as `nothing`.
+A stage of the first attempt that throws then leaves the report standing.
+
+**A backend is handed the executor and never the `Model`** ([D-604][d-604]). The
+[executor](#g-executor) (the compiled form of the stage execution order) holds the
+buffers, the clock and the evaluation, which is all a backend needs. It is the one
+the backend was bound to. Only a call made by hand can pass another, so nothing
+checks it.
 
 **The `Model` shapes every substep's length, and the backend only proposes
 one** ([D-452][d-452]). Before each substep, and after each rejected attempt,
@@ -7187,26 +7205,27 @@ among them, is clamped up to the [floor](#g-floor) (the shortest step the shapin
 and a length too short to advance the clock is refused at the substep's end
 ([§10.5][s10-5], [D-572][d-572]). So every substep taken advances the clock.
 
-The backend takes each substep in [attempts](#g-attempt) (tries at the substep, each
-of which it accepts or rejects). **An attempt writes the substep's end into a trial
+The backend takes each substep in attempts. **An attempt writes the substep's end into a trial
 buffer, and the `Model` commits it only on acceptance** ([D-452][d-452]).
 **The stepper owns both ends of its last attempt** ([D-534][d-534]).
 `start_point` and `end_point` return them, and the trial buffer is the second.
-The backend reads the substep's start from the state buffer. Its stages run the
-sweep, which reads the state buffer, so they write that buffer and the clock
-as scratch. On acceptance the `Model` writes the clock at the substep's end,
+`start_point` returns the substep's start from `open_substep!` on. Its vectors may be
+others after each later call, so the `Model` reads them anew.
+Every attempt finds the state buffer and the clock at the substep's start. Its
+stages run the sweep, which reads the state buffer, so they write that buffer and
+the clock as scratch. On acceptance the `Model` writes the clock at the substep's end,
 checks the trial for a nonfinite value ([§13.4][s13-4]) and copies it into
 the state buffer. On rejection the `Model` puts back the substep's start, the
 state `start_point` kept and the clock as it stood. It then asks for a new
-proposal and offers it, shaped as the first was, as the next attempt. The
-rejected stages left their values in the signal table, so the next attempt's
-first evaluation runs the sweep ([§10.3][s10-3]). A method that proposes
-nothing always accepts. The trial buffer is also the `xₙ₊₁` the localization
+proposal and offers it, shaped as the first was, as the next attempt. **A retry
+does not evaluate the start again** ([D-604][d-604]). A stage is a pure function of its
+bundle ([§7.3][s7-3]), so the derivative the backend kept is the one it would find. A
+method that proposes nothing always accepts. The trial buffer is also the `xₙ₊₁` the localization
 loop keeps for its interpolant ([§10.4][s10-4]).
 
 **The `Model` counts the attempts of each substep** ([D-452][d-452]). The
-count names the attempt in a cursor frame ([§13.4][s13-4]). A backend may read it, as
-`Rodas5P` does to size a retry (below). The fixed-step
+count names the attempt in a cursor frame ([§13.4][s13-4]). `attempt!` takes it as an
+argument, by which `Rodas5P` sizes a retry (below). The fixed-step
 backends accept every attempt, so their substeps take one each.
 
 **When the backend rejects the shortest step the shaping rule allows over
@@ -7234,7 +7253,8 @@ accepted trials only, so a nonfinite trial accepted at the floor throws
 default** ([D-452][d-452]). A backend that forgot `propose` would change the
 stepping rule. One that forgot the pair would lose its state at a restore,
 and one that forgot the reset would carry a run's state into the next, each
-without an error. So every backend states all three. A fixed-step one
+without an error. So every backend states all three. **`open_substep!` has no
+default either** ([D-604][d-604]), since a backend that forgot it would go from an old start. A fixed-step one
 answers `nothing` to the first two and does nothing at a reset.
 
 #### The first step of a run
@@ -7262,11 +7282,10 @@ No tick, event, `overlay!` or restore then brings the estimate back.
 `reach` is how far ahead of the clock the backend may evaluate the model, and
 `h_limit` is the deployment's `h_max_start`, both in seconds. The `Model` passes
 them as lengths, so a backend reads neither `h_min` nor `h_max_start`. As in an
-attempt, the backend takes the state buffer and the clock as scratch and keeps
-the state it started from for `start_point`. The `Model` puts both back after
-the call. The estimate leaves its values in the signal table, so the first
-attempt's first evaluation runs the sweep ([§10.3][s10-3]). The cursor has a phase of its
-own for the call ([§13.4][s13-4]).
+attempt, the backend goes from the start it kept and takes the state buffer and
+the clock as scratch. The `Model` puts both back after the call. The cursor has a
+phase of its own for the estimate, the evaluation of the start included
+([§13.4][s13-4]).
 
 **`BS3`, `DP5` and `Rodas5P` take Hairer's estimate, with `abstol/reltol` as the least
 scale of a state in place of his fixed times** ([D-590][d-590]):
@@ -7348,7 +7367,7 @@ error.
 **The notice depends on the trajectory alone** ([D-452][d-452]). At a step's
 start only a value the hook wrote raises it, which the hook returns as a `Bool`
 ([Appendix B][sB]). **The first step of an advance raises none for being
-first** ([D-577][d-577]), though its first stage runs the sweep ([§10.3][s10-3]). A stepped
+first** ([D-577][d-577]), though the evaluation of its start runs the sweep ([§10.3][s10-3]). A stepped
 simulation is therefore bit-identical to the same steps under `run!`
 ([§12.6][s12-6]). **A restore raises no notice** ([D-452][d-452]). It
 hands the backend its carried state back, so the restored run proposes what
@@ -7403,9 +7422,10 @@ history, after `reset_stepper!` or a notice, proposes from its own error
 alone, the integral gain. A rejected step proposes a shorter one. **A
 nonfinite error estimate is a rejection at the strongest shrink**
 ([D-461][d-461]), so the proposal never becomes `NaN` and an overshoot into a
-singular region recovers. A run's first step is estimated as above. Every
-attempt pays all four stages, and the next step evaluates its first stage
-again. `abstol` is in the state's units and has no universal
+singular region recovers. A run's first step is estimated as above. A substep
+pays the first stage once, at its start, and each attempt pays the other three.
+The last stage of an accepted attempt does not serve the next step, which
+evaluates its own start. `abstol` is in the state's units and has no universal
 value, so a state whose meaningful scale is far below `1e-6` integrates with
 no error control under the default.
 
@@ -7463,7 +7483,7 @@ an embedded estimate of order 4** ([D-594][d-594]), spelled
 system for each stage and iterates on nothing. Its error test, its starting
 estimate, its answer to the notice and what it carries from one step to the next
 are `BS3`'s. With `J` the partials of `ẋ = f(t, x)` to the state and `ẋₜ` its
-derivative in time, both at the attempt's start, an attempt of length `h` is:
+derivative in time, both at the substep's start, an attempt of length `h` is:
 
 ```julia
 W = I/(h·γ) − J                                  # one matrix, factored once
@@ -7473,9 +7493,9 @@ xₙ₊₁ = x + Σⱼ bⱼ·kⱼ
 ```
 
 The constants `γ`, `a`, `b`, `c`, `d` and `g` are the method's tableau. An
-attempt evaluates the model eight times, once for each stage. A substep's first
-attempt also evaluates it at a `Dual`, for `J` and `ẋₜ`, once for every eight of
-the states and the time.
+attempt evaluates the model for the last seven stages, since the first is the
+derivative at the start. A substep also evaluates it at a `Dual` once it opens, for
+`J` and `ẋₜ`, once for every eight of the states and the time.
 
 Four parts of the method are its own.
 
@@ -7509,8 +7529,8 @@ For a model at a `Dual` the scratch, the matrix and the solves are at that scala
 the scratch nests a second `Dual` in it. The partials of the run then include those of
 the Jacobian itself ([D-598][d-598], [§14.10][s14-10]).
 
-**A substep's first attempt takes the Jacobian, and its retries keep it** ([D-596][d-596]). A
-retry starts where the attempt before it did, so the matrix is the same. None is kept
+**A substep takes one Jacobian, as it opens, and its attempts share it** ([D-596][d-596],
+[D-604][d-604]). Each starts where the substep did, so the matrix is the same. None is kept
 from one step to the next. A checkpoint therefore carries no matrix, and nothing has
 to be told when one goes stale.
 
@@ -7603,7 +7623,7 @@ then the flow, never an incremental `x_deriv`-only re-evaluation
 ([§5.3][s5-3], [D-347][d-347]). Nothing is lost by that, because implicit
 solvers, linearization and trim already seed `x` and run the composite.
 
-**A substep's first evaluation over a fresh table runs the flow alone**
+**The evaluation of a substep's start over a fresh table runs the flow alone**
 ([D-447][d-447]). The table is fresh when it is the quiescent table of the
 boundary the substep starts from. That holds after a `t*` boundary,
 since nothing writes the table between such a boundary and the next
@@ -7621,14 +7641,14 @@ says it for every step after its first, a step that an instant cut included, and
 `step!(model)` never does. The flow then
 reads the cells the sweep would recompute at the
 same state, time, modes and inputs, so the derivative is the sweep's to the
-bit. The rule lives on the framework side of the [stepper seam](#g-seam),
-and a backend's first stage is the same call either way.
+bit. The rule lives on the framework side of the [stepper seam](#g-seam). The
+`Model` evaluates the start itself, and a backend is handed the derivative and never
+learns whether the table was fresh ([D-604][d-604]).
 A run's first substep never starts from a fresh table, since its step continues no
-other. Under an adaptive method the [starting
-estimate](#g-starting-estimate) (the length proposed for a run's first step, from two
-evaluations of the model) also comes before it and leaves the table at its probe
-([§10.2][s10-2], [D-590][d-590]). The first attempt's first evaluation therefore runs the
-sweep.
+other. A rejected attempt leaves the table at a stage point, and so does the
+[starting estimate](#g-starting-estimate) (the length proposed for a run's first step, from two
+evaluations of the model) at its probe ([§10.2][s10-2], [D-590][d-590]). Neither matters, since the
+attempts that follow go from the start's derivative.
 While the estimate or the RK stages run, the [signal table](#g-signal-table) is
 transiently integrator scratch. The boundary sweep in the
 [§5.3][s5-3] sequence restores consistency at each accepted
@@ -13428,8 +13448,10 @@ boundary stands at a phase of its own, evaluation *n*, where *n* counts the
 evaluations on the stretch's model ([D-482][d-482]). **A restore stands at a phase of
 its own too** ([D-533][d-533]), since it runs no component and enters no other
 phase. **The starting estimate has a phase of its own** ([§10.2][s10-2], [D-590][d-590]), which the
-`Model` enters before the backend evaluates. A throw in its second evaluation reads
-"starting estimate, evaluation 2", and not as a stage of the first attempt. **The Jacobian
+`Model` enters before it evaluates the start of a run's first step. A throw at the
+probe reads "starting estimate, evaluation 2", and not as a stage of the first
+attempt. Elsewhere the start is stage 1 of the first attempt, and a retry counts on
+from stage 2. **The Jacobian
 has a phase of its own too** ([§10.2][s10-2], [D-595][d-595]), which counts its evaluations and keeps
 the attempt. Its evaluations at a `Dual` run in the stepper's scratch executor, and
 that executor shares the model's cursor. A throw there therefore names its component,
@@ -17487,7 +17509,7 @@ Authoring list above carries it.
     before the step touches any state. It returns whether it wrote a value
     into the model. A value written raises the stepper's
     [discontinuity notice](#g-discontinuity-notice), and the step
-    then sweeps its first stage
+    then sweeps at its start
     ([§10.2][s10-2], [§10.3][s10-3], [D-447][d-447], [D-452][d-452]).
     `settled!(hooks) → Bool` runs at
     every settled boundary and writes nothing into the model. `NoHooks()`
@@ -18962,8 +18984,8 @@ stage)` entries ([§9.7][s9-7]).
 <a id="g-flow"></a>**flow / RHS** — `x_deriv`, the continuous derivative function, `f` in
 the spec's formulas ([D-220][d-220]). Evaluating the RHS means running the
 whole [sweep](#g-sweep), since `x_deriv` reads the fresh table. There is no
-incremental `x_deriv`-only re-evaluation. A substep's first evaluation over a
-table its starting boundary left fresh runs `x_deriv` alone, reading the
+incremental `x_deriv`-only re-evaluation. The evaluation of a substep's start over a
+table its boundary left fresh runs `x_deriv` alone, reading the
 cells the sweep would recompute unchanged ([§5.3][s5-3], [§10.3][s10-3]).
 
 <a id="g-fused-idiom"></a>**fused idiom** — compute each law once, in a stage,
@@ -19213,8 +19235,8 @@ its own, and an adaptive method's span has no end ([§2.2][s2-2], [§10.5][s10-5
 
 <a id="g-starting-estimate"></a>**starting estimate** — the length an adaptive
 method proposes for a run's first [step](#g-step), which has no error before it to propose
-from. The backend takes it from two evaluations of the model where the run
-starts, and the [deployment](#g-deployment)'s `h_max_start` bounds it. A start at rest that
+from. The backend takes it from the derivatives at the run's start and at a probe
+just past it, and the [deployment](#g-deployment)'s `h_max_start` bounds it. A start at rest that
 nothing drives yet gives it nothing to go by ([§10.2][s10-2], [D-590][d-590]).
 
 <a id="g-state-event"></a>**state event** — an event whose instant is unknown in advance and must be
@@ -20502,6 +20524,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-600]: log.md#d-600--take-an-implicit-methods-derivative-by-the-time-from-the-same-seeded-passes-and-let-source-walk
 [d-602]: log.md#d-602--leave-the-final-snapshots-send-to-the-device-whose-unblock-never-closes-what-it-sends-on
 [d-603]: log.md#d-603--let-a-device-on-one-connection-end-its-own-read-after-its-last-send
+[d-604]: log.md#d-604--hand-a-backend-each-substeps-start-once-and-the-executor-in-place-of-the-model
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

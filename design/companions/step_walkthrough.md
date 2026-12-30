@@ -78,8 +78,7 @@ model.steps += 1
 _phase!(model.executor.cursor, :drain)
 wrote = step_start!(hooks)
 wrote && discontinuity!(model.stepper)
-model.fresh = continued && !wrote
-_integrate_step!(model, hooks, land_at)
+_integrate_step!(model, hooks, land_at, continued && !wrote)
 ```
 
 `hooks` is the advance's `LoopHooks`, built once per advance. It carries the
@@ -164,6 +163,8 @@ offers the whole distance left:
 ```julia
 while true
     t = clock.t
+    ...                                        # whether the step starts a run, section 5
+    _evaluate_start!(model, fresh, starts_run ? :start : :integrate)
     if fixed
         h, t_end = t_limit - t, t_limit
         integrate_substep!(model, h, t_end, t_limit)
@@ -179,7 +180,7 @@ while true
     settled!(hooks) && return true
     closes && return false
     localizations += 1
-    model.fresh = true
+    fresh = true
 end
 ```
 
@@ -190,18 +191,23 @@ the earliest event otherwise, and the loop turns again for what is left. So a
 `t*` divides the step and never ends it ([D-577][d-577]). A model with no localized
 event skips the call.
 
+**The start of a substep.** `_evaluate_start!` in `model.jl` sets the cursor phase to
+`:integrate` and the attempt to 1, and evaluates the model where the substep starts.
+It then hands the start to the backend by `open_substep!`, which copies the state and
+the derivative into `x₀` and `k[1]` ([D-604][d-604]). `fresh` says that the table is still the
+last boundary's. It holds when the step continues the last one of the same advance and
+the drain wrote nothing, and again after a `t*`. The evaluation is then `rhs()` alone,
+with no sweep ([D-447][d-447], [D-577][d-577]).
+
 **One substep.** `integrate_substep!(model, h, t_end, t_limit)` in `model.jl` is
-the `Model`'s attempt loop. It sets the cursor phase to `:integrate` and the
-attempt to 1, and crosses the stepper seam ([§10.2][s10-2]) to the backend's `attempt!`
+the `Model`'s attempt loop. It crosses the stepper seam ([§10.2][s10-2]) to the backend's `attempt!`
 in `stepper.jl`. That is one generated method for `RK4`, `Heun`, `BS3` and `DP5`,
 built from each method's tableau. The implicit `Rodas5P` has its own in
 `rosenbrock.jl` (section 5). For `RK4` it expands to this:
 
 ```julia
-copyto!(x₀, x)
-evaluate!(model); copyto!(k[1], ẋ)
 x .= x₀ .+ (1 / 2 * h) .* k[1]; clock.t = t + 1 / 2 * h
-evaluate!(model); copyto!(k[2], ẋ)
+evaluate!(executor); copyto!(k[2], ẋ)
 ...
 xnext .= x₀ .+ (h / 6) .* (1 .* k[1] .+ 2 .* k[2] .+ 2 .* k[3] .+ 1 .* k[4])
 ```
@@ -221,12 +227,8 @@ The zero-argument call on a `PhaseBody` in `executor.jl` walks the interior
 chunks, which hold the continuous entries only ([D-147][d-147]). `run_entry!` calls the
 author's function on a bundle of views and commits what it returns, a stage's
 ports into the table and a derivative into `ẋbuf`. The controller's output cells
-are not touched at any of the four stages. That is the zero-order hold, by
+are not touched at any of the four evaluations. That is the zero-order hold, by
 absence rather than by a runtime test ([§10.5][s10-5]).
-
-`model.fresh` says that the table is still the last boundary's. It holds when
-the step continues the last one of the same advance and the drain wrote nothing.
-The first `evaluate!` then runs `rhs()` alone ([D-447][d-447], [D-577][d-577]).
 
 When the backend accepts, `integrate_substep!` writes the clock at the substep's
 end. It runs `_check_finite!` over the trial before anything reads it
@@ -420,8 +422,8 @@ again off the same snapshot and returns `ModelRequestedStop(requester)`
 trail restarts at `:drain`. The phases that follow are `:integrate`, `:arrival`,
 `:validation`, `:trial`, `:project`, `:round`, and `:ticks` where something is
 due. Under an adaptive method a run's first step enters `:start` before
-`:integrate`, for its starting estimate (section 5). Under `Rodas5P` a substep's first
-attempt enters `:jacobian` after its first stage and returns to `:integrate`.
+`:integrate`, for its starting estimate (section 5). Under `Rodas5P` every substep
+enters `:jacobian` after the evaluation of its start and returns to `:integrate`.
 A `StepError`'s cursor names one of them ([§13.4][s13-4]), and its `t_entry` is the
 time the step started from, here `0.07`, whatever `t*` came before the throw.
 
@@ -524,7 +526,8 @@ proposal that divides the distance exactly takes its count and no step more.
 With nothing discrete in the model no instant is due, `t_due` is `Inf`, and the
 step is the clamped proposal ([D-578][d-578]).
 
-**A rejected attempt.** `attempt!` evaluates four stages for `BS3`. The fourth is
+**A rejected attempt.** `BS3` has four stages. The first is the start's, and `attempt!`
+evaluates the other three. The fourth is
 the derivative at the trial's end, and the four give the difference between the
 third-order solution and the embedded second-order one. The error is that
 difference over `abstol + reltol·max(|xₙ|, |xₙ₊₁|)`, the maximum over the state,
@@ -553,9 +556,9 @@ clock.t = t
 ```
 
 The stages wrote the state buffer and the clock as scratch, and the first two
-lines undo both. The stages also left the table at a stage point. The first
-`evaluate!` cleared `model.fresh`, so the next attempt's first evaluation runs
-the sweep. The retry is shaped by the same rule, toward the same limit. The
+lines undo both. The stages also left the table at a stage point, which does not
+matter. The retry goes from the derivative that the stepper kept, and evaluates
+nothing at the start ([D-604][d-604]). It is shaped by the same rule, toward the same limit. The
 proposal `0.0107` gives a count of 5 and a length of `0.01`, which scores 1.13
 and is rejected too. The proposal `0.00865` gives a count of 6 and a length of
 `0.008333`, which scores 0.70 and is accepted. The cursor's attempt reads 3,
@@ -618,8 +621,8 @@ of `0.006818` is taken. The last three steps are `0.009091` each.
 
 **The count.** From `0.6` to `0.7` the loop took 14 steps. They made 17 attempts, 2
 of them rejected, and published 15 snapshots, which are the `t*`, the two due
-instants and the twelve other step ends. Every attempt evaluates four stages,
-rejected or not. `RK4` under the same deployment takes each span in one step, so
+instants and the twelve other step ends. Every substep evaluates its start
+once, and every attempt the other three stages, rejected or not. `RK4` under the same deployment takes each span in one step, so
 it takes 2 steps and publishes three snapshots, at the `t*` and at the two due
 instants. Its `t*` is `0.635221`, located on the dense output of one substep
 across the whole span.
@@ -650,28 +653,26 @@ writes it back with no notice. A restored run therefore proposes what the
 original proposed ([§12.6][s12-6]). `init!` calls `reset_stepper!` before boundary zero,
 which sets the pair to `(Inf, 0.0)`. The infinite proposal marks a run with no
 attempt behind it, and the first line of the loop's branch above tests for it.
-`_start_stepper!` in `model.jl` sets the cursor phase to `:start` and calls the
-backend's `start!`. `BS3`, `DP5` and `Rodas5P` evaluate the model twice there,
-at the run's start and at a probe within `h_min` of it. From the two derivatives
+The start is then evaluated under the cursor phase `:start`, and `_start_stepper!` in
+`model.jl` calls the backend's `start!`. `BS3`, `DP5` and `Rodas5P` evaluate the model
+there once more, at a probe within `h_min` of the start. From the two derivatives
 they set the proposal, no longer than the deployment's `h_max_start` ([D-590][d-590]).
 `_start_stepper!` then puts the state buffer and the clock back, and `_shaped`
-shapes the estimate as it does any proposal. The probe left its values in the
-table, so the first attempt sweeps. A model at a `Dual` takes the steps its
+shapes the estimate as it does any proposal. A model at a `Dual` takes the steps its
 `Float64` twin takes, since the error reads values alone.
 
 **An implicit attempt.** `Rodas5P`'s `attempt!` in `rosenbrock.jl` takes the place of
-the one above, and the rest of this section holds under it ([§10.2][s10-2], [D-594][d-594]). It
-evaluates the first stage as any method does. A substep's first attempt then sets the
+the one above, and the rest of this section holds under it ([§10.2][s10-2], [D-594][d-594]). Its
+`open_substep!` keeps the start as any method's does. It then sets the
 phase to `:jacobian`, and `flow_jacobian!` in `jacobian.jl` computes the partials of the
 derivative to the state and to the time. That call copies the state, the clock, the root
 inputs and the controller's held cells into a second executor at `ServiceDual`, which
 holds the model's own modes. It seeds the states and then the clock, in groups of eight,
 and evaluates once per group ([D-595][d-595], [D-600][d-600]). `_zero_nonfinite!` puts zero for each
-partial that is not finite and files `NonfinitePartial` ([D-597][d-597]). The phase returns to
-`:integrate`. A retry skips all of this, since it starts where the attempt before it did
-([D-596][d-596]). The matrix is factored once an attempt, and each of the eight stages is solved with
-it, the last seven after an evaluation of their own. An attempt therefore evaluates the
-model eight times. A stage that comes out not finite ends the attempt as a rejection.
+partial that is not finite. `open_substep!` returns them, and the `Model` files
+`NonfinitePartial` ([D-597][d-597]). The phase returns to `:integrate`. Every attempt uses this one
+Jacobian, since each starts where the substep did ([D-596][d-596]). The matrix is factored once an attempt, and each of the eight stages is solved with
+it, the last seven after an evaluation of their own. A stage that comes out not finite ends the attempt as a rejection.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-017]: ../log.md#d-017--framework-owned-simulation-loop-with-a-stepper-seam
@@ -706,6 +707,7 @@ model eight times. A stage that comes out not finite ends the attempt as a rejec
 [d-596]: ../log.md#d-596--keep-an-implicit-methods-jacobian-across-a-rejection-and-never-across-steps
 [d-597]: ../log.md#d-597--read-a-partial-that-is-not-finite-as-zero-under-an-implicit-method-and-warn-once-per-episode
 [d-600]: ../log.md#d-600--take-an-implicit-methods-derivative-by-the-time-from-the-same-seeded-passes-and-let-source-walk
+[d-604]: ../log.md#d-604--hand-a-backend-each-substeps-start-once-and-the-executor-in-place-of-the-model
 [s10-2]: ../spec.md#102-the-stepper-seam
 [s10-4]: ../spec.md#104-localization-mechanics
 [s10-5]: ../spec.md#105-multi-rate-execution-sweeps-spans-and-the-clock

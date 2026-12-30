@@ -333,7 +333,7 @@ lines, so only that sweep finds them.
   define it, with no link.
 - **Whether the stepper seam is public** (§10.2), so that a user can write a
   backend. `bind_stepper` takes the algorithm, the deployment and the executor
-  since D-595.
+  since D-595. The other calls take the executor and never the `Model` since D-604.
 - **The operator side.** `condition`, `set`, `at` and `combine`
   (§14.2) are generic names that share a namespace with user domain code,
   and whether the condition algebra ships behind a submodule is the

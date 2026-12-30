@@ -199,14 +199,6 @@ breaking user code, and each may benefit from user feedback first.
     `studies/conference/near.jl`).
   - The attempt budget at a very fast state. At a fast rate times tick period of 1e4 some steps still
     spend it, under the fivefold shrink too (D-594).
-- **What the stepper seam hands a backend** (§10.2, §10.3, D-447, D-534, D-595). `attempt!` and
-  `start!` take the whole `Model`, so a backend can reach its owner's deployment, position and
-  diagnostics. The user approved the new shape on 2026-12-30. The framework evaluates a substep's start
-  and hands it over once, by `open_substep!(stepper, executor)`, and the attempts go from it. In
-  progress on the branch `stepper-seam`, stage 2 of the pipeline, the prototype. The decisions and what
-  is left to measure are in `design/increments/20261230_stepper_seam/notes_stepper_seam.md` there. It
-  lands before any decision to make the seam public (`design/increments/roadmap_api_audit.md`), which
-  would freeze the signatures.
 - **A component backed by an external library, demonstrated** (§8.2,
   §14.10, D-266). The FFI door of §8.2 is designed and has never been
   exercised. Add to the examples package the twin of one discrete

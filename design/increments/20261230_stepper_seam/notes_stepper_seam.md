@@ -6,8 +6,8 @@ the joint recommendation of two sessions, `stepper-seam-opus`, which coordinates
 
 ## State
 
-Stage 4, the cold review, over the code at `2992562e`. The prototype is `c123b391`, and `73c2b3fa`,
-`606eb53f`, `910b01e2` and `2992562e` follow the mutants and the timings. The branch is `stepper-seam`, its worktree
+Stage 7, the closing check. The code is `2992562e` with the review's fixes after it, and the docs are
+written, the new entry being D-604. The branch is `stepper-seam`, its worktree
 `../Redstone.jl-worktrees/stepper_seam`. The working material is beside it, in
 `../Redstone.jl-worktrees/stepper_seam_work`: a scratch prototype of the shape, the probes, and what
 they read on the old tree.
@@ -54,7 +54,7 @@ Rejected:
 
 ## The rulings on the prototype
 
-1. **`_open_substep!` takes the phase it evaluates in**, `:start` or `:integrate`. A second `Bool`
+1. **`_evaluate_start!` takes the phase it evaluates in**, `:start` or `:integrate`. A second `Bool`
    beside `fresh` would read badly at the call. A reversal touches its signature and its calls.
 2. **`Rodas5P` returns `nothing` at a start whose derivative is not finite.** Nothing was read as zero
    there. The last substep's Jacobian stays in the stepper, and the attempt rejects before it factors.
@@ -69,7 +69,7 @@ Rejected:
    it as an argument, and an immutable struct of 272 bytes was copied into the caller's frame at each
    call that is not inlined. Nothing relied on its being immutable. Rejected: inlining the attempts,
    which costs compile time.
-8. **`_open_substep!` is inlined into the step loop**, as `integrate_substep!` is. It took the last marked
+8. **`_evaluate_start!` is inlined into the step loop**, as `integrate_substep!` is. It took the last marked
    row away, and the first run did not move. A reversal drops `2992562e`.
 
 Three effects follow from the decisions and are accepted:
@@ -79,6 +79,25 @@ Three effects follow from the decisions and are accepted:
 - A proposal that is not a number is refused after the start's evaluation. Only a backend's bug makes one.
 - The warnings of partials read as zero are filed in the order of the states, no longer of the columns.
   Past 16 bad states in one step this can change which ones the ring keeps.
+
+## The cold review
+
+It read `6ce0ec42`, found no defect in the numerics, and ran the gate: 17195 assertions in each of its
+three runs, and 358 in the examples. All its findings are accepted. What they ruled:
+
+- **`start_point` answers the substep's start from `open_substep!` on**, in vectors that may be others after
+  each later call. The `Model` reads it after `start!` too, which the comments had lost, and a backend
+  returning its last attempt's vectors would have spoiled the state buffer in silence.
+- **The `Model`'s function is `_evaluate_start!`**, since a prefixed twin of `open_substep!` breaks the naming
+  rule.
+- **A backend that evaluates the model in `open_substep!` enters a phase of its own**, as `Rodas5P` does.
+- **Decision 8 reverses an annotation of D-461**, which had weighed the kept first stage and rejected it. The
+  opening did not know it. Its grounds no longer hold, and D-604 says why.
+- Two gaps got a pin: the partials of a run at a `Dual` under the explicit methods, a gap older than this
+  work, and an empty state that must not enter the seam.
+
+`mutants_review.py` has 13. One survivor is accepted, `time_partials_unreported`. An infinite slope by the time
+makes `NaN` of the state's columns too, so the row is reported anyway, but for `nansafe_mode`.
 
 ## The figures
 
@@ -129,13 +148,6 @@ Before the increment, on a copy of master at `3d215630`, not on this branch:
   equal master's under `RK4` and `Heun`, and fall by the saved evaluations alone under the other three.
 - `adaptive`, `rosenbrock`, `stepper` and `lattices` passed 2001 of 2009 assertions. Six of the rest
   read `Model.fresh`, and two count evaluations across a rejection.
-
-## The docs that step 6 owes
-
-§10.2, §10.3, §13.4 and the glossary, whose "two evaluations of the model" both state. §10.2 says that
-`start_point` is read after `start!` or an attempt, never between `open_substep!` and the first. D-447, D-452, D-534, D-590, D-595 and D-596 are amended.
-`design/companions/step_walkthrough.md`, which quotes `model.fresh` and the old calls, and the two bullets on the seam, in `pending.md` and
-`design/increments/roadmap_api_audit.md`.
 
 ## Found on the way, out of scope
 

@@ -600,6 +600,7 @@ were derived.
 | [D-601][d-601] | Gate a PID's integrator input, not its error, on the saturation code | ratified |
 | [D-602][d-602] | Leave the final snapshot's send to the device, whose `unblock!` never closes what it sends on | ratified |
 | [D-603][d-603] | Let a device on one connection end its own read, after its last send | ratified |
+| [D-604][d-604] | Hand a backend each substep's start once, and the executor in place of the `Model` | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -20119,6 +20120,9 @@ frame of an advance is no longer a write the hook reports. The caller of the
 frame says whether it continues the last one, and the table at a frame top is
 fresh when it does and the hook wrote nothing. The rest stands.
 
+Annotation (2026-12-30): amended by [D-604][d-604]. The `Model` evaluates the start itself and hands over the derivative, so a backend's
+first stage is no call at all. The freshness is known to the step loop alone.
+
 **Rejected.**
 - *Freshness inside each backend:* every backend would restate when the
   table is fresh, and the seam's contract would gain a clause a backend can
@@ -20507,6 +20511,9 @@ cut there, outside the shaping rule.
 Annotation (2026-12-28): amended by [D-590][d-590]. `start!` joins the calls. The `Model` makes
 it at a run's first step, and the backend sets its first proposal there. It has no
 default, and a fixed-step backend states none.
+
+Annotation (2026-12-30): amended by [D-604][d-604]. `open_substep!` joins the calls, `attempt!` takes the executor and the
+ordinal, and a retry does not evaluate the start again, so no sweep follows a rejection.
 
 **Rejected.**
 - *The attempt writing the state buffer, the `Model` putting the start back
@@ -21271,6 +21278,9 @@ start. [D-590][d-590] answers both reasons given below against Hairer's estimate
 
 Annotation (2026-12-29): amended by [D-594][d-594]. `Rodas5P` runs under this controller with its own order and
 gains. From a substep's second rejection on it shrinks fivefold, a rule that `BS3` does not take.
+
+Annotation (2026-12-30): amended by [D-604][d-604], which reverses the annotation of 2026-11-16. A retry keeps the first
+stage. A substep pays it once, and each attempt pays the other three.
 
 **Rejected.**
 - *Dormand–Prince 5(4) first:* its order is what a piecewise-smooth
@@ -27090,6 +27100,8 @@ Annotation (2026-12-28): `DP5`'s `dense!` reads the substep's stages too, which 
 Annotation (2026-12-29): [D-595][d-595] takes up the binding against the deployment and the executor, which the
 last alternative below left for an implicit method.
 
+Annotation (2026-12-30): amended by [D-604][d-604]. `start_point` returns the substep's start from `open_substep!` on.
+
 **Rejected.**
 - *The stepper on the `Simulation`:* a `Model` steps without one, and its event
   times are the model's behaviour ([D-317][d-317]). A `ModelState` carries the
@@ -30144,6 +30156,9 @@ Annotation (2026-12-28): the controller that weighs a shortened step against its
 come. Its rules were measured and none was built
 (`design/reports/20261228_shortened_step/report.md`). The bound still caps the proposal.
 
+Annotation (2026-12-30): amended by [D-604][d-604]. The call is `start!(stepper, executor, reach, h_limit)`. The `Model` makes the
+first of the two evaluations, under the estimate's phase, and `start!` the probe's.
+
 **Rejected.**
 - *Superseded position — [D-461][d-461]'s unbounded first attempt, with a bound on its retry:* the table
   above.
@@ -30466,6 +30481,9 @@ cursors would lose the component of a throw, since the catch reads the model's.
 A first run pays for a second executor. With the method in the precompile workload a small model's, on
 the first form built, took 0.26 s against 0.18 under `BS3` (`studies/prototype/fig6.txt`).
 
+Annotation (2026-12-30): amended by [D-604][d-604]. The Jacobian is taken in `open_substep!`, before the starting estimate where
+there is one.
+
 **Rejected.**
 - *Finite differences on the nominal model:* the first draft of the work. They need no second executor
   and see through every pin. In ordinary runs they lose nothing at the default tolerances. They go wrong
@@ -30506,6 +30524,9 @@ the error and computed 6% of the Jacobians. It cut the evaluations to a fifth or
 states and more, and by a fifth at 40. The linear algebra stays, so the time halves only under a dear flow. `Rodas5P` gains
 nothing from a stale Jacobian, since it is no W-method and needs the right one to hold its order
 (`studies/roslab/report.txt`, Q4).
+
+Annotation (2026-12-30): amended by [D-604][d-604]. The Jacobian is taken as the substep opens, so the ordinal tells no retry. It
+reaches `attempt!` as an argument and sizes the shrink alone.
 
 **Rejected.**
 - *One Jacobian per tick under a W-method:* it is a second method, for a dear flow at 50 states or
@@ -30560,6 +30581,9 @@ The rule does not reach the neighbourhood of such a point. Started at `1e-10` to
 slope, where every partial is finite and huge, `Rodas5P` ended up to 15,200 tolerances off with no
 sign, and `BS3` stayed under two. The published method in `OrdinaryDiffEq` does the same
 (`studies/conference/near_fable.txt` and `near_ode.txt`). The docstring says so, and `pending.md` holds it.
+
+Annotation (2026-12-30): amended by [D-604][d-604]. The backend returns the partials it read as zero, and the `Model` files the
+warnings before the first attempt, in the order of the states.
 
 **Rejected.**
 - *Refusing the run:* it stops models that every explicit method runs, on the false ground that no
@@ -30784,6 +30808,66 @@ only a device that defines `unblock!`. So the reader catches it.
   to poll it.
 - *An `unblock!` that closes the reading half alone:* Julia's sockets can close the writing half and not
   the reading one.
+
+### D-604 — Hand a backend each substep's start once, and the executor in place of the `Model`
+
+**Status.** ratified
+
+**Position.** The `Model` evaluates the start of each substep and hands it to the backend by a call of
+its own, `open_substep!(stepper, executor)`, and the attempts go from it. The bundled rulings:
+
+- The backend keeps the start's state and derivative from the executor's buffers. An implicit method
+  takes its Jacobian in this call. The call has no default.
+- `start!(stepper, executor, reach, h_limit)` and `attempt!(stepper, executor, h, attempt)` take the
+  executor. No backend is handed the `Model`. The executor is the one the backend was bound to, and
+  nothing checks it.
+- Whether the table is fresh is known to the step loop alone.
+- `attempt!` takes the attempt's ordinal as an argument.
+- `open_substep!` returns the partials that the backend read as zero, or `nothing`. The `Model`
+  reports them before the first attempt.
+- A retry does not evaluate the start again, nor does the first attempt after a starting estimate.
+
+Amends [D-447][d-447], [D-452][d-452], [D-461][d-461], [D-534][d-534], [D-590][d-590], [D-595][d-595], [D-596][d-596] and [D-597][d-597].
+
+**Spec.** [§9.4][s9-4], [§10.2][s10-2], [§10.3][s10-3], [§13.4][s13-4], [Appendix B][sB], [Appendix D][sD]
+
+**Rationale.** A substep has one start and several attempts, and the seam had a call for the attempt
+alone. So each attempt evaluated the start and found out for itself whether it was the first, from the
+ordinal in the cursor. `Rodas5P` needed that to keep its Jacobian. It also filed a warning into the
+`Model`'s diagnostic cell, by the `Model`'s own step count.
+
+Whether the table was fresh stood in a field of the `Model`, which the first evaluation used up. The
+permission held at the start alone. A backend whose first evaluation stood elsewhere would have read the
+signals of another state without an error. None did, and no rule said so. Now no backend evaluates the
+start, so nothing is left to misuse.
+
+A wrapper that forwards the call forwards the report with it. Filed before the first attempt, the
+warning outlives a throw in a later stage, which it may explain.
+
+The results are the old seam's to the bit under the five methods, on 48 runs of six models and on logged
+runs with drains, ticks, `land_at` cuts and `t*` boundaries
+(`design/increments/20261230_stepper_seam/`). The evaluations of the adaptive methods fall by 0 to 3.7%,
+one to a rejection and one at a run's first step. That is a consequence of the shape and not its reason.
+
+[D-461][d-461] weighed the kept first stage and rejected it, and this entry reverses that. It gave four
+grounds. A backend could not tell a retry, and a stage left by a floor's acceptance could go stale.
+`open_substep!` answers both, since it writes the start at every substep. The seam would need one more
+call, which it now has for other reasons. The cursor would number a retry's stages differently, and it
+does not, since the `Model` sets it to stage 1 before each attempt. The saving is as small as it was.
+
+On a run's first step the Jacobian now comes before the estimate's probe. Where both would throw, the
+Jacobian's throw is the one reported.
+
+**Rejected.**
+- *`attempt!(stepper, executor, h)`, with the start evaluated by the `Model` and no call to open the
+  substep:* the ordinal still decides when the Jacobian is taken. A partial reported after the attempt is
+  lost where a later stage throws.
+- *The `Model` takes the Jacobian:* it ties the seam to one way of computing it, and takes one at a start
+  whose derivative is not finite.
+- *A second call that answers the partials:* a wrapper that forgets it loses the warning without an error.
+- *The freshness kept on the executor:* it would read as a standing property of the table, which it is not.
+- *A stepper that keeps its executor:* it rules out a mismatch, which only a hand call can cause, and
+  holds what it does not own.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
@@ -31361,6 +31445,7 @@ only a device that defines `unblock!`. So the reader catches it.
 [d-601]: #d-601--gate-a-pids-integrator-input-not-its-error-on-the-saturation-code
 [d-602]: #d-602--leave-the-final-snapshots-send-to-the-device-whose-unblock-never-closes-what-it-sends-on
 [d-603]: #d-603--let-a-device-on-one-connection-end-its-own-read-after-its-last-send
+[d-604]: #d-604--hand-a-backend-each-substeps-start-once-and-the-executor-in-place-of-the-model
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property
