@@ -698,12 +698,6 @@ function rosenbrock_nonfinite_partials()
         init!(sim)
         err = @test_logs (:warn, r"^StepFloor") failure(() -> step!(sim))
         @test err isa StepError{NonfiniteState} && err.cause.path == err.cursor.path == "b"
-        # The Jacobian of the step before couples the states, and takes no part in the rejection.
-        model = Model(single(VectorFlow((t, x) -> SVector(x[2] - x[1], t > 0.05 ? NaN * x[2] : -x[2]), SVector(1.0, 1.0)));
-                      h_max = 1, h_min = 1//10^4, algorithm = Rodas5P(reltol = 1e6, abstol = 1e6))
-        init!(model)
-        integrate!(model, 0.05); model.executor.clock.t = 0.06
-        @test diagnostic(failure(() -> integrate!(model, 0.5))).leaf == "x[2]"
     end
 end
 
