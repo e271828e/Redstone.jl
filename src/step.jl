@@ -80,8 +80,7 @@ function run_step!(model::Model, hooks::StepHooks, land_at::Float64, continued::
         _phase!(model.executor.cursor, :drain)
         wrote = step_start!(hooks)
         wrote && discontinuity!(model.stepper)
-        model.fresh = continued && !wrote
-        _integrate_step!(model, hooks, land_at)
+        _integrate_step!(model, hooks, land_at, continued && !wrote)
     end
 end
 
@@ -158,13 +157,16 @@ end
 
 # --- the step (§10.2, §10.4, §10.5) ----------------------------------------------
 
-# Design: §10.4, §10.5, D-445, D-446, D-449, D-452, D-455, D-456, D-460, D-572,
-# D-577, D-578, D-579, D-582, D-590.
+# Design: §10.3, §10.4, §10.5, D-445, D-446, D-447, D-449, D-452, D-455, D-456, D-460,
+# D-572, D-577, D-578, D-579, D-582, D-590.
 # A fixed step ends at its count's clock, never accumulated, and integrates by
 # the distance between its clocks. The substep that opens the step fixes the
 # step's latest end, which no substep after a `t*` passes.
-"""Take the substeps of one step, and return whether `settled!` asked to end the run."""
-function _integrate_step!(model::Model, hooks::StepHooks, land_at::Float64)
+"""
+Take the substeps of one step, the first from a table that is its boundary's where `fresh`, and
+return whether `settled!` asked to end the run.
+"""
+function _integrate_step!(model::Model, hooks::StepHooks, land_at::Float64, fresh::Bool)
     (; executor, position) = model
     clock, rows = executor.clock, model.deployment.schedule.rows
     fixed = propose(model.stepper) === nothing
@@ -181,12 +183,14 @@ function _integrate_step!(model::Model, hooks::StepHooks, land_at::Float64)
     localizations = 0                                             # the step's (D-446)
     while true
         t = clock.t
+        # an unbounded proposal marks a run with no attempt behind it
+        starts_run = !fixed && propose(model.stepper) == Inf
+        _open_substep!(model, fresh, starts_run ? :start : :integrate)
         if fixed
             h, t_end = t_limit - t, t_limit
             integrate_substep!(model, h, t_end, t_limit)
         else
-            # an unbounded proposal marks a run with no attempt behind it
-            propose(model.stepper) == Inf && _start_stepper!(model, t_limit, land_at)
+            starts_run && _start_stepper!(model, t_limit, land_at)
             (h, t_end) = _shaped(model, propose(model.stepper), t, t_limit)
             # past the shaping, which `land_at` never enters
             if _crosses(clock, t_end, land_at)
@@ -213,7 +217,7 @@ function _integrate_step!(model::Model, hooks::StepHooks, land_at::Float64)
         settled!(hooks) && return true
         closes && return false
         localizations += 1
-        model.fresh = true
+        fresh = true
     end
 end
 

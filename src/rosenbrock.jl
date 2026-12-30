@@ -4,7 +4,7 @@
 
 # Design: §10.2, §14.10, D-594, D-595.
 """
-The stepper of the Rosenbrock method `A`, with the flow `ẋ₀` at the attempt's start, its
+The stepper of the Rosenbrock method `A`, with the flow `ẋ₀` at the substep's start, its
 derivatives there, and the `system` that the stages solve, factored with `pivots`.
 """
 struct RosenbrockStepper{A,T,S,J<:FlowJacobian{T}} <: RungeKuttaStepper{A,T,S}
@@ -14,6 +14,7 @@ struct RosenbrockStepper{A,T,S,J<:FlowJacobian{T}} <: RungeKuttaStepper{A,T,S}
     xnext::Vector{T}
     control::StepController
     jacobian::J
+    zeroed::Vector{Float64}    # what `open_substep!` returns
     system::Matrix{T}
     pivots::Vector{Int}
 end
@@ -23,10 +24,27 @@ function bind_stepper(algorithm::Rodas5P, deployment::Deployment, executor::Exec
     jacobian = FlowJacobian(deployment, executor)
     RosenbrockStepper{Rodas5P,T,8,typeof(jacobian)}(buffer(), buffer(), ntuple(_ -> buffer(), Val(8)),
         buffer(), StepController(algorithm.reltol, algorithm.abstol, Inf, 0.0), jacobian,
-        zeros(T, n_x, n_x), zeros(Int, n_x))
+        zeros(n_x), zeros(T, n_x, n_x), zeros(Int, n_x))
 end
 
 start_point(stepper::RosenbrockStepper) = (stepper.x₀, stepper.ẋ₀)
+
+# Design: §10.2, §13.4, D-594, D-595, D-596, D-597, D-600.
+# A start whose derivative is not finite leaves the last substep's Jacobian in place, which is
+# safe because `attempt!` rejects such a start before it factors.
+function open_substep!(stepper::RosenbrockStepper, executor::Executor)
+    (; x₀, ẋ₀, jacobian, zeroed) = stepper
+    (; cursor) = executor
+    copyto!(x₀, executor.xbuf); copyto!(ẋ₀, executor.ẋbuf)
+    all(isfinite, ẋ₀) || return nothing
+    # not `_phase!`, which would clear the attempt
+    cursor.phase, cursor.index = :jacobian, 0
+    flow_jacobian!(jacobian, executor)
+    fill!(zeroed, 0.0)
+    _zero_nonfinite!(jacobian.by_state, zeroed)
+    _zero_nonfinite!(jacobian.by_time, zeroed)
+    zeroed
+end
 
 # A pass walks no event, no projection and no tick.
 function _compile_chunks!(stepper::RosenbrockStepper)
@@ -34,14 +52,13 @@ function _compile_chunks!(stepper::RosenbrockStepper)
     _compile_walks!((sweep_1.interior, sweep_2.interior, rhs.interior))
 end
 
-# Design: §10.2, §13.4, §14.10, D-594, D-595, D-596, D-598, D-600.
-# The first stage's evaluation comes before the Jacobian, so a throw on the values alone is
-# framed as the stage's.
-@generated function attempt!(stepper::RosenbrockStepper{A,T,S}, model::Model, h) where {A,T,S}
+# Design: §10.2, §14.10, D-594, D-596, D-598, D-600.
+@generated function attempt!(stepper::RosenbrockStepper{A,T,S}, executor::Executor, h,
+                             attempt::Int) where {A,T,S}
     (; γ, c, a, g, c_t, b) = _tableau(A)
     stages = Expr[]
     for s in 1:S::Int
-        s == 1 || push!(stages, _combined(:x, a[s], 1), :(clock.t = t + $(c[s]) * h), :(evaluate!(model)))
+        s == 1 || push!(stages, _combined(:x, a[s], 1), :(clock.t = t + $(c[s]) * h), :(evaluate!(executor)))
         flow = s == 1 ? :ẋ₀ : :ẋ
         coupled = s == 1 ? :($flow[i]) : :($flow[i] + h⁻¹ * $(_stage_sum(g[s])))
         c_t[s] == 0 || (coupled = :($coupled + $(c_t[s]) * h * by_time[i]))
@@ -50,31 +67,19 @@ end
                 k[$s][i] = $coupled
             end
             _solve!(k[$s], system, pivots)
-            all(isfinite, k[$s]) || return _reject_nonfinite!(stepper, x, k[$s], h, cursor.attempt)
+            all(isfinite, k[$s]) || return _reject_nonfinite!(stepper, x, k[$s], h, attempt)
         end)
     end
     quote
         (; x₀, ẋ₀, k, xnext, jacobian, system, pivots) = stepper
         (; by_state, by_time) = jacobian
-        (; clock, cursor) = model.executor
-        x, ẋ = model.executor.xbuf, model.executor.ẋbuf
+        x, ẋ, clock = executor.xbuf, executor.ẋbuf, executor.clock
         t, h⁻¹ = clock.t, inv(h)
-        copyto!(x₀, x)
-        evaluate!(model); copyto!(ẋ₀, ẋ)
-        all(isfinite, ẋ₀) || return _reject_nonfinite!(stepper, x₀, ẋ₀, h, cursor.attempt)
-        # A retry starts where the attempt before did, and keeps its Jacobian.
-        if cursor.attempt ≤ 1
-            # not `_phase!`, which would clear the attempt
-            cursor.phase, cursor.index = :jacobian, 0
-            flow_jacobian!(jacobian, model.executor)
-            _zero_nonfinite!(model, by_state)
-            _zero_nonfinite!(model, by_time)
-            cursor.phase, cursor.index = :integrate, 1
-        end
+        all(isfinite, ẋ₀) || return _reject_nonfinite!(stepper, x₀, ẋ₀, h, attempt)
         _factorize!(_system!(system, by_state, inv(h * $γ)), pivots)
         $(stages...)
         $(_combined(:xnext, b, 1))
-        _decide!(stepper, _seconds(h), _scaled_error(stepper, 1.0), cursor.attempt)
+        _decide!(stepper, _seconds(h), _scaled_error(stepper, 1.0), attempt)
     end
 end
 
@@ -90,12 +95,19 @@ end
 
 # Design: §10.2, D-597.
 # `norm(v)·v` at rest gives `0·Inf`, though its slope is zero. The test of the value alone
-# makes a run at a `Dual` report what its `Float64` twin does.
-"""Put zero for what is not finite in `partials`, a row to a state, and report the row's state."""
-function _zero_nonfinite!(model::Model, partials::VecOrMat)
+# makes a run at a `Dual` report what its `Float64` twin does. One such partial makes `NaN` of
+# others in its row, so a column can blame a state that has no part in it.
+"""
+Put zero for what is not finite in `partials`, a row to a state, and keep in `zeroed` the first
+such value of each row.
+"""
+function _zero_nonfinite!(partials::VecOrMat, zeroed::Vector{Float64})
     @inbounds for index in eachindex(partials)
         value = _seconds(partials[index])
-        isfinite(value) || _report_partial!(model, mod1(index, size(partials, 1)), value)
+        if !isfinite(value)
+            row = mod1(index, length(zeroed))
+            isfinite(zeroed[row]) && (zeroed[row] = value)
+        end
         partials[index] = _finite_part(partials[index])
     end
     nothing
@@ -109,15 +121,6 @@ _finite_part(partial::ForwardDiff.Dual{Tag}) where {Tag} =
     ForwardDiff.Dual{Tag}(_finite_part(ForwardDiff.value(partial)),
                           ForwardDiff.Partials(map(_finite_part, ForwardDiff.partials(partial).values))) :
     zero(partial)
-
-# Design: §10.2, §11.8, D-583, D-597.
-# One such partial makes `NaN` of others in its row, so a column can blame a state that has
-# no part in it, and only the row is named. The attempts of a step are one fault.
-@noinline function _report_partial!(model::Model, row::Int, value::Float64)
-    _opens_episode!(model.partial_steps, row, model.steps) || return nothing
-    (path, leaf) = _state_leaf(model, row)
-    report_cell!(model.step_diag, NonfinitePartial(path, leaf, value, _seconds(model.executor.clock.t)))
-end
 
 # Design: §10.4, D-594.
 # The method's own, of fourth order. The cubic Hermite swings far past a fast state that a

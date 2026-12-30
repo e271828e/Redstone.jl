@@ -42,7 +42,7 @@ end
 ExecutionCursor() = ExecutionCursor(0, FN_NONE, :drain, 0, 0, OFF_TICK)
 
 # Design: §13.4, D-317, D-452.
-# The Model's attempt loop writes the attempt after it enters `:integrate`.
+# The Model writes the attempt after it enters the phase of a substep.
 """Enter `phase` at `index` and clear the attempt."""
 @inline function _phase!(cursor::ExecutionCursor, phase::Symbol, index::Int = 0)
     cursor.phase = phase

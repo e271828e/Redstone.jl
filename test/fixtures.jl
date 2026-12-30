@@ -816,6 +816,44 @@ y_state(::Tripwire, (; x)) = (q = x.q,)
 x_deriv(c::Tripwire, (; x, u, t)) = (u.arm && t ≥ c.t_trip) ? throw(Tripped()) : (q = one(x.q),)
 
 """
+A state at unit rate that records each evaluation of the flow at `Float64` inside a substep: its
+phase, its clock and the sweeps run for it, all off its own calls. `observe!` clears the record
+and gives it the model's cursor, which tells a substep's calls from a boundary's.
+"""
+struct SweepCounter <: AbstractComponent
+    cursor::Base.RefValue{Any}
+    sweeps::Base.RefValue{Int}
+    evaluations::Vector{@NamedTuple{phase::Symbol, t::Float64, sweeps::Int}}
+end
+SweepCounter() = SweepCounter(Ref{Any}(nothing), Ref(0), [])
+
+function observe!(counter::SweepCounter, model)
+    counter.cursor[] = model.executor.cursor
+    counter.sweeps[] = 0
+    empty!(counter.evaluations)
+    counter
+end
+_in_substep((; cursor)::SweepCounter) = cursor[] !== nothing && cursor[].phase in (:start, :integrate)
+
+x_init(::SweepCounter) = (q = 0.0,)
+y_types(::SweepCounter) = (q = Float64,)
+function y_state(c::SweepCounter, (; x))
+    x.q isa Float64 && _in_substep(c) && (c.sweeps[] += 1)
+    (q = x.q,)
+end
+function x_deriv(c::SweepCounter, (; x, t))
+    if x.q isa Float64 && _in_substep(c)
+        push!(c.evaluations, (; c.cursor[].phase, t, sweeps = c.sweeps[]))
+        c.sweeps[] = 0
+    end
+    (q = one(x.q),)
+end
+
+# The sweeps of each substep of a method of `n_stages` stages that rejects nothing.
+substep_sweeps((; evaluations)::SweepCounter, n_stages) =
+    [sum(evaluation.sweeps for evaluation in substep) for substep in Iterators.partition(evaluations, n_stages)]
+
+"""
 Mine: a `Bool` input and a predicate-form event whose handler throws
 `Detonated` — the failure inside an event round, at boundary resolution.
 """

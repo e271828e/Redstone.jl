@@ -1,9 +1,11 @@
 # The stepper seam (§10.2, §10.4, D-017, D-442, D-449, D-452), what every Runge–Kutta
 # backend shares, and the one explicit stepper that `RK4`, `Heun`, `BS3` and `DP5` bind
 # to, each by its tableau. A backend is the token `deployment.jl` records and the stepper
-# it binds to here at `Model` construction. The Model's side of the seam is
-# `integrate_substep!` in `model.jl`, and the implicit stepper is `rosenbrock.jl`'s.
+# it binds to here at `Model` construction. The Model's side of the seam is in
+# `model.jl`, and the implicit stepper is `rosenbrock.jl`'s.
 
+# Design: §10.2, D-452, D-595.
+# The `executor` that a call takes is the one the stepper was bound to, and nothing checks it.
 abstract type AbstractStepper end
 
 # Design: §10.2, D-442, D-449, D-595.
@@ -20,23 +22,32 @@ method that proposes none.
 """
 function propose end
 
+# Design: §10.2, §10.3, D-447, D-452, D-596, D-597.
+# The Model evaluates the start and calls it once a substep, before `start!` and every attempt.
+# No default, which would leave an old start in silence. The state is never empty. It writes
+# neither the state buffer nor the clock, since nothing puts them back after it.
+"""
+Keep the substep's start, `(xₙ, ẋₙ)` in the buffers of `executor`, and return the partials read
+as zero there, one value to a scalar of the state and finite where there is none, or `nothing`.
+"""
+function open_substep! end
+
 # Design: §10.2, D-452, D-590.
 # No default, which would leave the first step unbounded in silence. The Model calls it
-# while `propose` is `Inf`, never under fixed steps. As an attempt does, it takes the
-# state buffer and the clock as scratch, and leaves its start in `start_point`.
+# while `propose` is `Inf`, never under fixed steps. As an attempt does, it goes from the
+# start that `open_substep!` kept and takes the state buffer and the clock as scratch.
 """
-Set a run's first proposal, no longer than `h_limit` seconds, from the model at the
-clock, evaluated no more than `reach` seconds ahead.
+Set a run's first proposal, no longer than `h_limit` seconds, from the substep's start and the
+model evaluated no more than `reach` seconds ahead of it.
 """
 function start! end
 
 # Design: §10.2, D-452, D-460, D-534.
-# The state is never empty. A backend may use the state buffer and the clock as
-# scratch, and the Model rewrites both. A method that proposes nothing must
-# always accept.
+# It finds the state buffer and the clock at the substep's start, and may use both as
+# scratch, since the Model rewrites them. A method that proposes nothing must always accept.
 """
-Try a step of length `h` from the clock, write its end state into the trial
-vector `end_point` returns, and return whether the backend accepts it.
+Try a step of length `h` from the start that `open_substep!` kept, write its end state into the
+vector `end_point` returns, and return whether the backend accepts this `attempt`-th attempt.
 """
 function attempt! end
 
@@ -50,7 +61,7 @@ discontinuity!(::AbstractStepper) = nothing
 # It returns the backend's own vectors, which may be others after each attempt,
 # so the step, `dense!` and the Model's discard of a rejected attempt read
 # them after the attempt, never across one.
-"""The pair `(xₙ, ẋₙ)` at the start of the last attempt."""
+"""The pair `(xₙ, ẋₙ)` at the start of the substep."""
 function start_point end
 
 # Design: §10.2, §10.4, D-452, D-534.
@@ -224,6 +235,12 @@ bind_stepper(algorithm::A, ::Deployment, executor::Executor{T}) where {A<:Union{
 
 start_point(stepper::RKStepper) = (stepper.x₀, first(stepper.k))
 
+function open_substep!(stepper::RKStepper, executor::Executor)
+    (x₀, k₁) = start_point(stepper)
+    copyto!(x₀, executor.xbuf); copyto!(k₁, executor.ẋbuf)
+    nothing
+end
+
 """The sum of the stages `k` at `i` under `weights`, the zero ones left out."""
 function _stage_sum(weights, value = identity)
     terms = Expr[]
@@ -248,26 +265,24 @@ function _combined(target::Symbol, weights, h)
     end
 end
 
-# The next step evaluates its first stage again, since a boundary may move the
-# state or the table (§10.3).
-@generated function attempt!(stepper::RKStepper{A,T,S}, model::Model, h) where {A,T,S}
+# The first stage is the start's derivative, never the last stage of the step before, since a
+# boundary may move the state or the table (§10.3).
+@generated function attempt!(stepper::RKStepper{A,T,S}, executor::Executor, h, attempt::Int) where {A,T,S}
     (; c, a, b, scale, e) = _tableau(A)
     stages = Expr[]
     for s in 2:S::Int
         push!(stages, _combined(:x, a[s], :h))
         a[s] == b && push!(stages, :(copyto!(xnext, x)))     # the last stage sits at the end state
-        push!(stages, :(clock.t = t + $(c[s]) * h), :(evaluate!(model)), :(copyto!(k[$s], ẋ)))
+        push!(stages, :(clock.t = t + $(c[s]) * h), :(evaluate!(executor)), :(copyto!(k[$s], ẋ)))
     end
     a[S] == b || push!(stages, _combined(:xnext, b, :(h / $scale)))
     quote
         (; x₀, k, xnext) = stepper
-        x, ẋ, clock = model.executor.xbuf, model.executor.ẋbuf, model.executor.clock
+        x, ẋ, clock = executor.xbuf, executor.ẋbuf, executor.clock
         t = clock.t
-        copyto!(x₀, x)
-        evaluate!(model); copyto!(k[1], ẋ)
         $(stages...)
-        $(e === nothing ? true : :(_decide!(stepper, _seconds(h), _scaled_error(stepper, _seconds(h)),
-                                                 model.executor.cursor.attempt)))
+        $(e === nothing ? true :
+          :(_decide!(stepper, _seconds(h), _scaled_error(stepper, _seconds(h)), attempt)))
     end
 end
 
@@ -317,14 +332,12 @@ end
 # Hairer's estimate, with a least scale of `abstol/reltol` for his fixed times. Where the
 # start's derivative is not finite it proposes zero, and the floor's attempt reports it.
 # Where only the probe's is not, it takes the bound of MATLAB's `ode23`.
-function start!(stepper::RungeKuttaStepper{A}, model::Model, reach::Float64, h_limit::Float64) where {A}
+function start!(stepper::RungeKuttaStepper{A}, executor::Executor, reach::Float64, h_limit::Float64) where {A}
     (x₀, k₁) = start_point(stepper)
     (; control) = stepper
     (; reltol, abstol) = control::StepController
-    x, ẋ, clock = model.executor.xbuf, model.executor.ẋbuf, model.executor.clock
+    x, ẋ, clock = executor.xbuf, executor.ẋbuf, executor.clock
     order = _control_constants(A).order
-    copyto!(x₀, x)
-    evaluate!(model); copyto!(k₁, ẋ)
     rate = slope = 0.0
     @inbounds for i in eachindex(x₀)
         size, speed = abs(_seconds(x₀[i])), abs(_seconds(k₁[i]))
@@ -340,7 +353,7 @@ function start!(stepper::RungeKuttaStepper{A}, model::Model, reach::Float64, h_l
         x[i] = x₀[i] + probe * k₁[i]
     end
     clock.t += probe
-    evaluate!(model)
+    evaluate!(executor)
     @inbounds for i in eachindex(x₀)
         change = abs(_seconds(ẋ[i]) - _seconds(k₁[i])) / probe
         slope = max(slope, change / (abstol + reltol * abs(_seconds(x₀[i]))))

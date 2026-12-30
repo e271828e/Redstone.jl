@@ -248,7 +248,7 @@ function rosenbrock_accuracy()
                 init!(model; t0 = t₀)
                 stepper = model.stepper
                 restore_stepper!(stepper, (h, memory))
-                @test attempt!(stepper, model, h) == (scaled_error < 1)
+                @test first_attempt!(model, h) == (scaled_error < 1)
                 @test end_point(stepper) ≈ Float64.(x₁) rtol = 1e-13
                 @test sum(_tableau(Rodas5P).e .* stepper.k) ≈ Float64.(estimate) rtol = 1e-9
                 @test stepper.control.proposal ≈ h * factor rtol = 1e-8
@@ -329,11 +329,12 @@ function rosenbrock_duals_and_restores()
             init!(model, start_values(T))
             stepper = model.stepper
             h_long, h_short = T(1//2), T(1//1024)
-            @test !attempt!(stepper, model, h_long)
+            @test !first_attempt!(model, h_long)
             model.executor.xbuf .= first(start_point(stepper)); model.executor.clock.t = 0
-            @test attempt!(stepper, model, h_short)
+            @test attempt!(stepper, model.executor, h_short, 2)
             model.executor.xbuf .= first(start_point(stepper)); model.executor.clock.t = 0
-            @test allocated_bytes(attempt!, stepper, model, h_long) == 0
+            @test allocated_bytes(_open_substep!, model, false, :integrate) == 0
+            @test allocated_bytes(attempt!, stepper, model.executor, h_long, 1) == 0
             model.executor.xbuf .= first(start_point(stepper)); model.executor.clock.t = 0
             @test allocated_bytes(integrate!, model, h_long) == 0
             x̂, ẋ₁ = copy(model.executor.xbuf), copy(model.executor.ẋbuf)
@@ -363,8 +364,7 @@ function rosenbrock_duals_and_restores()
             init!(model, set(u = (; drive, frozen = 0.4)))
             model.executor.xbuf[2] = x₂
             model.executor.clock.t = 0.3
-            model.fresh = false
-            attempt!(model.stepper, model, h)
+            first_attempt!(model, h)
             copy(end_point(model.stepper))
         end
         seeded = attempt_end(ServiceDual, seed(0.2, 1), seed(0.7, 3), seed(0.25, 5))
@@ -381,7 +381,6 @@ function rosenbrock_duals_and_restores()
                       h_max = 1, algorithm = Rodas5P(reltol = 1e-8, abstol = 1e-10))
         init!(model)
         model.executor.xbuf .= [seed(0.0, 1), seed(0.0, 2)]
-        model.fresh = false
         step_to!(model, 1.0)
         partials = [ForwardDiff.partials(x, slot) for x in model.executor.xbuf, slot in 1:2]
         t = _seconds(model.executor.clock.t)
@@ -486,7 +485,7 @@ function rosenbrock_step_control()
         for (h, accepted) in ((0.2, false), (0.05, true))
             model = Model(single(Flow((t, x) -> cos(5t) - x, 1.0)); h_max = 1, algorithm = Rodas5P(reltol = 1e-6, abstol = 1e-9))
             init!(model)
-            @test attempt!(model.stepper, model, h) == accepted
+            @test first_attempt!(model, h) == accepted
             ratio = 0.9 * _scaled_error(model.stepper, 1.0)^(-1/5)
             @test 0.2 < ratio < 10.0 && propose(model.stepper) ≈ h * ratio
         end
@@ -610,10 +609,13 @@ function rosenbrock_nonfinite_partials()
         depth = sqrt(state(tank, "b"))
         @test -2 * (depth + log(1 - depth)) ≈ 1.0 rtol = 1e-5
         @test rows(tank) == [("b", "x", 0.0)] && partial_episodes(tank) == 1
+        # the first of a row's is the one named, here past a finite one
+        crossed = finished(single(VectorFlow((t, x) -> SVector(sqrt(x[2]), sqrt(x[1])), SVector(0.0, 0.0))))
+        @test isequal([(d.leaf, d.value) for d in partials_reported(crossed)], [("x[1]", NaN), ("x[2]", Inf)])
         # the finite partials beside a bad one stay
         model = Model(single(Drag(0.0)); h_max = 1, h_min = 1//10^6, algorithm = Rodas5P())
         init!(model)
-        @test attempt!(model.stepper, model, 0.1)
+        @test first_attempt!(model, 0.1)
         @test model.stepper.jacobian.by_state == [0.0 1.0 0.0; 0.0 0.0 0.0; 0.0 0.0 0.0]
     end
 
@@ -644,6 +646,20 @@ function rosenbrock_nonfinite_partials()
         @test count(attempt -> !attempt[3], sim.model.stepper.attempts) > 10 && partial_episodes(sim) == 2
     end
 
+    @testset "the warning of a partial read as zero outlives a throw in the probe or in a later stage of the first attempt (§10.2, §11.8, §13.4, D-597)" begin
+        # The `nominal`-th evaluation at `Float64` throws, beside an empty tank. A run's first
+        # step takes the start's, the probe's and then the stages', from the second.
+        for (nominal, phase, index) in ((2, :start, 2), (3, :integrate, 2), (9, :integrate, 8))
+            calls = Ref(typemin(Int))
+            late = Flow((t, x) -> (x isa Float64 && (calls[] += 1) == nominal && throw(Detonated()); -x), 1.0)
+            sim = Simulation(Group((; tank = Flow((t, x) -> sqrt(x), 0.0), late)); h_max = 1//10, algorithm = Rodas5P())
+            init!(sim)
+            calls[] = 0
+            err = @test_logs (:warn, r"^NonfinitePartial.*tank") failure(() -> step!(sim))
+            @test err isa StepError{Detonated} && (err.cursor.phase, err.cursor.index) == (phase, index)
+        end
+    end
+
     @testset "a step with a partial read as zero allocates nothing past the first report (§9.8, §10.2, D-597)" begin
         for T in (Float64, ServiceDual)
             model = Model(single(Drag(0.0)), T; h_max = 1//10, algorithm = Rodas5P())
@@ -663,7 +679,6 @@ function rosenbrock_nonfinite_partials()
                       h_max = 1, algorithm = Rodas5P(reltol = 1e-8, abstol = 1e-10))
         init!(model)
         model.executor.xbuf .= [_seed(0.0, 1, 1:8), _seed(1.0, 2, 1:8)]
-        model.fresh = false
         step_to!(model, 1.0)
         x, t = model.executor.xbuf, _seconds(model.executor.clock.t)
         @test all(value -> all(isfinite, ForwardDiff.partials(value)), x)
@@ -683,6 +698,12 @@ function rosenbrock_nonfinite_partials()
         init!(sim)
         err = @test_logs (:warn, r"^StepFloor") failure(() -> step!(sim))
         @test err isa StepError{NonfiniteState} && err.cause.path == err.cursor.path == "b"
+        # The Jacobian of the step before couples the states, and takes no part in the rejection.
+        model = Model(single(VectorFlow((t, x) -> SVector(x[2] - x[1], t > 0.05 ? NaN * x[2] : -x[2]), SVector(1.0, 1.0)));
+                      h_max = 1, h_min = 1//10^4, algorithm = Rodas5P(reltol = 1e6, abstol = 1e6))
+        init!(model)
+        integrate!(model, 0.05); model.executor.clock.t = 0.06
+        @test diagnostic(failure(() -> integrate!(model, 0.5))).leaf == "x[2]"
     end
 end
 
@@ -754,10 +775,10 @@ function rosenbrock_failures()
         model = Model(single(Flow(flow, 1.0)); h_max = 1, h_min = 1//2^20,
                       algorithm = Rodas5P(reltol = 1e6, abstol = 1e6))
         init!(model)
-        @test !attempt!(model.stepper, model, h) && propose(model.stepper) ≈ h / 5
+        @test !first_attempt!(model, h) && propose(model.stepper) ≈ h / 5
         @test !isfinite(only(end_point(model.stepper)))
         model.executor.xbuf .= 1.0
-        @test attempt!(model.stepper, model, h / 5)
+        @test attempt!(model.stepper, model.executor, h / 5, 2)
     end
 
     @testset "a stage that is not finite ends the attempt at the strongest shrink, the model's code never meets it, and the floor refuses it as `NonfiniteState` (§10.2, §13.4, D-460, D-594)" begin
@@ -771,7 +792,7 @@ function rosenbrock_failures()
             model = Model(single(Flow(guarded, 1.0)); h_max = 1, h_min = 1//4, algorithm = Rodas5P())
             init!(model)
             calls[] = 0
-            @test !attempt!(model.stepper, model, h)
+            @test !first_attempt!(model, h)
             @test calls[] == n_stages && propose(model.stepper) == 0.2h
             # At the floor no shorter length is left, so the attempt is taken as it is.
             model.executor.xbuf .= 1.0; model.executor.clock.t = 0.0
@@ -780,9 +801,10 @@ function rosenbrock_failures()
         end
     end
 
-    @testset "a throw in a stage around the Jacobian is framed by its ordinal and its attempt, and a retry has no pass between its first two stages (§13.4, D-595, D-596)" begin
-        # The `nominal`-th evaluation at `Float64` throws. An attempt holds eight, and the tolerance rejects the first.
-        for (nominal, index, attempt) in ((1, 1, 1), (2, 2, 1), (8, 8, 1), (9, 1, 2), (11, 3, 2))
+    @testset "a throw in a stage around the Jacobian is framed by its ordinal and its attempt, and a retry evaluates its second stage first (§13.4, D-595, D-596)" begin
+        # The `nominal`-th evaluation at `Float64` throws. The first attempt holds the start's and
+        # seven more, and the tolerance rejects it for one that holds seven.
+        for (nominal, index, attempt) in ((1, 1, 1), (2, 2, 1), (8, 8, 1), (9, 2, 2), (11, 4, 2), (15, 8, 2))
             calls = Ref(typemin(Int))
             flow = (t, x) -> (eltype(x) === Float64 && (calls[] += 1) == nominal && throw(Detonated()); -50 .* (x .- cos(5t)))
             model = Model(VectorFlow(flow, zero(SVector{2,Float64})); h_max = 1, algorithm = Rodas5P(reltol = 1e-8, abstol = 1e-10))

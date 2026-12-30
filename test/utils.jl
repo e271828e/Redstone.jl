@@ -44,8 +44,16 @@ poke!(sim, face, v) =
 # One accepted substep of length `h` from the clock, outside any step.
 function integrate!(model, h)
     t_end = model.executor.clock.t + h
+    _open_substep!(model, false, :integrate)
     integrate_substep!(model, h, t_end, t_end)
     nothing
+end
+
+# The first attempt, of length `h`, of a substep from the clock, outside any step. The state
+# buffer and the clock are left where the backend left them.
+function first_attempt!(model, h)
+    _open_substep!(model, false, :integrate)
+    attempt!(model.stepper, model.executor, h, 1)
 end
 
 # The harness writer.

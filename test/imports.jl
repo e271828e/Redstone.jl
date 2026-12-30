@@ -2,8 +2,8 @@
 # call or extend is admitted. Shared with `repl.jl`: `include` evaluates in the
 # including module, so the same file imports into `RedstoneTests` and into `Main`.
 import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, AbstractComponent,
-    AbstractStepper, attempt!, bind_stepper, checkpoint_stepper, discontinuity!, propose, start!,
-    reset_stepper!, restore_stepper!, _start_stepper!, start_point, end_point, dense!, proposes, BS3, DP5, Rodas5P, RKStepper, _tableau,
+    AbstractStepper, attempt!, bind_stepper, checkpoint_stepper, discontinuity!, open_substep!, propose, start!,
+    reset_stepper!, restore_stepper!, _open_substep!, _start_stepper!, start_point, end_point, dense!, proposes, BS3, DP5, Rodas5P, RKStepper, _tableau,
     RungeKuttaStepper, _factorize!, _solve!, NonfinitePartial, FrozenOutput,
     FlowJacobian, flow_jacobian!, SERVICE_WIDTH, _finite_part, _seconds, drop_partials,
     StepFloor, _at_floor, _scaled_error, _seed, _shaped,

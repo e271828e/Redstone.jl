@@ -8,7 +8,8 @@
 
 # An adaptive method through the seam's protocol with a record kept, every call
 # forwarded. Per attempt it keeps the start's clock, the length, the verdict, the
-# controller's memory before and after, and the proposal after, all values. Past
+# controller's memory before and after, and the proposal after, all values, and
+# apart from them the state buffer the attempt found. Past
 # 10 000 attempts it throws, so a step loop that never ends fails its test.
 struct Watched{A<:Union{BS3,DP5,Rodas5P}} <: AbstractAlgorithm
     inner::A
@@ -17,12 +18,14 @@ Watched() = Watched(BS3())
 struct WatchedStepper{S<:RungeKuttaStepper} <: AbstractStepper
     inner::S
     attempts::Vector{NTuple{6,Any}}
+    found::Vector{Vector{Float64}}
 end
 bind_stepper(algorithm::Watched, deployment::Deployment, executor::Executor) =
-    WatchedStepper(bind_stepper(algorithm.inner, deployment, executor), NTuple{6,Any}[])
+    WatchedStepper(bind_stepper(algorithm.inner, deployment, executor), NTuple{6,Any}[], Vector{Float64}[])
 proposes(::Watched) = true
 propose(stepper::WatchedStepper) = propose(stepper.inner)
-start!(stepper::WatchedStepper, model, reach, h_limit) = start!(stepper.inner, model, reach, h_limit)
+open_substep!(stepper::WatchedStepper, executor::Executor) = open_substep!(stepper.inner, executor)
+start!(stepper::WatchedStepper, executor::Executor, reach, h_limit) = start!(stepper.inner, executor, reach, h_limit)
 checkpoint_stepper(stepper::WatchedStepper) = checkpoint_stepper(stepper.inner)
 restore_stepper!(stepper::WatchedStepper, carried) = restore_stepper!(stepper.inner, carried)
 reset_stepper!(stepper::WatchedStepper) = reset_stepper!(stepper.inner)
@@ -30,11 +33,12 @@ discontinuity!(stepper::WatchedStepper) = discontinuity!(stepper.inner)
 start_point(stepper::WatchedStepper) = start_point(stepper.inner)
 end_point(stepper::WatchedStepper) = end_point(stepper.inner)
 dense!(stepper::WatchedStepper, x̂, ẋ₁, θ::Float64, h′) = dense!(stepper.inner, x̂, ẋ₁, θ, h′)
-function attempt!(stepper::WatchedStepper, model::Model, h)
+function attempt!(stepper::WatchedStepper, executor::Executor, h, attempt::Int)
     length(stepper.attempts) ≥ 10_000 && error("the watched backend ran past 10 000 attempts")
-    inner, t = stepper.inner, ForwardDiff.value(model.executor.clock.t)
+    inner, t = stepper.inner, ForwardDiff.value(executor.clock.t)
     before = inner.control.memory
-    accepted = attempt!(inner, model, h)
+    push!(stepper.found, _seconds.(executor.xbuf))
+    accepted = attempt!(inner, executor, h, attempt)
     push!(stepper.attempts, (Float64(ForwardDiff.value(t)), Float64(ForwardDiff.value(h)),
                              accepted, before, inner.control.memory, inner.control.proposal))
     accepted
@@ -240,9 +244,10 @@ function adaptive_accuracy()
             init!(model, set(u = (ref = T(0.7),)))
             stepper = model.stepper
             h_long, h_short = T(1//8), T(1//1024)
-            @test !attempt!(stepper, model, h_long) && attempt!(stepper, model, h_short)
-            @test allocated_bytes(attempt!, stepper, model, h_long) == 0
-            @test allocated_bytes(attempt!, stepper, model, h_short) == 0
+            @test !first_attempt!(model, h_long) && first_attempt!(model, h_short)
+            @test allocated_bytes(_open_substep!, model, false, :integrate) == 0
+            @test allocated_bytes(attempt!, stepper, model.executor, h_long, 1) == 0
+            @test allocated_bytes(attempt!, stepper, model.executor, h_short, 1) == 0
             @test allocated_bytes(integrate!, model, h_long) == 0
             x̂, ẋ₁ = copy(model.executor.xbuf), copy(model.executor.ẋbuf)
             dense!(stepper, x̂, ẋ₁, 0.3, h_short)
@@ -276,7 +281,7 @@ function adaptive_controller()
         # its floor.
         exact = Model(Group((; r = BareRamp())); h_max = 1, h_min = 1//2^20, algorithm = BS3())
         init!(exact)
-        @test attempt!(exact.stepper, exact, 0.01)
+        @test first_attempt!(exact, 0.01)
         @test exact.stepper.control.proposal == 10 * 0.01 && exact.stepper.control.memory == 1e-4
     end
 
@@ -296,7 +301,7 @@ function adaptive_controller()
             init!(model)
             stepper = model.stepper
             restore_stepper!(stepper, (h, 0.0))
-            @test !attempt!(stepper, model, h)
+            @test !first_attempt!(model, h)
             @test end_point(stepper)[1] ≈ x1 rtol = 1e-14
             # The rejection shrinks by the integral gain alone, 0.9 · (3/2)^(-1/3).
             @test stepper.control.proposal ≈ h * 0.9 * 1.5^(-1/3) rtol = 1e-9
@@ -472,7 +477,7 @@ function adaptive_floor_and_budget()
         init!(model)
         stepper = model.stepper
         restore_stepper!(stepper, (10.0, 0.0))
-        @test !attempt!(stepper, model, 10.0)
+        @test !first_attempt!(model, 10.0)
         @test end_point(stepper)[1] == Inf && stepper.control.proposal == 0.2 * 10.0
     end
 end
@@ -862,11 +867,16 @@ function test_adaptive()
 end
 
 function test_first_step()
-    # The proposal that a method starts `f` from `x₀` with, its probe reaching `reach`.
+    # The estimate as a run's first step makes it, its probe reaching `reach`.
+    function estimate!(model, reach, h_limit)
+        _open_substep!(model, false, :start)
+        start!(model.stepper, model.executor, reach, h_limit)
+    end
+    # The proposal that a method starts `f` from `x₀` with.
     function started(f, x₀, algorithm; reach = 1e-3, h_limit = 1e3, t0 = 0)
         model = Model(single(Flow(f, x₀)); h_max = 1000, algorithm)
         init!(model; t0)
-        start!(model.stepper, model, reach, h_limit)
+        estimate!(model, reach, h_limit)
         propose(model.stepper)
     end
     methods = ((BS3(reltol = 1e-3, abstol = 1e-6), 3), (DP5(reltol = 1e-3, abstol = 1e-6), 5))
@@ -903,7 +913,7 @@ function test_first_step()
             flows = (; a = Flow((t, x) -> 50.0, 1.0), b = Flow((t, x) -> 1e4 * t, 1.0))
             model = Model(Group(flows[order_of_states]); h_max = 1000, algorithm)
             init!(model)
-            start!(model.stepper, model, 1e-3, 1e3)
+            estimate!(model, 1e-3, 1e3)
             @test propose(model.stepper) ≈ min(1 / 50, (0.01 * (1e-6 + 1e-3) / 1e4)^(1 / order)) rtol = 1e-9
         end
         # Kepler's start has a scale of 1e-3 for a speed at zero, and an acceleration of 25.
@@ -940,12 +950,13 @@ function test_first_step()
             init!(model, set(u = (ref = T(0.7),)); t0 = 1)
             (; executor, stepper) = model
             before = copy(executor.xbuf)
-            begins() = _start_stepper!(model, executor.clock.t + 1//32, Inf)
-            begins()
+            _open_substep!(model, false, :start)
+            _start_stepper!(model, executor.clock.t + 1//32, Inf)
             @test executor.xbuf == before == first(start_point(stepper)) && executor.clock.t === T(1)
             @test executor.cursor.phase === :start && executor.cursor.index == 2
             h = propose(stepper)
             reset_stepper!(stepper)
+            @test allocated_bytes(_open_substep!, model, false, :start) == 0
             @test allocated_bytes(_start_stepper!, model, executor.clock.t + 1//32, Inf) == 0
             @test propose(stepper) === h && isfinite(h)
             # The whole first step, the estimate included.
@@ -956,7 +967,36 @@ function test_first_step()
         end
     end
 
-    @testset "the first stage after the estimate runs the sweep, so it reads the start's table and not the probe's (§10.3, D-447, D-590)" begin
+    @testset "a substep evaluates its start once, whatever its rejections, a run's first step evaluates its probe besides, and each attempt finds the state buffer and the clock at the start (§10.2, §10.3, D-447, D-452, D-590)" begin
+        for (method, n_stages) in ((BS3, 4), (DP5, 7), (Rodas5P, 8))
+            counter = SweepCounter()
+            # `f` starts at a rate of 1, so the probe moves it.
+            rig = Group((; f = Flow((t, x) -> cos(5t) - x, 0.0), k = kicked_rig(kick = 1.0), n = counter))
+            model = Model(rig; Δt_base = 1//100, h_max = 1//100, algorithm = Watched(method()))
+            init!(model)
+            (; executor, stepper) = model
+            records = map(1:300) do step
+                t, x = executor.clock.t, copy(executor.xbuf)
+                observe!(counter, model); empty!(stepper.attempts); empty!(stepper.found)
+                run_step!(model, NoHooks(), Inf, step > 1)
+                (; t, x, evaluations = copy(counter.evaluations), found = copy(stepper.found),
+                   clocks = first.(stepper.attempts))
+            end
+            retried = [length(record.clocks) for record in records]
+            @test count(>(1), retried) > 5
+            @test all(record -> all(==(record.t), record.clocks) && all(==(record.x), record.found), records)
+            @test [e.phase for e in first(records).evaluations[1:3]] == [:start, :start, :integrate]
+            @test [length(record.evaluations) for record in records] ==
+                  [1 + (step == 1) + (n_stages - 1) * n for (step, n) in enumerate(retried)]
+            @test all(record -> count(e -> e.t == record.t, record.evaluations) == 1, records)
+            # Only a start over a fresh table goes without its sweep.
+            @test all(enumerate(records)) do (step, record)
+                [e.sweeps for e in record.evaluations] == [step == 1; ones(Int, length(record.evaluations) - 1)]
+            end
+        end
+    end
+
+    @testset "the start's derivative reads the start's table and not the probe's (§10.3, D-447, D-590)" begin
         # The lag's derivative at the start is its input, which it reads off the table.
         # The probe leaves there the input a floor of 1/20 s ahead.
         rig = Group((; f = Flow((t, x) -> 1.0, 2.0), lag = FirstOrderLag(τ = 1.0)); local_wires = ("f/y" => "lag/u",))
@@ -1179,7 +1219,7 @@ function test_dormand_prince()
             init!(model)
             stepper = model.stepper
             restore_stepper!(stepper, (h, memory))
-            @test attempt!(stepper, model, h) == (scaled_error < 1)
+            @test first_attempt!(model, h) == (scaled_error < 1)
             @test end_point(stepper)[1] ≈ x1 rtol = 1e-14
             @test stepper.control.proposal ≈ h * factor rtol = 1e-8
         end
@@ -1189,7 +1229,7 @@ function test_dormand_prince()
         function widest_error(h)
             model = Model(Group((; w = Wave())); h_max = 1, algorithm = DP5(reltol = 1e6, abstol = 1e6))
             init!(model)
-            attempt!(model.stepper, model, h)
+            first_attempt!(model, h)
             x̂, ẋ₁ = [0.0], [wave_flow(h, end_point(model.stepper)[1])]
             maximum(0.1:0.1:0.9) do θ
                 dense!(model.stepper, x̂, ẋ₁, θ, h)

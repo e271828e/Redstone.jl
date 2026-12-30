@@ -16,26 +16,24 @@ settled!(hooks::TickHooks) =
 
 # A recording backend (§10.2, D-452): forward Euler through the seam's
 # protocol, proposing nothing and accepting every attempt, that keeps every step
-# length the loop hands it, the scalar's value, and whether that step's first
-# stage found the table fresh (D-447).
+# length the loop hands it, the scalar's value.
 struct Recorder <: AbstractAlgorithm end
 struct RecorderStepper{T} <: AbstractStepper
     x₀::Vector{T}
     k₁::Vector{T}
     xnext::Vector{T}
     lengths::Vector{Float64}
-    fresh::Vector{Bool}
 end
 bind_stepper(::Recorder, ::Deployment, (; xbuf)::Executor) =
-    RecorderStepper(zero(xbuf), zero(xbuf), zero(xbuf), Float64[], Bool[])
+    RecorderStepper(zero(xbuf), zero(xbuf), zero(xbuf), Float64[])
 propose(::RecorderStepper) = nothing
 checkpoint_stepper(::RecorderStepper) = nothing
 restore_stepper!(::RecorderStepper, ::Nothing) = nothing
 reset_stepper!(::RecorderStepper) = nothing
-function attempt!(stepper::RecorderStepper, model::Model, h)
-    push!(stepper.lengths, ForwardDiff.value(h)); push!(stepper.fresh, model.fresh)
-    copyto!(stepper.x₀, model.executor.xbuf)
-    evaluate!(model); copyto!(stepper.k₁, model.executor.ẋbuf)
+open_substep!(stepper::RecorderStepper, executor::Executor) =
+    (copyto!(stepper.x₀, executor.xbuf); copyto!(stepper.k₁, executor.ẋbuf); nothing)
+function attempt!(stepper::RecorderStepper, ::Executor, h, ::Int)
+    push!(stepper.lengths, ForwardDiff.value(h))
     stepper.xnext .= stepper.x₀ .+ h .* stepper.k₁
     true
 end
@@ -281,31 +279,35 @@ function lattices_ticks_and_boundaries()
         @test step_start!(NoHooks()) === false     # a bare step's start writes nothing
 
         # Under the loop's hooks a step is fresh unless its drain applied a batch
-        # or it opens an advance.
-        recorded() = Simulation(fed(Plant(), "u"); h_max = 1//20, algorithm = Recorder())
-        sim = recorded()
-        init!(sim, set(u = (in = 0.0,)))
-        step!(sim; steps = 6)
-        stage!(sim, "in" => 1.0)
-        step!(sim; steps = 4)
-        # the loop's hooks under steps continued by hand, so only the drain reports
-        hooks = LoopHooks(sim, nothing, String[])
-        stage!(sim, "in" => 2.0)
-        for _ in 1:4
-            run_step!(sim.model, hooks, Inf, true)
-        end
+        # or it opens an advance. A method of `n` stages then sweeps `n - 1` times.
         flags = [false, true, true, true, true, true,     # steps 1 to 6, one advance
                  false, true, true, true,                 # steps 7 to 10, the batch at 7
                  false, true, true, true]                 # steps 11 to 14, the batch at 11
-        @test sim.model.stepper.fresh == flags
-        # A replay's drain reports the recorded batches it applies.
-        twin = recorded()
-        init!(twin, set(u = (in = 0.0,)))
-        before = length(twin.model.stepper.fresh)
-        replay!(twin, trace(sim))
-        run!(twin)
-        @test twin.model.stepper.fresh[(before + 1):end] == flags
-        @test state(twin, "c") == state(sim, "c")
+        for (algorithm, n_stages) in ((Recorder(), 1), (Heun(), 2), (RK4(), 4))
+            counters = (SweepCounter(), SweepCounter())
+            (sim, twin) = map(counters) do counter
+                observed = Simulation(Group((; c = Plant(), n = counter); input_wires = ("in" => "c/u",));
+                                      h_max = 1//20, algorithm)
+                init!(observed, set(u = (in = 0.0,)))
+                observe!(counter, observed.model)
+                observed
+            end
+            step!(sim; steps = 6)
+            stage!(sim, "in" => 1.0)
+            step!(sim; steps = 4)
+            # the loop's hooks under steps continued by hand, so only the drain reports
+            hooks = LoopHooks(sim, nothing, String[])
+            stage!(sim, "in" => 2.0)
+            for _ in 1:4
+                run_step!(sim.model, hooks, Inf, true)
+            end
+            @test substep_sweeps(counters[1], n_stages) == n_stages .- flags
+            # A replay's drain reports the recorded batches it applies.
+            replay!(twin, trace(sim))
+            run!(twin)
+            @test substep_sweeps(counters[2], n_stages) == n_stages .- flags
+            @test state(twin, "c") == state(sim, "c")
+        end
     end
 
     @testset "the localization budget is the step's: it spans the substeps its events cut, and the next step has it whole (§10.4, D-446, D-582)" begin

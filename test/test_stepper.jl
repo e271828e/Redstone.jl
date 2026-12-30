@@ -16,10 +16,10 @@ requested_bouncer() = Group((; b = Bouncer(1.0, 0.07), r = requested(false, "nev
 # rejected trial with `NaN`. It fills the accepted trial of attempt `spoil` with
 # `Inf`. It carries its proposal and its attempt count
 # across an advance's end, so a restore that dropped them would move the schedule.
-# Under `record` it keeps the clock and the state each attempt found at its
-# start, each accepted length, and the attempt count at which each
-# discontinuity notice arrived, and it throws past 10 000 attempts, so a loop
-# that never ends fails its test where it would fill the memory.
+# Under `record` it keeps the clock and the state buffer each attempt found, each
+# accepted length, and the attempt count at which each discontinuity notice
+# arrived, and it throws past 10 000 attempts, so a loop that never ends fails
+# its test where it would fill the memory.
 struct Scheduled{N} <: AbstractAlgorithm
     h::Float64
     rejected::NTuple{N,Int}
@@ -49,8 +49,10 @@ bind_stepper(algorithm::Scheduled{N}, ::Deployment, (; xbuf)::Executor{T}) where
                           algorithm.h, 0,
                         Tuple{Float64,Vector{T}}[], Float64[], Int[])
 propose(stepper::ScheduledStepper) = stepper.proposal
+open_substep!(stepper::ScheduledStepper, executor::Executor) =
+    (copyto!(stepper.x₀, executor.xbuf); copyto!(stepper.k₁, executor.ẋbuf); nothing)
 # It estimates nothing, so an infinite proposal stands.
-start!(stepper::ScheduledStepper, model, reach, h_limit) = (copyto!(stepper.x₀, model.executor.xbuf); nothing)
+start!(::ScheduledStepper, ::Executor, reach, h_limit) = nothing
 discontinuity!(stepper::ScheduledStepper) =
     (stepper.algorithm.record && push!(stepper.notices, stepper.attempts); nothing)
 start_point(stepper::ScheduledStepper) = (stepper.x₀, stepper.k₁)
@@ -61,17 +63,15 @@ restore_stepper!(stepper::ScheduledStepper, (proposal, attempts)::Tuple{Float64,
     (stepper.proposal = proposal; stepper.attempts = attempts; nothing)
 reset_stepper!(stepper::ScheduledStepper) =
     (stepper.proposal = stepper.algorithm.h; stepper.attempts = 0; nothing)
-function attempt!(stepper::ScheduledStepper, model::Model, h)
-    executor, algorithm = model.executor, stepper.algorithm
+function attempt!(stepper::ScheduledStepper, executor::Executor, h, ::Int)
+    algorithm = stepper.algorithm
     x, ẋ, (; x₀, k₁, k₂) = executor.xbuf, executor.ẋbuf, stepper
     t = executor.clock.t
     ordinal = (stepper.attempts += 1)
     algorithm.record && ordinal > 10_000 && error("the scheduled stub ran past 10 000 attempts")
     algorithm.record && push!(stepper.starts, (ForwardDiff.value(t), copy(x)))
-    copyto!(x₀, x)
-    evaluate!(model); copyto!(k₁, ẋ)
     x .= x₀ .+ h .* k₁; executor.clock.t = t + h
-    evaluate!(model); copyto!(k₂, ẋ)
+    evaluate!(executor); copyto!(k₂, ẋ)
     stepper.xnext .= x₀ .+ (h / 2) .* (k₁ .+ k₂)
     if ordinal in algorithm.rejected || (algorithm.every > 0 && ordinal % algorithm.every == 0)
         algorithm.poison && fill!(stepper.xnext, NaN)
@@ -121,10 +121,11 @@ checkpoint_stepper(stepper::RecordedStepper) = checkpoint_stepper(stepper.inner)
 restore_stepper!(stepper::RecordedStepper, carried) = restore_stepper!(stepper.inner, carried)
 reset_stepper!(stepper::RecordedStepper) = reset_stepper!(stepper.inner)
 discontinuity!(stepper::RecordedStepper) = discontinuity!(stepper.inner)
-start!(stepper::RecordedStepper, model, reach, h_limit) =
-    (start!(stepper.inner, model, reach, h_limit); _alternate!(stepper))
-function attempt!(stepper::RecordedStepper, model::Model, h)
-    accepted = attempt!(stepper.inner, model, h)
+open_substep!(stepper::RecordedStepper, executor::Executor) = open_substep!(stepper.inner, executor)
+start!(stepper::RecordedStepper, executor::Executor, reach, h_limit) =
+    (start!(stepper.inner, executor, reach, h_limit); _alternate!(stepper))
+function attempt!(stepper::RecordedStepper, executor::Executor, h, attempt::Int)
+    accepted = attempt!(stepper.inner, executor, h, attempt)
     _alternate!(stepper)
     accepted
 end
@@ -461,44 +462,57 @@ function test_seam_protocol()
 
     @testset "what a substep finds: the table swept at a call's start and after a drain that wrote, reused elsewhere, and a notice for the drain and the handler alone (§10.2, §10.3, D-447, D-452, D-577)" begin
         # Steps of 0.1 beside a stamper that crosses at 0.63, and a run that lands
-        # at 0.25. `Recorder` keeps whether each substep's first stage reuses the
-        # table, and `Scheduled` the attempt count at each notice.
-        rig() = Group((; c = Plant(), src = Sawtooth(1.0), s = Stamper(0.63)); input_wires = ("in" => "c/u",),
-                      local_wires = ("src/q" => "s/sig",))
-        sims = [Simulation(rig(); h_max = 1//10, h_min = 1//2^20, algorithm)
-                for algorithm in (Recorder(), Scheduled(0.1))]
-        for sim in sims
+        # at 0.25. The counter keeps the sweeps of each substep under a method of
+        # `n_stages`, one less where the start reuses the table, and `Scheduled` the
+        # attempt count at each notice.
+        counters = [SweepCounter() for _ in 1:4]
+        sims = [Simulation(Group((; c = Plant(), src = Sawtooth(1.0), s = Stamper(0.63), n = counter);
+                                 input_wires = ("in" => "c/u",), local_wires = ("src/q" => "s/sig",));
+                           h_max = 1//10, h_min = 1//2^20, algorithm)
+                for (counter, algorithm) in zip(counters, (Recorder(), Heun(), RK4(), Scheduled(0.1)))]
+        fixed = collect(zip(sims, counters, (1, 2, 4)))
+        reused(counter, n_stages) = n_stages .- substep_sweeps(counter, n_stages)
+        for (sim, counter) in zip(sims, counters)
             init!(sim, set(u = (in = 0.0,)); land_at = 0.25)
+            observe!(counter, sim.model)
             step!(sim; steps = 3)              # the start of a call, then a boundary with nothing drained
             step!(sim)                         # the step after the instant, at a call's start
             stage!(sim, "in" => 1.0)
             step!(sim; steps = 2)              # a drain that wrote
             step!(sim; t_until = 0.8)          # through the `t*`
         end
-        (table, notice) = (sim.model.stepper for sim in sims)
-        @test table.fresh[1:6] == [false, true, true, false, false, true]
-        @test table.fresh[7] === false && all(table.fresh[8:end])
-        @test count(t -> 0.62 < t < 0.64, series(sims[1], reads()).t) == 1
+        for (sim, counter, n_stages) in fixed
+            # the substeps end at 0.1, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, the `t*`, 0.7 and 0.8
+            @test reused(counter, n_stages) == [0, 1, 1, 0, 0, 1, 0, 1, 1, 1]
+            @test count(t -> 0.62 < t < 0.64, series(sim, reads()).t) == 1
+        end
+        notice = last(sims).model.stepper
         # Boundary zero's, the drain's, and the handler's at the `t*`, once.
         crossing = count(start -> first(start) < 0.63, notice.starts)
         @test notice.notices == [0, 4, crossing]
         # Replayed in one call, the drain that wrote falls inside it, and its step
         # sweeps beside others that reuse the table.
-        replay!(sims[1], trace(sims[1]))
-        before = length(table.fresh)
-        step!(sims[1]; t_until = 0.8)
-        replayed = table.fresh[(before + 1):end]
-        @test replayed[1:5] == [false, true, true, true, false] && all(replayed[6:end])
+        for (sim, counter, n_stages) in fixed
+            replay!(sim, trace(sim))
+            observe!(counter, sim.model)
+            step!(sim; t_until = 0.8)
+            @test reused(counter, n_stages) == [0, 1, 1, 1, 0, 1, 1, 1, 1, 1]
+        end
         # The step that lands and the one after it, in one call: the cut leaves the
         # table to reuse and raises nothing.
-        for (sim, algorithm) in zip(sims, (:Recorder, :Scheduled))
+        for sim in sims
             init!(sim, set(u = (in = 0.0,)); land_at = 0.25)
-            before = algorithm === :Recorder ? length(sim.model.stepper.fresh) : length(sim.model.stepper.notices)
+        end
+        foreach((sim, counter) -> observe!(counter, sim.model), sims, counters)
+        before = length(notice.notices)
+        for sim in sims
             step!(sim; steps = 5)
-            algorithm === :Recorder ? (@test sim.model.stepper.fresh[(before + 1):end] == [false, true, true, true, true]) :
-                                      (@test length(sim.model.stepper.notices) == before)
             @test series(sim, reads()).t[4] === 0.25
         end
+        for (_, counter, n_stages) in fixed
+            @test reused(counter, n_stages) == [0, 1, 1, 1, 1]
+        end
+        @test length(notice.notices) == before
     end
 
     @testset "a checkpoint carries the stepper's state, and a restore followed by a step is the unrestored run bit for bit (§12.6, D-274, D-452)" begin
@@ -545,6 +559,27 @@ function test_seam_protocol()
         replayed_cells, original_cells = logged_cells(replayed), logged_cells(original)
         @test same_snapshots(retained_part(replayed_cells, 2:length(replayed_cells.t)),
                              retained_part(original_cells, 2:length(original_cells.t)))
+    end
+
+    @testset "a cursor frame names each evaluation of a step: a run's start and its probe in no attempt, a Jacobian and any other start in the first (§10.2, §13.4, D-452, D-590, D-595)" begin
+        # The `nth` evaluation throws, those at a `Dual` counted. The second step continues the
+        # first, so its start is evaluated over a fresh table.
+        stages(range) = [(:integrate, index, 1) for index in range]
+        for (algorithm, frames) in
+            ((Heun(), [stages(1:2); stages(1:2)]),
+             (BS3(), [(:start, 1, 0); (:start, 2, 0); stages(2:4); stages(1:4)]),
+             (Rodas5P(), [(:start, 1, 0); (:jacobian, 1, 1); (:start, 2, 0); stages(2:8);
+                          stages(1:1); (:jacobian, 1, 1); stages(2:8)]))
+            for (nth, (phase, index, attempt)) in enumerate(frames)
+                calls = Ref(typemin(Int))
+                flow = Flow((t, x) -> ((calls[] += 1) == nth && throw(Detonated()); -x), 1.0)
+                sim = Simulation(single(flow); h_max = 1//10, algorithm)
+                init!(sim)
+                calls[] = 0
+                err = failure(() -> step!(sim; steps = 2))
+                @test err isa StepError{Detonated} && err.cursor == CursorFrame("c", :x_deriv, phase, index, attempt)
+            end
+        end
     end
 
     @testset "a cursor frame names the attempt, rendered past the first (§13.4, D-452)" begin
