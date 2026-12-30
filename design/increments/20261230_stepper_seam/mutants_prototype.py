@@ -4,8 +4,10 @@
 OPENED = "_integrate_step!(model, hooks, land_at, continued && !wrote)"
 RESTORED_ESTIMATE = ("    copyto!(executor.xbuf, first(start_point(stepper)))\n    clock.t = t\n")
 RESTORED_REJECTION = ("        copyto!(executor.xbuf, first(start_point(model.stepper)))\n        clock.t = t\n")
-ATTEMPT = "        accepted = attempt!(model.stepper, executor, h, attempt)\n"
-REPORT = "    _report_partials!(model, open_substep!(stepper, executor))\n"
+ATTEMPT = "        accepted = attempt!(model.stepper, model, h, attempt)\n"
+BY_STATE = "    _zero_nonfinite!(model, jacobian.by_state)\n"
+BY_TIME = "    _zero_nonfinite!(model, jacobian.by_time)\n"
+REPORT = "        isfinite(value) || _report_partial!(model, mod1(index, size(partials, 1)), value)\n"
 
 MUTANTS = [
     # which starts reuse the table
@@ -60,19 +62,24 @@ MUTANTS = [
 
     # the partials read as zero
     dict(name="partials_reported_after_the_attempt", tests=["rosenbrock"],
-         edits=[("src/model.jl", REPORT, "    ZEROED[] = open_substep!(stepper, executor)\n    nothing\n"),
+         edits=[("src/rosenbrock.jl", BY_STATE + BY_TIME,
+                 "    all(isfinite, jacobian.by_state) && all(isfinite, jacobian.by_time) ||\n"
+                 "        (PARTIALS[] = (copy(jacobian.by_state), copy(jacobian.by_time)))\n"
+                 "    map!(_finite_part, jacobian.by_state, jacobian.by_state)\n"
+                 "    map!(_finite_part, jacobian.by_time, jacobian.by_time)\n"),
                 ("src/model.jl", ATTEMPT, ATTEMPT +
-                 "        let after = clock.t\n            clock.t = t\n"
-                 "            _report_partials!(model, ZEROED[])\n"
-                 "            clock.t = after\n            ZEROED[] = nothing\n        end\n"),
+                 "        if PARTIALS[] !== nothing\n            after = clock.t\n            clock.t = t\n"
+                 "            foreach(partials -> _zero_nonfinite!(model, partials), PARTIALS[])\n"
+                 "            clock.t = after\n            PARTIALS[] = nothing\n        end\n"),
                 ("src/model.jl", "# --- the stepper seam, framework side (§10.2, D-452) ----------------------------\n",
-                 "const ZEROED = Ref{Union{Nothing,Vector{Float64}}}(nothing)\n")]),
+                 "const PARTIALS = Ref{Any}(nothing)\n")]),
     dict(name="partials_not_reported", tests=["rosenbrock"],
-         edits=[("src/model.jl", REPORT, "    open_substep!(stepper, executor)\n    nothing\n")]),
-    dict(name="zeroed_kept_from_the_step_before", tests=["rosenbrock"],
-         edits=[("src/rosenbrock.jl", "    fill!(zeroed, 0.0)\n", "")]),
+         edits=[("src/rosenbrock.jl", REPORT, "")]),
     dict(name="last_partial_of_the_row_named", tests=["rosenbrock"],
-         edits=[("src/rosenbrock.jl", "isfinite(zeroed[row]) && (zeroed[row] = value)", "zeroed[row] = value")]),
+         edits=[("src/rosenbrock.jl", "for index in eachindex(partials)", "for index in reverse(eachindex(partials))")]),
+    dict(name="partials_reported_by_rows", tests=["rosenbrock"],
+         edits=[("src/rosenbrock.jl", "for index in eachindex(partials)",
+                 "for index in (LinearIndices(partials)[row, column] for row in axes(partials, 1) for column in axes(partials, 2))")]),
 
     # a start whose derivative is not finite
     dict(name="nonfinite_start_meets_the_old_jacobian", tests=["rosenbrock"],

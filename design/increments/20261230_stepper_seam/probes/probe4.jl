@@ -35,3 +35,8 @@ println([(d.leaf, d.value) for st in R.status_series(sim).status for d in R.writ
 sim = R.Simulation(R.single(R.VectorFlow((t, x) -> sqrt.(reverse(x)), zero(R.SVector{20,Float64}))); h_max = 1//10, algorithm = R.Rodas5P())
 R.init!(sim); R.step!(sim; steps = 2)
 println([d.leaf for st in R.status_series(sim).status for d in R.writer_status(st, "loop").recent])
+# slopes that overflow, each not finite in its own column alone, so the order tells rows from columns
+steep(x) = 1e200 * (1e200 * x)
+sim = R.Simulation(R.single(R.VectorFlow((t, x) -> R.SVector(steep(x[2]), steep(x[1]) - steep(x[2])), R.SVector(0.0, 0.0))); h_max = 1//10, algorithm = R.Rodas5P())
+R.init!(sim); R.step!(sim; steps = 2)
+println([(d.leaf, d.value) for st in R.status_series(sim).status for d in R.writer_status(st, "loop").recent])
