@@ -7131,9 +7131,9 @@ discontinuity.
 
 ```julia
 propose(stepper)                    # the length the backend asks for next, or nothing
-open_substep!(stepper, executor)    # hands over the substep's start → the partials read as zero
-start!(stepper, executor, reach, h_limit)  # sets a run's first proposal from the model
-attempt!(stepper, executor, h, attempt)  # one try at a substep of length h → accepted
+open_substep!(stepper, model)       # hands over the substep's start
+start!(stepper, model, reach, h_limit)  # sets a run's first proposal from the model
+attempt!(stepper, model, h, attempt)  # one try at a substep of length h → accepted
 discontinuity!(stepper)             # the next substep starts at a discontinuity
 start_point(stepper)                # (xₙ, ẋₙ), where the substep started
 end_point(stepper)                  # xₙ₊₁, where the last attempt ended, accepted or not
@@ -7148,16 +7148,14 @@ buffer `ẋₙ`, and the backend keeps both. A substep has one start and may tak
 several [attempts](#g-attempt) (tries at the substep, each of which the backend accepts or
 rejects). `start!` and every attempt go from the start the backend kept, and none
 evaluates the model there again. An implicit method takes its Jacobian in this
-call. **The call returns the partials that the backend read as zero, and the
-`Model` reports them before the first attempt** ([D-604][d-604]). They come as one
-`Float64` to a scalar of the state, finite where there is none, or as `nothing`.
-A stage of the first attempt that throws then leaves the report standing.
+call. **It also reports there the partials that it reads as zero** ([D-604][d-604]). A
+probe or a stage that throws later then leaves the report standing.
 
-**A backend is handed the executor and never the `Model`** ([D-604][d-604]). The
-[executor](#g-executor) (the compiled form of the stage execution order) holds the
-buffers, the clock and the evaluation, which is all a backend needs. It is the one
-the backend was bound to. Only a call made by hand can pass another, so nothing
-checks it.
+**A backend uses the `Model` for its executor, its evaluation and its diagnostics
+alone** ([D-604][d-604]). The [executor](#g-executor) (the compiled form of the stage
+execution order) holds the buffers and the clock. The `Model` passes as arguments
+what a backend needs beyond these, such as the attempt's ordinal. The seam is
+internal, so nothing checks this.
 
 **The `Model` shapes every substep's length, and the backend only proposes
 one** ([D-452][d-452]). Before each substep, and after each rejected attempt,
@@ -20525,7 +20523,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-600]: log.md#d-600--take-an-implicit-methods-derivative-by-the-time-from-the-same-seeded-passes-and-let-source-walk
 [d-602]: log.md#d-602--leave-the-final-snapshots-send-to-the-device-whose-unblock-never-closes-what-it-sends-on
 [d-603]: log.md#d-603--let-a-device-on-one-connection-end-its-own-read-after-its-last-send
-[d-604]: log.md#d-604--hand-a-backend-each-substeps-start-once-and-the-executor-in-place-of-the-model
+[d-604]: log.md#d-604--hand-a-backend-each-substeps-start-once-and-let-every-attempt-go-from-it
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

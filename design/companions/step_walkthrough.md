@@ -207,7 +207,7 @@ built from each method's tableau. The implicit `Rodas5P` has its own in
 
 ```julia
 x .= x₀ .+ (1 / 2 * h) .* k[1]; clock.t = t + 1 / 2 * h
-evaluate!(executor); copyto!(k[2], ẋ)
+evaluate!(model); copyto!(k[2], ẋ)
 ...
 xnext .= x₀ .+ (h / 6) .* (1 .* k[1] .+ 2 .* k[2] .+ 2 .* k[3] .+ 1 .* k[4])
 ```
@@ -673,8 +673,7 @@ derivative to the state and to the time. That call copies the state, the clock, 
 inputs and the controller's held cells into a second executor at `ServiceDual`, which
 holds the model's own modes. It seeds the states and then the clock, in groups of eight,
 and evaluates once per group ([D-595][d-595], [D-600][d-600]). `_zero_nonfinite!` puts zero for each
-partial that is not finite. `open_substep!` returns them, and the `Model` files
-`NonfinitePartial` ([D-597][d-597]). The phase returns to `:integrate`. Every attempt uses this one
+partial that is not finite and files `NonfinitePartial` ([D-597][d-597]). The phase returns to `:integrate`. Every attempt uses this one
 Jacobian, since each starts where the substep did ([D-596][d-596]). The matrix is factored
 once an attempt, and each of the eight stages is solved with it, the last seven after an
 evaluation of their own. A stage that comes out not finite ends the attempt as a
@@ -713,7 +712,7 @@ rejection.
 [d-596]: ../log.md#d-596--keep-an-implicit-methods-jacobian-across-a-rejection-and-never-across-steps
 [d-597]: ../log.md#d-597--read-a-partial-that-is-not-finite-as-zero-under-an-implicit-method-and-warn-once-per-episode
 [d-600]: ../log.md#d-600--take-an-implicit-methods-derivative-by-the-time-from-the-same-seeded-passes-and-let-source-walk
-[d-604]: ../log.md#d-604--hand-a-backend-each-substeps-start-once-and-the-executor-in-place-of-the-model
+[d-604]: ../log.md#d-604--hand-a-backend-each-substeps-start-once-and-let-every-attempt-go-from-it
 [s10-2]: ../spec.md#102-the-stepper-seam
 [s10-4]: ../spec.md#104-localization-mechanics
 [s10-5]: ../spec.md#105-multi-rate-execution-sweeps-spans-and-the-clock
