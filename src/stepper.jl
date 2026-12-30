@@ -4,8 +4,9 @@
 # it binds to here at `Model` construction. The Model's side of the seam is in
 # `model.jl`, and the implicit stepper is `rosenbrock.jl`'s.
 
-# Design: §10.2, D-452, D-595.
+# Design: §10.2, D-156, D-452, D-595, D-604.
 # The `executor` that a call takes is the one the stepper was bound to, and nothing checks it.
+# Its state is never empty in `open_substep!`, `start!` and `attempt!`.
 abstract type AbstractStepper end
 
 # Design: §10.2, D-442, D-449, D-595.
@@ -22,27 +23,27 @@ method that proposes none.
 """
 function propose end
 
-# Design: §10.2, §10.3, D-447, D-452, D-596, D-597.
-# The Model evaluates the start and calls it once a substep, before `start!` and every attempt.
-# No default, which would leave an old start in silence. The state is never empty. It writes
-# neither the state buffer nor the clock, since nothing puts them back after it.
+# Design: §10.2, §10.3, D-447, D-452, D-596, D-597, D-604.
+# No default, which would leave an old start in silence. It writes neither the state buffer nor
+# the clock, since nothing puts them back after it. A backend that evaluates the model there
+# enters a phase of its own first, as `Rodas5P` does.
 """
-Keep the substep's start, `(xₙ, ẋₙ)` in the buffers of `executor`, and return the partials read
-as zero there, one value to a scalar of the state and finite where there is none, or `nothing`.
+Keep the substep's start, `(xₙ, ẋₙ)` in the buffers of `executor`, and return `nothing` or, at any
+scalar, a `Vector{Float64}` of the partials read as zero, one per entry of the state, finite for none.
 """
 function open_substep! end
 
-# Design: §10.2, D-452, D-590.
-# No default, which would leave the first step unbounded in silence. The Model calls it
-# while `propose` is `Inf`, never under fixed steps. As an attempt does, it goes from the
-# start that `open_substep!` kept and takes the state buffer and the clock as scratch.
+# Design: §10.2, D-452, D-590, D-604.
+# No default, which would leave the first step unbounded in silence. The Model calls it while
+# `propose` is `Inf`, never under fixed steps. It takes the state buffer and the clock as
+# scratch, and the Model puts them back, the state from `start_point` after the call.
 """
 Set a run's first proposal, no longer than `h_limit` seconds, from the substep's start and the
 model evaluated no more than `reach` seconds ahead of it.
 """
 function start! end
 
-# Design: §10.2, D-452, D-460, D-534.
+# Design: §10.2, D-452, D-460, D-534, D-604.
 # It finds the state buffer and the clock at the substep's start, and may use both as
 # scratch, since the Model rewrites them. A method that proposes nothing must always accept.
 """
@@ -57,10 +58,9 @@ function attempt! end
 """The notice that the next step starts at a discontinuity."""
 discontinuity!(::AbstractStepper) = nothing
 
-# Design: §10.2, §10.4, D-452, D-534.
-# It returns the backend's own vectors, which may be others after each attempt,
-# so the step, `dense!` and the Model's discard of a rejected attempt read
-# them after the attempt, never across one.
+# Design: §10.2, §10.4, D-452, D-534, D-604.
+# It stands from `open_substep!` on, in the backend's own vectors, which may be others after each
+# of `open_substep!`, `start!` and `attempt!`. So they are read after a call, never across one.
 """The pair `(xₙ, ẋₙ)` at the start of the substep."""
 function start_point end
 

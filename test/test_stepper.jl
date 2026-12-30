@@ -16,6 +16,7 @@ requested_bouncer() = Group((; b = Bouncer(1.0, 0.07), r = requested(false, "nev
 # rejected trial with `NaN`. It fills the accepted trial of attempt `spoil` with
 # `Inf`. It carries its proposal and its attempt count
 # across an advance's end, so a restore that dropped them would move the schedule.
+# It counts the substeps opened.
 # Under `record` it keeps the clock and the state buffer each attempt found, each
 # accepted length, and the attempt count at which each discontinuity notice
 # arrived, and it throws past 10 000 attempts, so a loop that never ends fails
@@ -40,17 +41,21 @@ mutable struct ScheduledStepper{T,N} <: AbstractStepper
     const xnext::Vector{T}
     proposal::Float64
     attempts::Int
+    openings::Int
     const starts::Vector{Tuple{Float64,Vector{T}}}
     const lengths::Vector{Float64}
     const notices::Vector{Int}
 end
 bind_stepper(algorithm::Scheduled{N}, ::Deployment, (; xbuf)::Executor{T}) where {T,N} =
     ScheduledStepper{T,N}(algorithm, zero(xbuf), zero(xbuf), zero(xbuf), zero(xbuf),
-                          algorithm.h, 0,
+                          algorithm.h, 0, 0,
                         Tuple{Float64,Vector{T}}[], Float64[], Int[])
 propose(stepper::ScheduledStepper) = stepper.proposal
-open_substep!(stepper::ScheduledStepper, executor::Executor) =
-    (copyto!(stepper.x₀, executor.xbuf); copyto!(stepper.k₁, executor.ẋbuf); nothing)
+function open_substep!(stepper::ScheduledStepper, executor::Executor)
+    stepper.openings += 1
+    copyto!(stepper.x₀, executor.xbuf); copyto!(stepper.k₁, executor.ẋbuf)
+    nothing
+end
 # It estimates nothing, so an infinite proposal stands.
 start!(::ScheduledStepper, ::Executor, reach, h_limit) = nothing
 discontinuity!(stepper::ScheduledStepper) =
@@ -96,8 +101,8 @@ proposes(::Tallied) = false
 # A backend that records what `dense!` is handed: the wrapped method, every call
 # forwarded. Each `dense!` call keeps `θ` and copies of `ẋ₁` and of the end
 # point before it delegates. Under `alternate` the wrapper returns copies of the
-# inner pair and trial, two sets used in turn, so `start_point` and `end_point`
-# return other vectors after each attempt.
+# inner pair and trial, three sets used in turn, so `start_point` and `end_point`
+# return other vectors after each `open_substep!`, `start!` and `attempt!`.
 struct Recorded{A} <: AbstractAlgorithm
     inner::A
     alternate::Bool
@@ -105,14 +110,14 @@ end
 mutable struct RecordedStepper{T,S} <: AbstractStepper
     const inner::S
     const alternate::Bool
-    const copies::NTuple{2,NTuple{3,Vector{T}}}    # (xₙ, ẋₙ, xₙ₊₁), a set an attempt
+    const copies::NTuple{3,NTuple{3,Vector{T}}}    # (xₙ, ẋₙ, xₙ₊₁), a set a call
     turn::Int
     const calls::Vector{Tuple{Float64,Vector{T},Vector{T}}}   # (θ, ẋ₁, x₁)
 end
 function bind_stepper(algorithm::Recorded, deployment::Deployment, executor::Executor{T}) where {T}
     inner = bind_stepper(algorithm.inner, deployment, executor)
     RecordedStepper{T,typeof(inner)}(inner, algorithm.alternate,
-                                     ntuple(_ -> ntuple(_ -> zero(executor.xbuf), 3), 2), 1,
+                                     ntuple(_ -> ntuple(_ -> zero(executor.xbuf), 3), 3), 1,
                                      Tuple{Float64,Vector{T},Vector{T}}[])
 end
 proposes(algorithm::Recorded) = proposes(algorithm.inner)
@@ -121,7 +126,11 @@ checkpoint_stepper(stepper::RecordedStepper) = checkpoint_stepper(stepper.inner)
 restore_stepper!(stepper::RecordedStepper, carried) = restore_stepper!(stepper.inner, carried)
 reset_stepper!(stepper::RecordedStepper) = reset_stepper!(stepper.inner)
 discontinuity!(stepper::RecordedStepper) = discontinuity!(stepper.inner)
-open_substep!(stepper::RecordedStepper, executor::Executor) = open_substep!(stepper.inner, executor)
+function open_substep!(stepper::RecordedStepper, executor::Executor)
+    zeroed = open_substep!(stepper.inner, executor)
+    _alternate!(stepper)
+    zeroed
+end
 start!(stepper::RecordedStepper, executor::Executor, reach, h_limit) =
     (start!(stepper.inner, executor, reach, h_limit); _alternate!(stepper))
 function attempt!(stepper::RecordedStepper, executor::Executor, h, attempt::Int)
@@ -131,7 +140,7 @@ function attempt!(stepper::RecordedStepper, executor::Executor, h, attempt::Int)
 end
 function _alternate!(stepper::RecordedStepper)
     if stepper.alternate
-        stepper.turn = 3 - stepper.turn
+        stepper.turn = mod1(stepper.turn + 1, 3)
         (x₀, ẋ₀, x₁) = stepper.copies[stepper.turn]
         copyto!(x₀, first(start_point(stepper.inner)))
         copyto!(ẋ₀, last(start_point(stepper.inner)))
@@ -344,6 +353,17 @@ function test_stepper()
         init!(dual_model, set(u = (ref = D8(0.7),)))
         steps!(dual_model, 50)                # `run!` to 0.05
         @test state(dual_model, "plant").q isa SVector{2,D8}
+    end
+
+    @testset "the partials of a run at a `Dual` are its derivatives under every explicit method: ẋ = −x is at e⁻ᵗ of its start (§9.4, §10.2, D-598)" begin
+        for algorithm in (RK4(), Heun(), BS3(reltol = 1e-8, abstol = 1e-10), DP5(reltol = 1e-8, abstol = 1e-10))
+            model = Model(single(Expo(-1.0)), D8; h_max = 1//100, algorithm)
+            init!(model, at("c", set(x = D8(1.0, ForwardDiff.Partials(ntuple(i -> Float64(i == 1), 8))))))
+            step_to!(model, 1.0)
+            x, t = only(model.executor.xbuf), _seconds(model.executor.clock.t)
+            @test ForwardDiff.value(x) ≈ exp(-t) rtol = 1e-4
+            @test ForwardDiff.partials(x, 1) ≈ exp(-t) rtol = 1e-4
+        end
     end
 
     test_seam_protocol()
@@ -562,7 +582,7 @@ function test_seam_protocol()
                              retained_part(original_cells, 2:length(original_cells.t)))
     end
 
-    @testset "a cursor frame names each evaluation of a step: a run's start and its probe in no attempt, a Jacobian and any other start in the first (§10.2, §13.4, D-452, D-590, D-595)" begin
+    @testset "a cursor frame names each evaluation of a step: a run's start and its probe in no attempt, a Jacobian and any other start in the first (§10.2, §13.4, D-452, D-590, D-595, D-604)" begin
         # The `nth` evaluation throws, those at a `Dual` counted. The second step continues the
         # first, so its start is evaluated over a fresh table.
         stages(range) = [(:integrate, index, 1) for index in range]
@@ -705,14 +725,14 @@ function test_seam_protocol()
         @test same_snapshots(logged_cells(again), logged_cells(fresh))
     end
 
-    @testset "a model with no continuous state takes the steps its stepper proposes, and attempts none (§10.2, §10.5, D-156, D-452, D-578)" begin
+    @testset "a model with no continuous state takes the steps its stepper proposes, and opens and attempts none (§10.2, §10.5, D-156, D-452, D-578)" begin
         # A proposal of 0.03 divides the 0.1 s between two ticks in four.
         model = Model(Group((; a = TickCounter())); h_max = 1//10, Δt_base = 1//10, h_min = 1//2^20, algorithm = Scheduled(0.03))
         init!(model)
         hooks = RecordingHooks(model, 0, Float64[], false)
         steps!(model, 4, hooks)
         @test hooks.boundaries ≈ [0.025, 0.05, 0.075, 0.1] && last(hooks.boundaries) === 0.1
-        @test model.stepper.attempts == 0 && state(model, "a").n == 1 + 1
+        @test model.stepper.openings == model.stepper.attempts == 0 && state(model, "a").n == 1 + 1
     end
 
     @testset "a proposal that would not advance the clock is lifted to the floor, and one that is not a number is refused as the backend's bug (§10.2, D-452, D-460)" begin
@@ -787,16 +807,18 @@ function test_seam_protocol()
         @test x̂ ≈ [3.375, 1.65625] atol = 1e-14
     end
 
-    @testset "a backend may return other vectors from start_point and end_point after each attempt, and localizes bit for bit as one that keeps its own (§10.2, §10.4, D-534)" begin
-        (kept, alternating) = map((false, true)) do alternate
-            sim = Simulation(recharger_stamped(); h_max = 1//10, algorithm = Recorded(RK4(), alternate))
-            init!(sim)
-            run!(sim; t_end = 0.8)
-            sim
+    @testset "a backend may return other vectors from start_point and end_point after each call, and starts and localizes bit for bit as one that keeps its own (§10.2, §10.4, D-534, D-604)" begin
+        for algorithm in (RK4(), BS3())
+            (kept, alternating) = map((false, true)) do alternate
+                sim = Simulation(recharger_stamped(); h_max = 1//10, algorithm = Recorded(algorithm, alternate))
+                init!(sim)
+                run!(sim; t_end = 0.8)
+                sim
+            end
+            @test !isempty(alternating.model.stepper.calls)
+            @test isequal(alternating.model.stepper.calls, kept.model.stepper.calls)
+            @test modes(alternating, "a") === modes(kept, "a") && modes(alternating, "b") === modes(kept, "b")
+            @test same_snapshots(logged_cells(alternating), logged_cells(kept))
         end
-        @test !isempty(alternating.model.stepper.calls)
-        @test isequal(alternating.model.stepper.calls, kept.model.stepper.calls)
-        @test modes(alternating, "a") === modes(kept, "a") && modes(alternating, "b") === modes(kept, "b")
-        @test same_snapshots(logged_cells(alternating), logged_cells(kept))
     end
 end

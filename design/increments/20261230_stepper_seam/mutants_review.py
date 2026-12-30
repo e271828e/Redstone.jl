@@ -2,7 +2,7 @@
 # attempts, what the start leaves out, and how the partials read as zero are told.
 
 OPEN = "    _report_partials!(model, open_substep!(stepper, executor))\n"
-SWEPT_OR_NOT = "        _open_substep!(model, fresh, starts_run ? :start : :integrate)\n"
+SWEPT_OR_NOT = "        _evaluate_start!(model, fresh, starts_run ? :start : :integrate)\n"
 ATTEMPT = "        accepted = attempt!(model.stepper, executor, h, attempt)\n"
 RK_KEPT = "    copyto!(x₀, executor.xbuf); copyto!(k₁, executor.ẋbuf)\n    nothing\n"
 BY_STATE = "    _zero_nonfinite!(jacobian.by_state, zeroed)\n"
@@ -23,7 +23,7 @@ MUTANTS = [
     dict(name="implicit_start_loses_its_partials", tests=["rosenbrock"],
          edits=[("src/rosenbrock.jl", "copyto!(ẋ₀, executor.ẋbuf)", "map!(drop_partials, ẋ₀, executor.ẋbuf)")]),
     dict(name="t_star_keeps_the_start_before_it", tests=["stepper"],
-         edits=[("src/step.jl", SWEPT_OR_NOT, "        localizations == 0 && _open_substep!(model, fresh, starts_run ? :start : :integrate)\n")]),
+         edits=[("src/step.jl", SWEPT_OR_NOT, "        localizations == 0 && _evaluate_start!(model, fresh, starts_run ? :start : :integrate)\n")]),
     dict(name="retry_takes_its_own_jacobian", tests=["rosenbrock"],
          edits=[("src/rosenbrock.jl", "        _factorize!(_system!(system, by_state, inv(h * $γ)), pivots)\n",
                  "        attempt > 1 && (flow_jacobian!(jacobian, executor); executor.cursor.index = 1)\n"
@@ -32,7 +32,7 @@ MUTANTS = [
     # the calls of the seam
     dict(name="empty_state_enters_the_seam", tests=["stepper", "rosenbrock"],
          edits=[("src/model.jl",
-                 "    isempty(executor.xbuf) && return nothing\n    _phase!(cursor, phase)\n", "    _phase!(cursor, phase)\n")]),
+                 "    isempty(executor.xbuf) && return nothing     # D-156\n    _phase!(cursor, phase)\n", "    _phase!(cursor, phase)\n")]),
     dict(name="attempts_counted_from_zero", tests=["rosenbrock"],
          edits=[("src/model.jl", ATTEMPT, ATTEMPT.replace("h, attempt)", "h, attempt - 1)"))]),
 

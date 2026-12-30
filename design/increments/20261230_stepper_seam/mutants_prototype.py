@@ -38,7 +38,7 @@ MUTANTS = [
     dict(name="start_in_no_attempt", tests=["stepper"],
          edits=[("src/model.jl", "    phase === :integrate && (cursor.attempt = 1)\n", "")]),
     dict(name="first_jacobian_in_no_attempt", tests=["stepper"],
-         edits=[("src/model.jl", "    phase === :start && (cursor.attempt = 1)   # the backend's own are the first attempt's (§13.4)\n", "")]),
+         edits=[("src/model.jl", "    phase === :start && (cursor.attempt = 1)\n", "")]),
     dict(name="probe_numbered_first", tests=["stepper"],
          edits=[("src/model.jl", "_phase!(executor.cursor, :start, 1)", "_phase!(executor.cursor, :start)")]),
     dict(name="second_stage_numbered_first", tests=["stepper"],

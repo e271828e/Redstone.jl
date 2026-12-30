@@ -158,7 +158,7 @@ end
 # --- the step (§10.2, §10.4, §10.5) ----------------------------------------------
 
 # Design: §10.3, §10.4, §10.5, D-445, D-446, D-447, D-449, D-452, D-455, D-456, D-460,
-# D-572, D-577, D-578, D-579, D-582, D-590.
+# D-572, D-577, D-578, D-579, D-582, D-590, D-604.
 # A fixed step ends at its count's clock, never accumulated, and integrates by
 # the distance between its clocks. The substep that opens the step fixes the
 # step's latest end, which no substep after a `t*` passes.
@@ -185,7 +185,7 @@ function _integrate_step!(model::Model, hooks::StepHooks, land_at::Float64, fres
         t = clock.t
         # an unbounded proposal marks a run with no attempt behind it
         starts_run = !fixed && propose(model.stepper) == Inf
-        _open_substep!(model, fresh, starts_run ? :start : :integrate)
+        _evaluate_start!(model, fresh, starts_run ? :start : :integrate)
         if fixed
             h, t_end = t_limit - t, t_limit
             integrate_substep!(model, h, t_end, t_limit)

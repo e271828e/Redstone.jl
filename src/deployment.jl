@@ -417,11 +417,11 @@ The Dormand–Prince method of order 5 with an embedded order-4 error
 estimate, an adaptive method.
 
 Pass it as the `algorithm` keyword of [`Deployment`](@ref). It suits the offline
-study of a smooth model at a tight tolerance. Each
-[attempt](@ref g-attempt) at a step evaluates the model seven times, to four under
-[`BS3`](@ref), so it pays where the tolerance sets the [steps](@ref g-step), and
-not where [`h_max`](@ref g-h_max) or the next [due instant](@ref g-due-instant)
-does.
+study of a smooth model at a tight tolerance. After a run's first
+[step](@ref g-step), one accepted at its first [attempt](@ref g-attempt) evaluates
+the model seven times, to four under [`BS3`](@ref). The method therefore pays where
+the tolerance sets the steps, and not where [`h_max`](@ref g-h_max) or the next
+[due instant](@ref g-due-instant) does.
 
 The step lengths, the tolerances and `land_at` work as `BS3`'s docstring explains,
 the first step's length included. Equal tolerances do not give the two methods

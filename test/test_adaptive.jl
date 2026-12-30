@@ -245,7 +245,7 @@ function adaptive_accuracy()
             stepper = model.stepper
             h_long, h_short = T(1//8), T(1//1024)
             @test !first_attempt!(model, h_long) && first_attempt!(model, h_short)
-            @test allocated_bytes(_open_substep!, model, false, :integrate) == 0
+            @test allocated_bytes(_evaluate_start!, model, false, :integrate) == 0
             @test allocated_bytes(attempt!, stepper, model.executor, h_long, 1) == 0
             @test allocated_bytes(attempt!, stepper, model.executor, h_short, 1) == 0
             @test allocated_bytes(integrate!, model, h_long) == 0
@@ -869,7 +869,7 @@ end
 function test_first_step()
     # The estimate as a run's first step makes it, its probe reaching `reach`.
     function estimate!(model, reach, h_limit)
-        _open_substep!(model, false, :start)
+        _evaluate_start!(model, false, :start)
         start!(model.stepper, model.executor, reach, h_limit)
     end
     # The proposal that a method starts `f` from `x₀` with.
@@ -950,13 +950,13 @@ function test_first_step()
             init!(model, set(u = (ref = T(0.7),)); t0 = 1)
             (; executor, stepper) = model
             before = copy(executor.xbuf)
-            _open_substep!(model, false, :start)
+            _evaluate_start!(model, false, :start)
             _start_stepper!(model, executor.clock.t + 1//32, Inf)
             @test executor.xbuf == before == first(start_point(stepper)) && executor.clock.t === T(1)
             @test executor.cursor.phase === :start && executor.cursor.index == 2
             h = propose(stepper)
             reset_stepper!(stepper)
-            @test allocated_bytes(_open_substep!, model, false, :start) == 0
+            @test allocated_bytes(_evaluate_start!, model, false, :start) == 0
             @test allocated_bytes(_start_stepper!, model, executor.clock.t + 1//32, Inf) == 0
             @test propose(stepper) === h && isfinite(h)
             # The whole first step, the estimate included.
@@ -967,7 +967,7 @@ function test_first_step()
         end
     end
 
-    @testset "a substep evaluates its start once, whatever its rejections, a run's first step evaluates its probe besides, and each attempt finds the state buffer and the clock at the start (§10.2, §10.3, D-447, D-452, D-590)" begin
+    @testset "a substep evaluates its start once, whatever its rejections, a run's first step evaluates its probe besides, and each attempt finds the state buffer and the clock at the start (§10.2, §10.3, D-447, D-452, D-590, D-604)" begin
         for (method, n_stages) in ((BS3, 4), (DP5, 7), (Rodas5P, 8))
             counter = SweepCounter()
             # `f` starts at a rate of 1, so the probe moves it.
@@ -996,7 +996,7 @@ function test_first_step()
         end
     end
 
-    @testset "the start's derivative reads the start's table and not the probe's (§10.3, D-447, D-590)" begin
+    @testset "the start's derivative reads the start's table and not the probe's (§10.3, D-447, D-590, D-604)" begin
         # The lag's derivative at the start is its input, which it reads off the table.
         # The probe leaves there the input a floor of 1/20 s ahead.
         rig = Group((; f = Flow((t, x) -> 1.0, 2.0), lag = FirstOrderLag(τ = 1.0)); local_wires = ("f/y" => "lag/u",))

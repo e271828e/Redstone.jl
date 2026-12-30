@@ -36,6 +36,10 @@ function test_executor()
         @test allocated_bytes(+, 1.0, 2.0) == 0         # a clean call that returns a value
     end
 
+    @testset "a call passes the executor as one reference, never its fields (§9.7)" begin
+        @test !Base.allocatedinline(typeof(Model(feedback_model(); h_max = 1//100).executor))
+    end
+
     @testset "the phase-body roster is fixed and total (§9.7)" begin
         sim = Simulation(feedback_model(); h_max = 1//100)
         bodies = phase_bodies(sim)

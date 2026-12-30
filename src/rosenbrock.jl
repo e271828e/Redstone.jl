@@ -29,7 +29,7 @@ end
 
 start_point(stepper::RosenbrockStepper) = (stepper.x₀, stepper.ẋ₀)
 
-# Design: §10.2, §13.4, D-594, D-595, D-596, D-597, D-600.
+# Design: §10.2, §13.4, D-594, D-595, D-596, D-597, D-600, D-604.
 # A start whose derivative is not finite leaves the last substep's Jacobian in place, which is
 # safe because `attempt!` rejects such a start before it factors.
 function open_substep!(stepper::RosenbrockStepper, executor::Executor)
@@ -52,7 +52,7 @@ function _compile_chunks!(stepper::RosenbrockStepper)
     _compile_walks!((sweep_1.interior, sweep_2.interior, rhs.interior))
 end
 
-# Design: §10.2, §14.10, D-594, D-596, D-598, D-600.
+# Design: §10.2, §14.10, D-594, D-596, D-598, D-600, D-604.
 @generated function attempt!(stepper::RosenbrockStepper{A,T,S}, executor::Executor, h,
                              attempt::Int) where {A,T,S}
     (; γ, c, a, g, c_t, b) = _tableau(A)

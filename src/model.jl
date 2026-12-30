@@ -713,25 +713,25 @@ end
 
 # --- the stepper seam, framework side (§10.2, D-452) ----------------------------
 
-# Design: §10.2, §10.3, §13.4, D-447, D-452, D-590, D-595.
+# Design: §10.2, §10.3, §13.4, D-447, D-452, D-590, D-595, D-604.
 # The warnings of the partials read as zero are filed before any attempt, which can throw.
 """
 Evaluate the flow at the substep's start in `phase`, `:start` before a starting estimate and
 `:integrate` elsewhere, by a sweep unless the table is `fresh`, and hand it to the backend.
 """
-@inline function _open_substep!(model::Model, fresh::Bool, phase::Symbol)
+@inline function _evaluate_start!(model::Model, fresh::Bool, phase::Symbol)
     (; executor, stepper) = model
     (; cursor) = executor
-    # a model with no continuous state attempts no step (D-156)
-    isempty(executor.xbuf) && return nothing
+    isempty(executor.xbuf) && return nothing     # D-156
     _phase!(cursor, phase)
     phase === :integrate && (cursor.attempt = 1)
     fresh ? (cursor.index = 1; executor.bodies.rhs()) : evaluate!(executor)
-    phase === :start && (cursor.attempt = 1)   # the backend's own are the first attempt's (§13.4)
+    # what the backend evaluates is framed as the first attempt's (§13.4)
+    phase === :start && (cursor.attempt = 1)
     _report_partials!(model, open_substep!(stepper, executor))
 end
 
-# Design: §10.2, §10.3, §13.4, D-157, D-452, D-460.
+# Design: §10.2, §10.3, §13.4, D-157, D-452, D-460, D-604.
 # The attempt after the budget's last takes the floor's length, which
 # `_at_floor` accepts, so a substep makes at most `attempt_budget + 1` attempts.
 """
@@ -775,7 +775,7 @@ toward `t_limit`, and return the accepted length and end.
     end
 end
 
-# Design: §10.2, §13.4, D-579, D-590.
+# Design: §10.2, §13.4, D-579, D-590, D-604.
 # No first step is shorter than `h_min` unless it is cut itself, so a probe within it
 # is cut by no instant that leaves the first step whole. A longer one would let `t_end`
 # change that step, or pass `t_end` (D-579).
@@ -785,8 +785,7 @@ substep's start at the clock back.
 """
 @noinline function _start_stepper!(model::Model, t_limit, land_at::Float64)
     (; executor, stepper, deployment) = model
-    # a model with no continuous state attempts no step (D-156)
-    isempty(executor.xbuf) && return nothing
+    isempty(executor.xbuf) && return nothing     # D-156
     (; clock) = executor
     t = clock.t
     # a shorter probe can round onto `t`, and `land_at` never cuts one of an ulp (see `_reached`)
@@ -858,7 +857,7 @@ the acceptance.
     true
 end
 
-# Design: §10.2, §11.8, D-583, D-597.
+# Design: §10.2, §11.8, D-583, D-597, D-604.
 # The substeps of a step are one fault.
 """
 File the warning of each partial that the backend read as zero in `zeroed`, as `open_substep!`

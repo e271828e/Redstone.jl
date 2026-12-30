@@ -333,7 +333,7 @@ function rosenbrock_duals_and_restores()
             model.executor.xbuf .= first(start_point(stepper)); model.executor.clock.t = 0
             @test attempt!(stepper, model.executor, h_short, 2)
             model.executor.xbuf .= first(start_point(stepper)); model.executor.clock.t = 0
-            @test allocated_bytes(_open_substep!, model, false, :integrate) == 0
+            @test allocated_bytes(_evaluate_start!, model, false, :integrate) == 0
             @test allocated_bytes(attempt!, stepper, model.executor, h_long, 1) == 0
             model.executor.xbuf .= first(start_point(stepper)); model.executor.clock.t = 0
             @test allocated_bytes(integrate!, model, h_long) == 0
@@ -646,7 +646,7 @@ function rosenbrock_nonfinite_partials()
         @test count(attempt -> !attempt[3], sim.model.stepper.attempts) > 10 && partial_episodes(sim) == 2
     end
 
-    @testset "the warning of a partial read as zero outlives a throw in the probe or in a later stage of the first attempt (§10.2, §11.8, §13.4, D-597)" begin
+    @testset "the warning of a partial read as zero outlives a throw in the probe or in a later stage of the first attempt (§10.2, §11.8, §13.4, D-597, D-604)" begin
         # The `nominal`-th evaluation at `Float64` throws, beside an empty tank. A run's first
         # step takes the start's, the probe's and then the stages', from the second.
         for (nominal, phase, index) in ((2, :start, 2), (3, :integrate, 2), (9, :integrate, 8))
@@ -795,7 +795,7 @@ function rosenbrock_failures()
         end
     end
 
-    @testset "a throw in a stage around the Jacobian is framed by its ordinal and its attempt, and a retry evaluates its second stage first (§13.4, D-595, D-596)" begin
+    @testset "a throw in a stage around the Jacobian is framed by its ordinal and its attempt, and a retry evaluates its second stage first (§13.4, D-595, D-596, D-604)" begin
         # The `nominal`-th evaluation at `Float64` throws. The first attempt holds the start's and
         # seven more, and the tolerance rejects it for one that holds seven.
         for (nominal, index, attempt) in ((1, 1, 1), (2, 2, 1), (8, 8, 1), (9, 2, 2), (11, 4, 2), (15, 8, 2))
