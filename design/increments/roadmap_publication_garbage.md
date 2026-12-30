@@ -130,7 +130,7 @@ questions on the figures, and none changes the framework.
 - **Device-side garbage** is closed. The framework's share ended with D-537
   and D-545, and `pending`, which allocated on every read, is withdrawn
   (D-546). What a device allocates in its own work is its author's, and the
-  user guide's bullet in `../pending.md` owes the note.
+  note that the user guide owes is an item of `roadmap_user_guide.md`.
 - **A process split of the loop** stays a paper idea, beside D-400. A
   collection stops every thread of its process, so a split would keep a
   device's garbage, its stretches without a safepoint and its crashes away

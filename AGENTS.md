@@ -41,6 +41,8 @@ never a restatement.
   increment in flight the bullet names the stage reached and the notes
   file, which holds the detail. A ruling the spec and the log do not
   carry: that notes file.
+- Advice for users that the docstrings leave out: an item of
+  `design/increments/roadmap_user_guide.md`.
 - What an investigation found: a dated report.
 - Anything about the user's machine or tools: the user's own
   instructions, never this repo.
