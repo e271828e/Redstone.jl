@@ -33,17 +33,20 @@ deleted when the guide covers it.
   BenchmarkTools. It says why a bare stage call is not what to read, since `@allocated` reads 0 on a
   stage that allocates only its result, and why a field read inside the expression reads bytes on a
   clean body. The tutorial does not carry it. The readings are in item 3 of `roadmap_test_suite.md`.
+- **Signals that a consumer queries** (§4.4, D-008, D-518, R14 of `roadmap_tutorial.md`). A port can
+  carry a parametric field, such as a uniform wind or a flat terrain, as an isbits struct that each
+  consumer evaluates at its own point. Bulk data, such as a heightmap, never travels on a port. The
+  function that builds the model loads it once and hands the one object to each component that
+  queries it. The part that varies travels as a signal, and the consumer joins the two.
 
 ## Integration
 
-- **The step that `t_end` cuts** (§10.5, D-579, D-591). The steps before it are those of a run with
-  a later `t_end`, a step that ends within 4 ulps of `t_end` is not cut, and under an adaptive
-  method the cut step can stand for several shorter ones, or several can lead to `t_end` where the
-  method rejects the cut length.
-- **Instants of `land_at`** (§10.5, D-579, D-591). They cut a step as `t_end` does, above. One
-  within 4 ulps of a step's end adds no step, so `k * 0.1` meets a tick at `k//10`. A sum such as
-  `t += 0.1` drifts past that width, and each of its instants costs a short step. Under a fixed-step
-  method the rest of the cut step follows, and the later ends stay in place.
+- **Instants that cut a step, `t_end` and those of `land_at`** (§10.5, D-579, D-591). An instant
+  changes no step before the first one it cuts. One within 4 ulps of a step's end cuts nothing, so
+  `k * 0.1` meets a tick at `k//10`. A sum such as `t += 0.1` drifts past that width, and each of its
+  instants costs a short step. Under a fixed-step method the rest of a step that `land_at` cuts
+  follows, and the later ends stay in place. Under an adaptive method the cut step can stand for
+  several shorter ones, or several can lead to the instant where the method rejects the cut length.
 - **Counting steps** (§12.6). A step that an event divides counts once, and a fixed step that a
   `land_at` instant cuts counts as two. To stand before an event, give `t_until` an earlier instant,
   or declare one in `land_at`.
@@ -108,20 +111,20 @@ deleted when the guide covers it.
 
 ## Devices
 
-- **What the framework cannot enforce on code that shares the loop's process** (§11.6, §12.2), for
-  device authors: to reach a safepoint often, since a device's longest stretch without one is added
-  to every collection pause, to allocate little, to yield when threads are few, and to take on one
-  task at a time. The ruling and its evidence are in
-  `20261217_pooled_snapshots/notes_pooled_snapshots.md`, section 3.
-- **More for device authors** (§9.8, §11.4, §11.6, §12.2 to §12.4, D-541, D-571), beside the item
-  above. A `stage!` of up to 32 pairs, written out or splatted from a tuple, allocates nothing where
-  each face is a `String`, a `SubString{String}` or a `Symbol`. The splat of a `Dict` or a `Vector`
-  allocates. More pairs can go in several calls, but a step may start between two. A device that
-  stages without pause can delay its own inputs. One that must send the final snapshot reads
-  `latest(handle)` once more after its loop. A script that polls `lifecycle` or `latest` holds back
-  every collection by the length of what it runs between two calls. An old task is found by the
-  device's instance, so one of another simulation is not seen, nor hardware that a new instance
-  finds held.
+- **Advice for device authors** (§9.8, §11.4, §11.6, §12.2 to §12.4, D-541, D-571).
+  - What the framework cannot enforce on code that shares the loop's process. To reach a safepoint
+    often, since a device's longest stretch without one is added to every collection pause, to
+    allocate little, to yield when threads are few, and to take on one task at a time. The ruling and
+    its evidence are in `20261217_pooled_snapshots/notes_pooled_snapshots.md`, section 3.
+  - Staging. A `stage!` of up to 32 pairs, written out or splatted from a tuple, allocates nothing
+    where each face is a `String`, a `SubString{String}` or a `Symbol`. The splat of a `Dict` or a
+    `Vector` allocates. More pairs can go in several calls, but a step may start between two. A device
+    that stages without pause can delay its own inputs.
+  - Reading. A device that must send the final snapshot reads `latest(handle)` once more after its
+    loop. A script that polls `lifecycle` or `latest` holds back every collection by the length of
+    what it runs between two calls.
+  - Old tasks. One is found by the device's instance, so one of another simulation is not seen, nor
+    hardware that a new instance finds held.
 
 ## Control, trim and linearization
 
@@ -145,3 +148,6 @@ deleted when the guide covers it.
   or a `Freeze`, removes that coupling from `linearize` and from the Jacobian of `Rodas5P`. The
   residuals of `trim!` keep it, but its search does not see it, so it converges slowly or stalls. A
   loop closed through a discrete controller reads as open in `linearize`.
+- **Reusing a trim problem or a tap set in a larger model** (§14.9, D-277, R14 of
+  `roadmap_tutorial.md`). Written for a component alone, it serves wherever that component sits,
+  through `at`. How its input names resolve there. The tutorial shows `at` on conditions only.
