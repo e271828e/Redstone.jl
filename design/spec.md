@@ -10265,7 +10265,8 @@ protocol the taxonomy encoded has no referent ([D-025][d-025]). A
 that exchanges data with it). A device may be input-only or output-only, and
 those are degenerate uses, not framework classes ([D-025][d-025]). A bidirectional
 network peer is *one* device with one lifecycle, not two framework devices
-sharing state. It reads and sends on separate sockets ([D-602][d-602]). An interactive front end is an ordinary device
+sharing state. It reads from a socket of its own, or reads and sends on one connection
+([D-602][d-602], [D-603][d-603]). An interactive front end is an ordinary device
 too, and it uses every capability of the handle below. The browser inspector is
 a client outside the Julia process ([§13.9][s13-9]). Its bridge, the device that serves a
 running simulation over a socket to the browser cockpit (the inspector's page
@@ -10446,6 +10447,12 @@ end
 
 A bidirectional peer composes both halves itself, with an inner reader task
 inside its own domain, rather than forcing a select engine into the framework.
+With a socket for each half, `unblock!` closes the one it reads from. **On one
+connection, the loop ends the read itself, after its last send** ([D-603][d-603]). It
+closes the connection and waits for the reader, whose blocked read the close ends. The
+device defines no `unblock!`, so the reader catches what the close raises, which would
+otherwise count as a crash ([D-402][d-402]). A reader whose reads time out checks
+`running` instead and needs no close.
 Two idioms are author obligations the framework can only teach and diagnose,
 never force ([Appendix A][sA], [D-102][d-102], [D-373][d-373]). The author must loop on
 `running(handle)` and must make blocking calls interruptible (`unblock!`, or
@@ -17173,8 +17180,10 @@ For periphery authors and consumers:
   sending an earlier snapshot at the stop exits without the final one. A device that
   must send it reads `latest(handle)` once `running` is `false`, before `loop`
   returns, and sends it if its `counter` is newer. A device that does
-  both reads and sends on separate sockets, since an `unblock!` that closes the
-  sending one cuts the final snapshot ([D-602][d-602]). A forgotten predicate check
+  both never closes in `unblock!` what it sends on, since that cuts the final
+  snapshot ([D-602][d-602]). It reads from a second socket, which `unblock!` closes. On
+  one connection it defines no `unblock!`, and its loop closes the connection
+  after its last send ([D-603][d-603]). A forgotten predicate check
   surfaces as `DeviceJoinTimeout` with your device's name. A stall surfaces as
   a stale [heartbeat](#g-heartbeat). End every task that your `loop` starts before it
   returns, since the framework knows only its own ([§12.4][s12-4], [D-571][d-571]).
@@ -20492,6 +20501,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-599]: log.md#d-599--warn-at-the-deployment-of-a-pinned-output-that-can-hide-a-dependence-from-an-implicit-method
 [d-600]: log.md#d-600--take-an-implicit-methods-derivative-by-the-time-from-the-same-seeded-passes-and-let-source-walk
 [d-602]: log.md#d-602--leave-the-final-snapshots-send-to-the-device-whose-unblock-never-closes-what-it-sends-on
+[d-603]: log.md#d-603--let-a-device-on-one-connection-end-its-own-read-after-its-last-send
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

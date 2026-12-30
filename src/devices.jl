@@ -138,7 +138,7 @@ may be out of its safe state. The run, or its shutdown, goes on.
 """
 shutdown!(::AbstractDevice) = nothing
 
-# Design: §11.6, §12.4, §12.4(3), D-402, D-567, D-602.
+# Design: §11.6, §12.4, §12.4(3), D-402, D-567, D-602, D-603.
 # `_unblocks` compares with this default through `which` to find an override.
 """
     unblock!(dev::AbstractDevice) -> Nothing
@@ -155,9 +155,16 @@ in [`wait_next_snapshot`](@ref) needs none, since a stop wakes that wait.
 Never close what the loop sends on. A loop that the stop has just woken may still be
 sending the final [snapshot](@ref g-snapshot), and closing its socket cuts that send
 with no report. A device that only sends needs no `unblock!`. One that also reads
-does so on a socket of its own, and `unblock!` closes that one.
+from a second socket closes that one here.
 
-The framework calls it as the run shuts down, after the final
+A device that reads and sends on one connection, such as a WebSocket, needs no
+`unblock!` either. Its `loop` sends, and a task that the loop starts reads. The loop
+closes the connection after its last send, which ends the read, and then waits for that
+task. The read may throw as the connection closes. The task catches that, since the
+throw is otherwise a `DeviceCrash`. A read with a timeout that checks `running` needs
+no such close.
+
+The framework calls `unblock!` as the run shuts down, after the final
 snapshot is published. The call runs on the task that advances
 the simulation, not on the device's, and no timeout bounds it, so it must return
 promptly. It can come after the device's `shutdown!`, where the loop ended earlier
