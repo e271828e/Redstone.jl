@@ -33,11 +33,11 @@ reference_flight(solution, flight) = fly_open_loop(solution; h_max = 1//100, lan
 airspeed_gap(flight, reference) =
     maximum(t -> abs(flight(t).V - reference(t).V), flight.t)
 
-# Chapter 4's loop at the trim, on either tier, its integral term holding the trim elevator: the
-# continuous PID's state or the discrete one's store. The reference starts `θ_step` above the trim.
+# Chapter 4's loop at the trim, on either tier, its integral term holding the trim elevator, negated:
+# the continuous PID's state or the discrete one's store. The reference starts `θ_step` above the trim.
 function pitch_hold_at_trim(solution; discrete = false, θ_step = 0.0)
     sim = Simulation(pitch_hold(; discrete); h_max = 1//200)
-    integral = discrete ? set(s = (u_int = solution.δe,)) : set(x = (u_int = solution.δe,))
+    integral = discrete ? set(s = (u_int = -solution.δe,)) : set(x = (u_int = -solution.δe,))
     init!(sim, combine(set(u = (θ_ref = solution.θ + θ_step, δt = solution.δt)),
                        at("plant", set(x = (θ = solution.θ,))), at("θ_ctl", integral)))
     sim
@@ -48,10 +48,10 @@ end
 pitch_hold_taps() = taps(x = (; get_state("plant", (:V, :γ, :θ, :q))..., u_int = get_state("θ_ctl", :u_int)),
                          u = (θ_ref = get_input("", :θ_ref),), y = (θ = get_output("plant", :θ),))
 
-# Chapter 4's hand-built loop: the aircraft's `A` and `b` from elevator to its states `(V, γ, θ, q)`,
-# the row `c` that reads `θ`, and the gains of `pitch_hold`.
-pitch_loop_parts(linearization) = (A = linearization.A[1:4, 1:4], b = linearization.B[1:4, 1], c = [0 0 1 0],
-                                   Kp = -2.0, Ki = -1.0)
+# Chapter 4's hand-built loop: the aircraft's `A` and `b` from the negated elevator to its states
+# `(V, γ, θ, q)`, the row `c` that reads `θ`, and the gains of `pitch_hold`.
+pitch_loop_parts(linearization) = (A = linearization.A[1:4, 1:4], b = -linearization.B[1:4, 1], c = [0 0 1 0],
+                                   Kp = 2.0, Ki = 1.0)
 
 # The deployment of chapters 5 to 8: the plant's step at 2.5 ms and the base tick at 5 ms. The
 # models state no seconds, so the base tick sets every rate: without it the deployment is refused.
@@ -398,7 +398,7 @@ _test_longitudinal_pitch_hold(solution, linearization) = @testset "chapter 4: th
     @testset "chapter 4: the discrete pitch hold takes its base tick from its one anchor, refuses its integral term as a state, and moves the elevator only at its 50 Hz ticks (§6.3, §9.2, §14.3)" begin
         @test Redstone.Deployment(build(pitch_hold(discrete = true)); h_max = 1//200).Δt_base == 1//50
         misplaced = combine(set(u = (θ_ref = solution.θ, δt = solution.δt)), at("plant", set(x = (θ = solution.θ,))),
-                            at("θ_ctl", set(x = (u_int = solution.δe,))))
+                            at("θ_ctl", set(x = (u_int = -solution.δe,))))
         refusal = try
             init!(Simulation(pitch_hold(discrete = true); h_max = 1//200), misplaced)
             nothing
@@ -410,7 +410,7 @@ _test_longitudinal_pitch_hold(solution, linearization) = @testset "chapter 4: th
         sim = pitch_hold_at_trim(solution; discrete = true, θ_step = 0.05)
         run!(sim; t_end = 9.0)
         # The probe's changes: the first at 0.02 s, 450 over 9 s.
-        changes = change_times(sim, logged_signal(sim, "θ_ctl", :u))
+        changes = change_times(sim, series(sim, reads(δe = get_output("to_elevator"))).δe)
         @test length(changes) == 450
         @test all(t -> on_grid(t, 50), changes)
     end

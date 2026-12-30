@@ -395,4 +395,10 @@ The cascade's pitch-rate loop has positive gains, and its command is negated on
 its way to the elevator, by the user's ruling. With negative gains its saturation
 code had the wrong sign for the attitude loop. The flights are bit-identical.
 The inspector's hosted cascade lags until its next pin bump, as R41 accepts.
-Chapter 4's pitch hold keeps its negative gains until its review.
+
+### Chapter 4, ahead of its review, 2026-12-30
+
+The pitch hold has positive gains, and `to_elevator` negates its command, as in
+the cascade, by the user's ruling. The loop built by hand takes the elevator's
+column with its sign changed. The page introduces `Fn`, and chapter 5 refers to
+it. The hosted `pitch_hold_deployment` lags as the cascade does.

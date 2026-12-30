@@ -203,12 +203,12 @@ part of this section is `flight_modes`, the model of the tutorial's
 optional last chapter, which flies an LQR tracker beside the cascade.
 
 **The pitch hold**, `pitch_hold`. One PID reads the pitch angle `θ` and
-commands the elevator, with `Kp = −2.0` and `Ki = −1.0`, under the root
-inputs `θ_ref` and `δt`. The gains are negative because a positive
-elevator pitches the nose down. The controller is the continuous `PID`, or
+commands the elevator, with `Kp = 2.0` and `Ki = 1.0`, under the root
+inputs `θ_ref` and `δt`. The PID commands nose up. A positive elevator pitches
+the nose down, so the group negates that command into `δe`. The controller is the continuous `PID`, or
 with `discrete = true` the `DiscretePID` at 50 Hz, the same law on the
 discrete tier. At trim the error is zero, so the integral term alone
-carries the elevator and starts at the trim value `δe`. It is the state
+carries the elevator and starts at `-δe`. It is the state
 `x.u_int` of the `PID` and the store `s.u_int` of the `DiscretePID`.
 
 The continuous loop linearizes from `θ_ref` at the trim ([§14.10][s14-10]).

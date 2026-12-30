@@ -134,18 +134,20 @@ longitudinal_taps() = taps(
 Chapter 4's loop: the aircraft with one PID on its pitch angle commanding the
 elevator, under the root inputs `θ_ref` and `δt`. The controller `θ_ctl` reads
 `θ_ref` as its reference and the plant's `θ` as its measurement, with
-`Kp = -2.0` and `Ki = -1.0`, negative since a positive elevator pitches down.
+`Kp = 2.0` and `Ki = 1.0`. It commands nose up, and `to_elevator` negates that
+command into `δe`, since a positive elevator pitches down.
 It is the continuous `PID`, or with `discrete = true` the `DiscretePID` at
 50 Hz, the same law on the discrete tier. The integral term carries the
-elevator, so at trim it holds the trim elevator: the state `x.u_int` of the
-`PID`, the store `s.u_int` of the `DiscretePID`. `longitudinal_aircraft.md`,
+elevator, so at trim it holds the trim elevator, negated: the state `x.u_int` of
+the `PID`, the store `s.u_int` of the `DiscretePID`. `longitudinal_aircraft.md`,
 section 4.
 """
 function pitch_hold(; discrete = false)
-    gains = (Kp = -2.0, Ki = -1.0)
-    Group((; plant = Longitudinal(), θ_ctl = discrete ? DiscretePID(; gains...) : PID(; gains...));
+    gains = (Kp = 2.0, Ki = 1.0)
+    Group((; plant = Longitudinal(), θ_ctl = discrete ? DiscretePID(; gains...) : PID(; gains...),
+             to_elevator = Fn{Float64}(-));
           input_wires = ("θ_ref" => "θ_ctl/r", "δt" => "plant/δt"),
-          local_wires = ("plant/θ" => "θ_ctl/y", "θ_ctl/u" => "plant/δe"),
+          local_wires = ("plant/θ" => "θ_ctl/y", "θ_ctl/u" => "to_elevator/u", "to_elevator/y" => "plant/δe"),
           sample_times = discrete ? (θ_ctl = Absolute(1//50),) : (;))
 end
 

@@ -5,7 +5,7 @@ CurrentModule = Redstone
 # A first loop
 
 This chapter puts the aircraft under its first controller, a PID that holds
-the pitch angle with the elevator. You build the loop as a tree of two
+the pitch angle with the elevator. You build the loop as a tree of three
 [components](@ref g-component), design it in continuous time, and check its
 margins with the matrices of [chapter 3](linearize.md). You then run the same
 law as a flight computer would, once every 20 ms, and measure what the
@@ -29,33 +29,40 @@ solution = trim!(sim, level_flight()).solution
 ## The loop as a group
 
 The controller is a PID with no derivative term. It reads the pitch angle `θ`
-and a reference `θ_ref`, and it commands the elevator.
+and a reference `θ_ref`, and its command `u` moves the elevator.
 
 ```math
-\delta_e = K_p\, (\theta_{ref} - \theta) + K_i \int (\theta_{ref} - \theta)\, dt
+\begin{aligned}
+u &= K_p\, (\theta_{ref} - \theta) + K_i \int (\theta_{ref} - \theta)\, dt \\
+\delta_e &= -u
+\end{aligned}
 ```
 
-The gains are ``K_p = -2`` and ``K_i = -1`` per second, those of the
+The gains are ``K_p = 2`` and ``K_i = 1`` per second, those of the
 [aircraft's companion](https://github.com/e271828e/Redstone.jl/blob/master/design/companions/longitudinal_aircraft.md#4-the-closed-loop).
-Both are negative because a positive elevator pitches the nose down.
+Both are positive, so the controller commands nose up. A positive elevator
+pitches the nose down, so the command changes sign on its way to the elevator.
 
 You do not write this law. The standard library, `Redstone.Library`, ships it
 as [`PID`](@ref Redstone.Library.PID), a
 [library component](@ref g-library-component) made of the same declarations as
 your aircraft. Its inputs are the reference `r` and the measurement `y`, and
-its output is the command `u`. Its integral term is a state named `u_int`.
+its output is the command `u`. Its integral term is a state named `u_int`. The
+library also ships the sign change. [`Fn`](@ref Redstone.Library.Fn) applies a
+function to one signal, its input `u`, and its output is `y`.
 
-Until now the aircraft was the whole model. To put two components in one
+Until now the aircraft was the whole model. To put several components in one
 model you need an [assembly](@ref g-assembly), a component that holds children
 and wires them together and has no dynamics of its own. [`Group`](@ref) builds
 one from a `NamedTuple` of children. A child's name is its path under the
-group, here `"plant"` and `"θ_ctl"`, and a [port](@ref g-port) of a child is
-written `"plant/θ"`.
+group, here `"plant"`, `"θ_ctl"` and `"to_elevator"`, and a
+[port](@ref g-port) of a child is written `"plant/θ"`.
 
 Two lists of wires connect the children. The [`local_wires`](@ref) join an
 output of one child to an input of another. Here they close the loop. One
 takes the aircraft's pitch angle to the controller's measurement, and the
-other takes the controller's command to the elevator. The
+other two take the controller's command to the elevator through the sign
+change. The
 [`input_wires`](@ref) lead from the group's own inputs to its children. This
 group is the root, so its inputs are the model's
 [root inputs](@ref g-root-input), the reference `θ_ref` and the throttle `δt`.
@@ -65,12 +72,12 @@ is refused.
 
 ```@example loop
 import Redstone: Group
-import Redstone.Library: PID
+import Redstone.Library: PID, Fn
 
-gains = (Kp = -2.0, Ki = -1.0)
-model = Group((; plant = Longitudinal(), θ_ctl = PID(; gains...));
+gains = (Kp = 2.0, Ki = 1.0)
+model = Group((; plant = Longitudinal(), θ_ctl = PID(; gains...), to_elevator = Fn{Float64}(-));
               input_wires = ("θ_ref" => "θ_ctl/r", "δt" => "plant/δt"),
-              local_wires = ("plant/θ" => "θ_ctl/y", "θ_ctl/u" => "plant/δe"))
+              local_wires = ("plant/θ" => "θ_ctl/y", "θ_ctl/u" => "to_elevator/u", "to_elevator/y" => "plant/δe"))
 
 loop = Simulation(model; h_max = 1//200)
 ```
@@ -94,7 +101,8 @@ root inputs. Under `"plant"` it sets the trim pitch angle and leaves the other
 states at their defaults, which are level flight at 50 m/s. Under `"θ_ctl"` it
 sets the controller's integral term. In level flight the error is zero, so the
 integral term alone commands the elevator, and it must start at the trim
-elevator. Left at zero, it would start the flight with the elevator centered.
+elevator with its sign changed. Left at zero, it would start the flight with
+the elevator centered.
 
 The function takes the reference. With the trim pitch angle it gives the loop
 at rest, and later in the chapter it gives the loop a step to follow.
@@ -104,15 +112,15 @@ import Redstone: init!, at, combine, state
 
 trim_point(θ_ref) = combine(set(u = (; θ_ref, δt = solution.δt)),
                             at("plant", set(x = (θ = solution.θ,))),
-                            at("θ_ctl", set(x = (u_int = solution.δe,))))
+                            at("θ_ctl", set(x = (u_int = -solution.δe,))))
 
 init!(loop, trim_point(solution.θ))
 state(loop, "θ_ctl")
 ```
 
 [`state`](@ref) reads the controller's state at its path. The integral term
-holds the trim elevator. The other state, `yf`, filters the derivative term,
-which this controller does not use.
+holds the trim elevator with its sign changed. The other state, `yf`, filters
+the derivative term, which this controller does not use.
 
 ## The closed loop's modes
 
@@ -137,8 +145,8 @@ closed = labeled(linearize(loop, loop_taps))
 The `ẋ₀` column confirms that the loop is at rest. Its largest entry is 1e-15,
 a residual of the trim.
 
-The matrices show the controller. Row `q` of `A` holds −24.5 in the `u_int`
-column, the elevator's effect on the pitching acceleration. Row `u_int` holds 1
+The matrices show the controller. Row `q` of `A` holds 24.5 in the `u_int`
+column, the command's effect on the pitching acceleration. Row `u_int` holds −1
 in the `θ` column. That is `-Ki`, since the integral term accumulates `Ki` times
 the error.
 
@@ -176,13 +184,13 @@ The gain from the reference to the pitch angle is 1.
 
 The closed loop is the aircraft and two gains, so you can assemble its
 matrices without the framework. Take the aircraft's own `A` and `B` from the
-tap set of chapter 3. Keep the four states and the elevator's column `b`, and
-let the row vector `c` pick the pitch angle. The controller then adds one
-state and two equations.
+tap set of chapter 3. Keep the four states. Let `b` be the elevator's column
+with its sign changed, the column of the command `u`, and let the row vector
+`c` pick the pitch angle. The controller then adds one state and two equations.
 
 ```math
 \begin{aligned}
-\delta_e &= K_p\, (\theta_{ref} - c\, x) + \xi \\
+u &= K_p\, (\theta_{ref} - c\, x) + \xi \\
 \dot \xi &= K_i\, (\theta_{ref} - c\, x)
 \end{aligned}
 ```
@@ -195,7 +203,7 @@ states by name.
 open_loop = labeled(linearize(sim, longitudinal_taps()))
 states = [:V, :γ, :θ, :q]
 A = open_loop.A[states, states]
-b = open_loop.B[states, :δe]
+b = -open_loop.B[states, :δe]
 c = [0 0 1 0]
 
 A_hand = [A - Kp * b * c  b
@@ -208,8 +216,8 @@ The two pairs of matrices agree entry for entry. The linearization of the tree
 is the one you would write by hand from its parts.
 
 The eigenvalues say that the loop is stable, and the margins say by how much.
-Cut the loop at the elevator and follow a sinusoid once around it. It passes
-through the aircraft from the elevator to the pitch angle,
+Cut the loop at the command and follow a sinusoid once around it. It passes
+through the aircraft from the command to the pitch angle,
 ``G(s) = c\, (sI - A)^{-1} b``, and through the controller,
 ``K(s) = K_p + K_i / s``. The product ``L = K G`` is the loop transfer. The
 crossover frequency ``\omega_c`` is where its magnitude falls through 1. The
@@ -292,10 +300,11 @@ import Redstone: Absolute
 import Redstone.Library: DiscretePID
 
 function pitch_hold(; discrete = false)
-    gains = (Kp = -2.0, Ki = -1.0)
-    Group((; plant = Longitudinal(), θ_ctl = discrete ? DiscretePID(; gains...) : PID(; gains...));
+    gains = (Kp = 2.0, Ki = 1.0)
+    Group((; plant = Longitudinal(), θ_ctl = discrete ? DiscretePID(; gains...) : PID(; gains...),
+             to_elevator = Fn{Float64}(-));
           input_wires = ("θ_ref" => "θ_ctl/r", "δt" => "plant/δt"),
-          local_wires = ("plant/θ" => "θ_ctl/y", "θ_ctl/u" => "plant/δe"),
+          local_wires = ("plant/θ" => "θ_ctl/y", "θ_ctl/u" => "to_elevator/u", "to_elevator/y" => "plant/δe"),
           sample_times = discrete ? (θ_ctl = Absolute(1//50),) : (;))
 end
 ```
@@ -330,14 +339,14 @@ The discrete controller keeps its integral term there, so the condition says
 ```@example loop
 discrete_point(θ_ref) = combine(set(u = (; θ_ref, δt = solution.δt)),
                                 at("plant", set(x = (θ = solution.θ,))),
-                                at("θ_ctl", set(s = (u_int = solution.δe,))))
+                                at("θ_ctl", set(s = (u_int = -solution.δe,))))
 
 init!(discrete_loop, discrete_point(solution.θ + 0.05))
 run!(discrete_loop; t_end = 9.0)
-discrete = series(discrete_loop, reads(θ = get_output("plant", :θ), δe = get_output("θ_ctl", :u)))
+discrete = series(discrete_loop, reads(θ = get_output("plant", :θ), δe = get_output("to_elevator")))
 ```
 
-The series also reads the controller's command, which shows the sampling.
+The series also reads the elevator, which shows the sampling.
 
 ```@example loop
 ticks = discrete.t[2:end][diff(discrete.δe) .!= 0]
@@ -389,9 +398,9 @@ signals much slower than the sampling it looks like the continuous law behind
 a delay of 10 ms. That is a ninth of the delay margin.
 
 You can check this on the hand-built loop. Put a delay ``\tau = T/2`` between
-the controller and the elevator, in its first-order Padé form
+the controller and the aircraft, in its first-order Padé form
 ``(1 - s\tau/2) / (1 + s\tau/2)``, which costs one more state `z`. With `v`
-the controller's command, the elevator becomes ``2z - v``, and
+the controller's command, the delayed command is ``2z - v``, and
 ``\dot z = 2\, (v - z) / \tau``. The response of a linear model at rest to a
 step is ``C A^{-1} (e^{At} - I) B`` times the step.
 

@@ -160,9 +160,9 @@ The cascade is a group of four
 [`DiscretePID`](@ref Redstone.Library.DiscretePID)s, wired as the table says.
 The two references and the four measurements come in as faces. The command of
 each outer loop is the reference of the loop inside it. The two commands that
-leave the group are the elevator's and the throttle's. The library's
-[`Fn`](@ref Redstone.Library.Fn) applies a function to one signal. Here it negates the
-pitch-rate loop's command into the elevator's.
+leave the group are the elevator's and the throttle's. As in chapter 4, an
+[`Fn`](@ref Redstone.Library.Fn) negates the pitch-rate loop's command into the
+elevator's.
 
 The limits bring a hazard. While an inner loop sits on its limit, the loop
 outside it sees an error it cannot remove, and its integral term keeps
