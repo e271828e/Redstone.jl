@@ -7136,7 +7136,7 @@ start!(stepper, executor, reach, h_limit)  # sets a run's first proposal from th
 attempt!(stepper, executor, h, attempt)  # one try at a substep of length h → accepted
 discontinuity!(stepper)             # the next substep starts at a discontinuity
 start_point(stepper)                # (xₙ, ẋₙ), where the substep started
-end_point(stepper)                  # xₙ₊₁, where it ended, accepted or not
+end_point(stepper)                  # xₙ₊₁, where the last attempt ended, accepted or not
 dense!(stepper, x̂, ẋ₁, θ, h′)        # the interpolant over the last accepted substep
 checkpoint_stepper(stepper)         # the carried state; restore_stepper! puts it back
 reset_stepper!(stepper)             # the carried state as bound, at init!
@@ -7219,9 +7219,9 @@ the state buffer. On rejection the `Model` puts back the substep's start, the
 state `start_point` kept and the clock as it stood. It then asks for a new
 proposal and offers it, shaped as the first was, as the next attempt. **A retry
 does not evaluate the start again** ([D-604][d-604]). A stage is a pure function of its
-bundle ([§7.3][s7-3]), so the derivative the backend kept is the one it would find. A
-method that proposes nothing always accepts. The trial buffer is also the `xₙ₊₁` the localization
-loop keeps for its interpolant ([§10.4][s10-4]).
+bundle ([§5.3][s5-3], [§7.3][s7-3]), so the derivative the backend kept is the one it
+would find. A method that proposes nothing always accepts. The trial buffer is also
+the `xₙ₊₁` the localization loop keeps for its interpolant ([§10.4][s10-4]).
 
 **The `Model` counts the attempts of each substep** ([D-452][d-452]). The
 count names the attempt in a cursor frame ([§13.4][s13-4]). `attempt!` takes it as an
@@ -7253,9 +7253,10 @@ accepted trials only, so a nonfinite trial accepted at the floor throws
 default** ([D-452][d-452]). A backend that forgot `propose` would change the
 stepping rule. One that forgot the pair would lose its state at a restore,
 and one that forgot the reset would carry a run's state into the next, each
-without an error. So every backend states all three. **`open_substep!` has no
-default either** ([D-604][d-604]), since a backend that forgot it would go from an old start. A fixed-step one
+without an error. So every backend states all three. A fixed-step one
 answers `nothing` to the first two and does nothing at a reset.
+**`open_substep!` has no default either** ([D-604][d-604]), since a backend that forgot
+it would go from an old start.
 
 #### The first step of a run
 

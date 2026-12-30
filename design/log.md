@@ -20120,8 +20120,9 @@ frame of an advance is no longer a write the hook reports. The caller of the
 frame says whether it continues the last one, and the table at a frame top is
 fresh when it does and the hook wrote nothing. The rest stands.
 
-Annotation (2026-12-30): amended by [D-604][d-604]. The `Model` evaluates the start itself and hands over the derivative, so a backend's
-first stage is no call at all. The freshness is known to the step loop alone.
+Annotation (2026-12-30): amended by [D-604][d-604]. The `Model` evaluates the start itself
+and hands over the derivative, so a backend's first stage is no call at all. The freshness is
+known to the step loop alone.
 
 **Rejected.**
 - *Freshness inside each backend:* every backend would restate when the
@@ -20512,8 +20513,9 @@ Annotation (2026-12-28): amended by [D-590][d-590]. `start!` joins the calls. Th
 it at a run's first step, and the backend sets its first proposal there. It has no
 default, and a fixed-step backend states none.
 
-Annotation (2026-12-30): amended by [D-604][d-604]. `open_substep!` joins the calls, `attempt!` takes the executor and the
-ordinal, and a retry does not evaluate the start again, so no sweep follows a rejection.
+Annotation (2026-12-30): amended by [D-604][d-604]. `open_substep!` joins the calls, and
+`attempt!` takes the executor and the ordinal. A retry does not evaluate the start again. Its first
+evaluation is its second stage's.
 
 **Rejected.**
 - *The attempt writing the state buffer, the `Model` putting the start back
@@ -30832,9 +30834,9 @@ Amends [D-447][d-447], [D-452][d-452], [D-461][d-461], [D-534][d-534], [D-590][d
 **Spec.** [§9.4][s9-4], [§10.2][s10-2], [§10.3][s10-3], [§13.4][s13-4], [Appendix B][sB], [Appendix D][sD]
 
 **Rationale.** A substep has one start and several attempts, and the seam had a call for the attempt
-alone. So each attempt evaluated the start and found out for itself whether it was the first, from the
-ordinal in the cursor. `Rodas5P` needed that to keep its Jacobian. It also filed a warning into the
-`Model`'s diagnostic cell, by the `Model`'s own step count.
+alone. So each attempt evaluated the start again. `Rodas5P` read the ordinal in the cursor to tell the
+first attempt, which takes the Jacobian. It also filed a warning into the `Model`'s diagnostic cell, by
+the `Model`'s own step count.
 
 Whether the table was fresh stood in a field of the `Model`, which the first evaluation used up. The
 permission held at the start alone. A backend whose first evaluation stood elsewhere would have read the

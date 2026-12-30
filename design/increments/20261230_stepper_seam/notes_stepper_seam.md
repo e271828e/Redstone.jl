@@ -6,8 +6,7 @@ the joint recommendation of two sessions, `stepper-seam-opus`, which coordinates
 
 ## State
 
-Stage 7, the closing check. The code is `2992562e` with the review's fixes after it, and the docs are
-written, the new entry being D-604. The branch is `stepper-seam`, its worktree
+Stage 8, the report. The closing check passed on `c0855f41`, and its findings on the docs are fixed after it. The branch is `stepper-seam`, its worktree
 `../Redstone.jl-worktrees/stepper_seam`. The working material is beside it, in
 `../Redstone.jl-worktrees/stepper_seam_work`: a scratch prototype of the shape, the probes, and what
 they read on the old tree.
@@ -99,6 +98,11 @@ three runs, and 358 in the examples. All its findings are accepted. What they ru
 `mutants_review.py` has 13. One survivor is accepted, `time_partials_unreported`. An infinite slope by the time
 makes `NaN` of the state's columns too, so the row is reported anyway, but for `nansafe_mode`.
 
+## The closing check
+
+On `c0855f41`: 17208 assertions in each of the gate's three runs, 358 in the examples, the docs build and the
+battery. It found no defect in the fixes and two false sentences in the docs. After it only `design/` moved.
+
 ## The figures
 
 `design/tools/bench` on the second Mac against master at `20ad10b3`, two runs each on fresh folders. The
@@ -122,8 +126,8 @@ medians of the step in ns, old to new, `*` where the tool marks the row slower:
 `mutants_prototype.py`, 25, ran on `826ff452`. All are caught. `t_star_keeps_the_step_start` survived
 first. No test had a `t*` inside a step whose own start was swept, and `73c2b3fa` adds one.
 `partials_reported_after_the_attempt` reads `died`, since `run.py` does not know the line that a failed
-`@test_logs` prints. Its log shows the pin meant for it fail. The set has not run again on `2992562e`, but
-for the three that touch the attempt's writes.
+`@test_logs` prints. Its log shows the pin meant for it fail. The whole set ran again
+on `c0855f41`, with the same verdicts and that survivor caught.
 
 ## What was left to experiment, and the rule that judged it
 
