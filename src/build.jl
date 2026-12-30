@@ -1015,22 +1015,24 @@ function establish_defaults!(xbuf::Vector{T}, sstores::Vector, mstores::Vector,
 end
 
 # Design: §9.2, §9.7, §12.6, D-256, D-534.
+# Mutable, with every field `const`, so that a call takes it as one reference. An immutable
+# struct this large is copied into the caller's frame at each call that is not inlined.
 """One executor, the compiled schedule over its own buffers at one scalar."""
-struct Executor{T,S}
-    act::Activation{T}     # the layout and probe products it was materialized from
-    table::S               # the signal table: cells and root inputs
-    xbuf::Vector{T}        # continuous state, the flat buffer (§7.1)
-    ẋbuf::Vector{T}        # its derivative, the flat `ẋ` buffer (§7.1)
-    sstores::Vector{Any}   # discrete state stores, by component index
-    mstores::Vector{Any}   # mode stores, by component index
-    clock::Clock{T}
-    cursor::ExecutionCursor   # §13.4: where execution is, written per dispatch
+mutable struct Executor{T,S}
+    const act::Activation{T}     # the layout and probe products it was materialized from
+    const table::S               # the signal table: cells and root inputs
+    const xbuf::Vector{T}        # continuous state, the flat buffer (§7.1)
+    const ẋbuf::Vector{T}        # its derivative, the flat `ẋ` buffer (§7.1)
+    const sstores::Vector{Any}   # discrete state stores, by component index
+    const mstores::Vector{Any}   # mode stores, by component index
+    const clock::Clock{T}
+    const cursor::ExecutionCursor   # §13.4: where execution is, written per dispatch
     # the four phase bodies, closed over the buffers above
-    bodies::@NamedTuple{sweep_1::PhaseBody, sweep_2::PhaseBody, rhs::PhaseBody, ticks::PhaseBody}
-    events::EventSet       # the compiled event set, likewise (nominal only)
-    chunk_size::Int        # the unroll width it was compiled at, retained so a service
-                           # can compile one of its own exactly as this was
-    has_localized::Bool    # any localized event compiled in: the step's fast-path key
+    const bodies::@NamedTuple{sweep_1::PhaseBody, sweep_2::PhaseBody, rhs::PhaseBody, ticks::PhaseBody}
+    const events::EventSet       # the compiled event set, likewise (nominal only)
+    const chunk_size::Int        # the unroll width it was compiled at, retained so a service
+                                 # can compile one of its own exactly as this was
+    const has_localized::Bool    # any localized event compiled in: the step's fast-path key
 end
 
 # Design: §9.4, §14.4.
