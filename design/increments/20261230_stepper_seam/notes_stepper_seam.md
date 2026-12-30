@@ -6,7 +6,8 @@ the joint recommendation of two sessions, `stepper-seam-opus`, which coordinates
 
 ## State
 
-Stage 2, the prototype. The branch is `stepper-seam`, its worktree
+Stage 3. The prototype is `c123b391` and its mutants `6850c79b`. The rulings are below, and the
+mutants and the performance comparison are next. The branch is `stepper-seam`, its worktree
 `../Redstone.jl-worktrees/stepper_seam`. The working material is beside it, in
 `../Redstone.jl-worktrees/stepper_seam_work`: a scratch prototype of the shape, the probes, and what
 they read on the old tree.
@@ -51,6 +52,27 @@ Rejected:
 - *The flag on the executor:* it would read as a standing property of the table.
 - *A stepper that keeps its executor:* it would hold what it does not own.
 
+## The rulings on the prototype
+
+1. **`_open_substep!` takes the phase it evaluates in**, `:start` or `:integrate`. A second `Bool`
+   beside `fresh` would read badly at the call. A reversal touches its signature and its calls.
+2. **`Rodas5P` returns `nothing` at a start whose derivative is not finite.** Nothing was read as zero
+   there. The last substep's Jacobian stays in the stepper, and the attempt rejects before it factors.
+3. **A row reports its first bad value in column order, the time last**, as before.
+4. **The sweeps are pinned by a component that counts its own calls**, `SweepCounter`. It reads the
+   model's cursor to leave out the sweeps of a boundary, of the arrival and of a trial, which bare
+   totals mix in.
+5. **Tests make one attempt by hand through `first_attempt!`**, not through extra methods of the seam.
+6. **`evaluate!(model)` stays as a forward to the executor's**, since `trim!` and `linearize` host it.
+
+Three effects follow from the decisions and are accepted:
+
+- On a run's first step the Jacobian comes before the probe. Where both would throw, the user sees the
+  Jacobian's error.
+- A proposal that is not a number is refused after the start's evaluation. Only a backend's bug makes one.
+- The warnings of partials read as zero are filed in the order of the states, no longer of the columns.
+  Past 16 bad states in one step this can change which ones the ring keeps.
+
 ## Left to experiment, and the rule that judges it
 
 - **The sweeps.** A component that counts its calls becomes a pin of the suite. Under a fixed-step
@@ -77,6 +99,7 @@ Before the increment, on a copy of master at `3d215630`, not on this branch:
 
 ## The docs that step 6 owes
 
-§10.2, §10.3 and, where its words change, §13.4. D-447, D-452, D-534, D-590, D-595 and D-596 are amended.
-`design/companions/step_walkthrough.md`, and the two bullets on the seam, in `pending.md` and
+§10.2, §10.3, §13.4 and the glossary, whose "two evaluations of the model" both state. §10.2 says that
+`start_point` is read after `start!` or an attempt, never between `open_substep!` and the first. D-447, D-452, D-534, D-590, D-595 and D-596 are amended.
+`design/companions/step_walkthrough.md`, which quotes `model.fresh` and the old calls, and the two bullets on the seam, in `pending.md` and
 `design/increments/roadmap_api_audit.md`.
