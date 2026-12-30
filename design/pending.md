@@ -200,27 +200,13 @@ breaking user code, and each may benefit from user feedback first.
   - The attempt budget at a very fast state. At a fast rate times tick period of 1e4 some steps still
     spend it, under the fivefold shrink too (D-594).
 - **What the stepper seam hands a backend** (§10.2, §10.3, D-447, D-534, D-595). `attempt!` and
-  `start!` take a stepper and the whole `Model` that owns it, so a backend can reach its
-  owner's deployment, position and diagnostics. To analyze and decide.
-  - `Rodas5P` surfaced it. Its stepper is bound to one executor, whose modes and cursor it shares, and
-    nothing says that the two arguments must match.
-  - The backends use the `Model`'s executor, the attempt's ordinal in its cursor, and its `fresh` flag, the
-    step loop's permission for the next evaluation to skip the sweep (D-447). `Rodas5P` also files
-    `NonfinitePartial` into the model's diagnostic cell, by the step count and the episodes that the
-    `Model` keeps.
-  - The flag has a trap too. The first `evaluate!(model)` uses the permission up, and it is valid at the
-    step's start alone. A backend whose first evaluation stood elsewhere would read signals of another
-    state without an error. No backend does, and no rule says so.
-  - The leading candidate is `attempt!(stepper, executor, h)`, with the start evaluated by the framework.
-    `ẋbuf` then holds the start's derivative at every attempt, a retry included, and at `start!`. A backend
-    owes `start_point` that derivative anyway. `fresh` becomes a local of the step loop. The candidate must
-    still hand `Rodas5P` the ordinal, which the cursor carries, and a way to report a partial.
-  - The alternative moves the flag to the executor, where it would read as a standing property of the
-    table, which it is not. A stepper that keeps its executor would rule out a mismatch, but it would
-    hold what it does not own (`design/rules/code_rules.md`, "Source").
-  - The analysis covers the stage ordinals of the cursor, the bits of every method's results, the test
-    steppers that wrap another, and the step time, since this is the hot path. It comes before any decision
-    to make the seam public (`design/increments/roadmap_api_audit.md`), which would freeze the signature.
+  `start!` take the whole `Model`, so a backend can reach its owner's deployment, position and
+  diagnostics. The user approved the new shape on 2026-12-30. The framework evaluates a substep's start
+  and hands it over once, by `open_substep!(stepper, executor)`, and the attempts go from it. In
+  progress on the branch `stepper-seam`, stage 2 of the pipeline, the prototype. The decisions and what
+  is left to measure are in `design/increments/20261230_stepper_seam/notes_stepper_seam.md` there. It
+  lands before any decision to make the seam public (`design/increments/roadmap_api_audit.md`), which
+  would freeze the signatures.
 - **A component backed by an external library, demonstrated** (§8.2,
   §14.10, D-266). The FFI door of §8.2 is designed and has never been
   exercised. Add to the examples package the twin of one discrete
