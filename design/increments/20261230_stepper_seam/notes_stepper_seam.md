@@ -1,15 +1,93 @@
 # What the stepper seam hands a backend: the notes
 
-The user approved the shape, the name `open_substep!` and the increment on 2026-12-30. The shape is
-the joint recommendation of two sessions, `stepper-seam-opus`, which coordinates, and
-`stepper-seam-fable`.
+## Handover, 2026-12-31
 
-## State
+From `stepper-seam-opus` to `stepper-seam-opus-2`. The increment was built, reviewed and gated, and the user
+then ruled that its plumbing is to be reworked before any merge. **Nothing of the rework is started.**
 
-Stage 8, the report. The closing check passed on `c0855f41`, and its findings on the docs are fixed after it. The branch is `stepper-seam`, its worktree
-`../Redstone.jl-worktrees/stepper_seam`. The working material is beside it, in
-`../Redstone.jl-worktrees/stepper_seam_work`: a scratch prototype of the shape, the probes, and what
-they read on the old tree.
+Read in this order: this section, "Decisions" and "The rulings on the prototype" with the marks on them, then
+`design/rules/increment_rules.md`, `code_rules.md`, `spec_rules.md` and `log_rules.md`.
+
+### What the user said
+
+- On 2026-12-30 they approved the shape, the name `open_substep!`, the increment and the retry of decision 8.
+  They were told later, twice, that decision 8 reverses an annotation of D-461, and did not object.
+- On 2026-12-31, after the report: "I didn't plan on the seam to go public, and I don't like the mutable
+  Executor hack." They then asked which version is the more elegant. The answer was that the new order of a
+  step is better, the old plumbing is better, and that a third version beats both.
+- To "Shall I rework the `stepper-seam` branch into this version, and hold the merge until it's reviewed and
+  timed?" they answered "Yes, but do a /handover first".
+- **They were asked for the merge and the push of the old tip and never granted either.** Neither is approved for
+  the rework. It gets its own report and its own clearance.
+
+### The approved version
+
+    open_substep!(stepper, model)          # keeps the start; Rodas5P takes its Jacobian and files its warnings
+    start!(stepper, model, reach, h_limit)
+    attempt!(stepper, model, h, attempt)
+
+- **Goes:** `Executor` as a mutable struct, back to the immutable one of master, with its pin in
+  `test_executor.jl`. The vector that `open_substep!` returns, `RosenbrockStepper`'s field `zeroed`, and
+  `_report_partials!`. `Rodas5P` files `NonfinitePartial` itself in `open_substep!`, as it did on master in its
+  attempt, so the order is again that of the columns.
+- **Stays:** `open_substep!` once a substep with no default, `fresh` as a local of the step loop, one Jacobian a
+  substep, no evaluation of the start by a backend or a retry, the ordinal as an argument, what the `Model` puts
+  back, the frames, the contract of `start_point`, and the tests of all these. The warnings are still filed before
+  any attempt can throw.
+- **The contract** says in one sentence that a backend uses the `Model` for its executor, its evaluation and its
+  diagnostics alone. Its words are the successor's.
+- **The seam stays internal**, by the user's word. The question of a public seam in
+  `design/increments/roadmap_api_audit.md` is closed with that answer.
+
+### What is left, in order
+
+1. Merge master into the branch. Master is past `20ad10b3` by docs of another session, and its `pending.md`
+   holds this increment's bullet, which the branch deletes. Keep the deletion only when the work lands.
+2. The rework, by a fresh high-tier agent, with the routed tests. The two agents of the first round answer only
+   the old session, and are near their context limits.
+3. The bits, by `probes/` here against master, and the timing by `design/tools/bench` on the second Mac, both
+   parts, two runs on fresh folders. The slowdown came from passing `Executor` by copy, so master's plumbing
+   should not have it. That is argued and not measured. The inlining of `2992562e` was ruled for the other plumbing: keep it
+   only if a figure asks for it.
+4. The mutants on the partials' report and on `zeroed` need new text or go. Both sets run again.
+5. The docs. D-604 is not on origin, so it is rewritten in place, its title, bullets and Rejected list
+   included, with the annotations on D-447, D-452, D-534, D-590, D-595, D-596 and D-597 checked one by one. In
+   §10.2 three passages change, the call list, the return of the partials and "A backend is handed the executor
+   and never the `Model`". Then `step_walkthrough.md`, section 5, and the two lines of
+   `roadmap_api_audit.md`. Check that no newer entry took the number.
+6. A cold review of the changes by a fresh agent, the gate on the tip, the report, and the user's clearance.
+
+### Not tested, and open
+
+- The version above exists nowhere, not even as a sketch.
+- The gate last passed on `c0855f41`. Only `design/` moved after it, up to `ea6f1501`.
+- Paced runs were never timed, since the rules do not ask it of these files.
+
+### Traps
+
+- `on-m4-2` refuses a tree with uncommitted changes. From the main checkout it can still time commits of this
+  branch, since it sends every branch along.
+- `compare.py` reuses its results. Delete its folder on the second Mac before a repeat, as `bench_3.txt`'s command did.
+- `probe2.jl` prints a log hash that is worthless, the same for `RK4` and `Heun`. Its sweeps and flows are sound.
+  `probe3.jl` hashes the values, and reads the first half of `probe2.jl`.
+- `Rodas5P`'s Jacobian phase is written to the cursor by hand, since `_phase!` clears the attempt.
+
+### Other sessions, and the scratch
+
+- `stepper-seam-fable` shaped the first version with this session. Nothing was promised to it, and it is told of
+  this handover. The commits `e4dbb064` and `e97dac35` on master are another session's, and neither is on origin,
+  as `20ad10b3` of this work is not.
+- To clear after the push: `../Redstone.jl-worktrees/stepper_seam` and `stepper_seam_work` (69 MB, which holds
+  `master_tree`, the old tree to compare with), the branch, `/private/tmp/claude-501/s/408001470065/scratchpad`, and
+  on the second Mac the three folders `~/.cache/redstone-bench/20ad10b303-*`.
+- Of others, not to touch: `manifests-backup-20261229`, `streamline-handover`, and everything named
+  `tutorial_*` in `../Redstone.jl-worktrees`, and the other folders of that cache.
+
+## The first round
+
+Everything below describes the version built and reviewed up to `ea6f1501`. Decisions 2, 5 and 9 and rulings 2
+and 7 fall with the rework, and so does the third accepted effect. The figures and the mutants' verdicts are of
+that version. The rest stands.
 
 ## Decisions
 
