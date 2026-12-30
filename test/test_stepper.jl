@@ -479,11 +479,12 @@ function test_seam_protocol()
             step!(sim)                         # the step after the instant, at a call's start
             stage!(sim, "in" => 1.0)
             step!(sim; steps = 2)              # a drain that wrote
-            step!(sim; t_until = 0.8)          # through the `t*`
+            step!(sim)
+            step!(sim; t_until = 0.8)          # a call whose first step holds the `t*`
         end
         for (sim, counter, n_stages) in fixed
             # the substeps end at 0.1, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, the `t*`, 0.7 and 0.8
-            @test reused(counter, n_stages) == [0, 1, 1, 0, 0, 1, 0, 1, 1, 1]
+            @test reused(counter, n_stages) == [0, 1, 1, 0, 0, 1, 0, 0, 1, 1]
             @test count(t -> 0.62 < t < 0.64, series(sim, reads()).t) == 1
         end
         notice = last(sims).model.stepper
