@@ -67,7 +67,9 @@ Read in this order: this section, "Decisions" and "The rulings on the prototype"
 
 - `on-m4-2` refuses a tree with uncommitted changes. From the main checkout it can still time commits of this
   branch, since it sends every branch along.
-- `compare.py` reuses its results. Delete its folder on the second Mac before a repeat, as `bench_3.txt`'s command did.
+- `compare.py` reuses its results. Delete its folder on the second Mac before a repeat, inside the
+  same command: `on-m4-2 bash -c 'rm -rf "$HOME"/.cache/redstone-bench/<old>*-<new>*; python3 design/tools/bench/compare.py <old> <new> first_run step'`,
+  with the first eight characters of each hash in the folder's name.
 - `probe2.jl` prints a log hash that is worthless, the same for `RK4` and `Heun`. Its sweeps and flows are sound.
   `probe3.jl` hashes the values, and reads the first half of `probe2.jl`.
 - `Rodas5P`'s Jacobian phase is written to the cursor by hand, since `_phase!` clears the attempt.
