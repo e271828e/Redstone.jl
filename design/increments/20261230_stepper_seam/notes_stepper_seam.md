@@ -6,8 +6,8 @@ the joint recommendation of two sessions, `stepper-seam-opus`, which coordinates
 
 ## State
 
-Stage 3. The prototype is `c123b391` and its mutants `6850c79b`. The rulings are below, and the
-mutants and the performance comparison are next. The branch is `stepper-seam`, its worktree
+Stage 4, the cold review, over the code at `2992562e`. The prototype is `c123b391`, and `73c2b3fa`,
+`606eb53f`, `910b01e2` and `2992562e` follow the mutants and the timings. The branch is `stepper-seam`, its worktree
 `../Redstone.jl-worktrees/stepper_seam`. The working material is beside it, in
 `../Redstone.jl-worktrees/stepper_seam_work`: a scratch prototype of the shape, the probes, and what
 they read on the old tree.
@@ -65,6 +65,13 @@ Rejected:
 5. **Tests make one attempt by hand through `first_attempt!`**, not through extra methods of the seam.
 6. **`evaluate!(model)` stays as a forward to the executor's**, since `trim!` and `linearize` host it.
 
+7. **`Executor` is a `mutable struct` whose fields are all `const`**, as `Buffers` is. The seam now takes
+   it as an argument, and an immutable struct of 272 bytes was copied into the caller's frame at each
+   call that is not inlined. Nothing relied on its being immutable. Rejected: inlining the attempts,
+   which costs compile time.
+8. **`_open_substep!` is inlined into the step loop**, as `integrate_substep!` is. It took the last marked
+   row away, and the first run did not move. A reversal drops `2992562e`.
+
 Three effects follow from the decisions and are accepted:
 
 - On a run's first step the Jacobian comes before the probe. Where both would throw, the user sees the
@@ -73,7 +80,33 @@ Three effects follow from the decisions and are accepted:
 - The warnings of partials read as zero are filed in the order of the states, no longer of the columns.
   Past 16 bad states in one step this can change which ones the ring keeps.
 
-## Left to experiment, and the rule that judges it
+## The figures
+
+`design/tools/bench` on the second Mac against master at `20ad10b3`, two runs each on fresh folders. The
+medians of the step in ns, old to new, `*` where the tool marks the row slower:
+
+| row | `826ff452`, as built | `910b01e2`, the executor by reference | `2992562e`, the opening inlined |
+|---|---|---|---|
+| `small` | 842 to 866, 852 to 876 | 863 to 861, 857 to 867 | 857 to 870, 863 to 867 |
+| `aircraft` | 564 to 588, 575 to 596 * | 578 to 585, 575 to 591 * | 578 to 588, 579 to 581 |
+| `types_1` | 117 to 129 *, 118 to 133 * | 116 to 115, 114 to 117 | 118 to 120, 116 to 115 |
+| `types_16` | 208 to 231 *, 200 to 223 * | 204 to 212 *, 204 to 215 * | 200 to 209, 208 to 210 |
+| `events_20` | 702 to 734 *, 748 to 729 | 707 to 731, 726 to 746 | 714 to 745, 718 to 735 |
+
+- At `2992562e` no row is marked slower in either run. `types_16`, `types_64` and `events_20` read 1 to 4%
+  slower in both without a mark, so a loss of a few ns there is not excluded.
+- The first run is equal in all four models, at each of the three commits. `826ff452` had one run of it.
+- No step allocates.
+
+## The mutants
+
+`mutants_prototype.py`, 25, ran on `826ff452`. All are caught. `t_star_keeps_the_step_start` survived
+first. No test had a `t*` inside a step whose own start was swept, and `73c2b3fa` adds one.
+`partials_reported_after_the_attempt` reads `died`, since `run.py` does not know the line that a failed
+`@test_logs` prints. Its log shows the pin meant for it fail. The set has not run again on `2992562e`, but
+for the three that touch the attempt's writes.
+
+## What was left to experiment, and the rule that judged it
 
 - **The sweeps.** A component that counts its calls becomes a pin of the suite. Under a fixed-step
   method a substep of S stages sweeps S − 1 times where the table is fresh and S where it is not. It
@@ -103,3 +136,8 @@ Before the increment, on a copy of master at `3d215630`, not on this branch:
 `start_point` is read after `start!` or an attempt, never between `open_substep!` and the first. D-447, D-452, D-534, D-590, D-595 and D-596 are amended.
 `design/companions/step_walkthrough.md`, which quotes `model.fresh` and the old calls, and the two bullets on the seam, in `pending.md` and
 `design/increments/roadmap_api_audit.md`.
+
+## Found on the way, out of scope
+
+- `design/tools/mutants/run.py` reads a mutant that only a failed `@test_logs` catches as `died`. Its
+  line 76 looks for `: Test Failed`, and that macro prints `: Log Test Failed`.
