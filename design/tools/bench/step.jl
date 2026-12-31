@@ -30,6 +30,13 @@ for scenario in (:small, :aircraft, :repeated, :distinct)
     report(scenario, () -> init!(sim, condition), n -> run!(sim; t_end = n * h))
 end
 
+# The small model under the implicit method, whose steps `h_max` sets. The older trees have none.
+if isdefined(Redstone, :Rodas5P)
+    sim = Simulation(model(:small); rates(:small)..., algorithm = Redstone.Rodas5P())
+    h = Float64(first(rates(:small)))
+    report("small_Rodas5P", () -> init!(sim, start(:small)), n -> run!(sim; t_end = n * h))
+end
+
 # The step loop alone, over components of a nanosecond or two, where a dynamic call shows.
 function report_model(row, root)
     m = Model(root; step_length(1 // 1000)...)

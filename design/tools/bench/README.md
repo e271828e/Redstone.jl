@@ -8,7 +8,7 @@ checkout with its uncommitted changes. Without a part it runs all three.
 | part | what it measures | time |
 |---|---|---|
 | `first_run` | seconds from `build` to the end of a first `run!`, each in a fresh process, for four models | 4 min |
-| `step` | nanoseconds and bytes of a warm step, for the same models with their log, and for the bare loop over 1 to 300 component types and 1 to 100 event units | 4 min |
+| `step` | nanoseconds and bytes of a warm step, for the same models with their log, for `small` under `Rodas5P` too, and for the bare loop over 1 to 300 component types and 1 to 100 event units | 4 min |
 | `lateness` | paced runs at 1 kHz that wait at every step: busy time a step, late steps, the worst delay, time spent compiling, collections and bytes a step | about 30 min |
 
 `--smoke` runs each part once, in 20 to 40 seconds, to test the tool. It marks
