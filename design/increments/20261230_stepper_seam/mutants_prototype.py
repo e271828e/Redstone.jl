@@ -4,7 +4,7 @@
 OPENED = "_integrate_step!(model, hooks, land_at, continued && !wrote)"
 RESTORED_ESTIMATE = ("    copyto!(executor.xbuf, first(start_point(stepper)))\n    clock.t = t\n")
 RESTORED_REJECTION = ("        copyto!(executor.xbuf, first(start_point(model.stepper)))\n        clock.t = t\n")
-ATTEMPT = "        accepted = attempt!(model.stepper, model, h, attempts)\n"
+ATTEMPT = "        accepted = attempt!(model.stepper, model, h, n_attempts)\n"
 BY_STATE = "    _zero_nonfinite!(model, jacobian.by_state)\n"
 BY_TIME = "    _zero_nonfinite!(model, jacobian.by_time)\n"
 REPORT = "        isfinite(value) || _report_partial!(model, mod1(index, size(partials, 1)), value)\n"
@@ -27,7 +27,7 @@ MUTANTS = [
 
     # how often a start is evaluated
     dict(name="retry_evaluates_the_start", tests=["adaptive"],
-         edits=[("src/model.jl", ATTEMPT, "        attempts > 1 && (evaluate!(executor); cursor.index = 1)\n" + ATTEMPT)]),
+         edits=[("src/model.jl", ATTEMPT, "        n_attempts > 1 && (evaluate!(executor); cursor.index = 1)\n" + ATTEMPT)]),
     dict(name="first_attempt_evaluates_after_the_estimate", tests=["adaptive"],
          edits=[("src/step.jl", "            starts_run && _start_stepper!(model, t_limit, land_at)\n",
                  "            starts_run && (_start_stepper!(model, t_limit, land_at); evaluate!(executor))\n")]),
@@ -48,7 +48,7 @@ MUTANTS = [
     dict(name="estimate_start_framed_as_a_stage", tests=["stepper"],
          edits=[("src/step.jl", "starts_run ? :start : :integrate", ":integrate")]),
     dict(name="retry_is_the_first_attempt", tests=["rosenbrock"],
-         edits=[("src/model.jl", ATTEMPT, ATTEMPT.replace("h, attempts)", "h, 1)"))]),
+         edits=[("src/model.jl", ATTEMPT, ATTEMPT.replace("h, n_attempts)", "h, 1)"))]),
 
     # what an attempt finds
     dict(name="estimate_leaves_the_state", tests=["adaptive"],
@@ -84,5 +84,5 @@ MUTANTS = [
     # a start whose derivative is not finite
     dict(name="nonfinite_start_meets_the_old_jacobian", tests=["rosenbrock"],
          edits=[("src/rosenbrock.jl",
-                 "        all(isfinite, ẋ₀) || return _reject_nonfinite!(stepper, x₀, ẋ₀, h, attempts)\n", "")]),
+                 "        all(isfinite, ẋ₀) || return _reject_nonfinite!(stepper, x₀, ẋ₀, h, n_attempts)\n", "")]),
 ]

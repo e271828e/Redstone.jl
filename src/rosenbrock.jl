@@ -45,7 +45,7 @@ function _compile_chunks!(stepper::RosenbrockStepper)
 end
 
 # Design: §10.2, §14.10, D-594, D-596, D-598, D-600, D-604.
-@generated function attempt!(stepper::RosenbrockStepper{A,T,S}, model::Model, h, attempts::Int) where {A,T,S}
+@generated function attempt!(stepper::RosenbrockStepper{A,T,S}, model::Model, h, n_attempts::Int) where {A,T,S}
     (; γ, c, a, g, c_t, b) = _tableau(A)
     stages = Expr[]
     for s in 1:S::Int
@@ -58,7 +58,7 @@ end
                 k[$s][i] = $coupled
             end
             _solve!(k[$s], system, pivots)
-            all(isfinite, k[$s]) || return _reject_nonfinite!(stepper, x, k[$s], h, attempts)
+            all(isfinite, k[$s]) || return _reject_nonfinite!(stepper, x, k[$s], h, n_attempts)
         end)
     end
     quote
@@ -66,11 +66,11 @@ end
         (; by_state, by_time) = jacobian
         x, ẋ, clock = model.executor.xbuf, model.executor.ẋbuf, model.executor.clock
         t, h⁻¹ = clock.t, inv(h)
-        all(isfinite, ẋ₀) || return _reject_nonfinite!(stepper, x₀, ẋ₀, h, attempts)
+        all(isfinite, ẋ₀) || return _reject_nonfinite!(stepper, x₀, ẋ₀, h, n_attempts)
         _factorize!(_system!(system, by_state, inv(h * $γ)), pivots)
         $(stages...)
         $(_combined(:xnext, b, 1))
-        _decide!(stepper, _seconds(h), _scaled_error(stepper, 1.0), attempts)
+        _decide!(stepper, _seconds(h), _scaled_error(stepper, 1.0), n_attempts)
     end
 end
 
@@ -79,9 +79,9 @@ end
 # here too, by its first stage. The end takes what is not finite, for the floor's acceptance
 # to refuse.
 """Reject the attempt, whose `stage` from the state `x` is not finite, at the strongest shrink."""
-function _reject_nonfinite!(stepper::RosenbrockStepper, x::Vector, stage::Vector, h, attempts::Int)
+function _reject_nonfinite!(stepper::RosenbrockStepper, x::Vector, stage::Vector, h, n_attempts::Int)
     stepper.xnext .= x .+ stage
-    _decide!(stepper, _seconds(h), Inf, attempts)
+    _decide!(stepper, _seconds(h), Inf, n_attempts)
 end
 
 # Design: §10.4, D-594.

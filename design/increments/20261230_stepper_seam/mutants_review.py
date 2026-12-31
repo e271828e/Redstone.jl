@@ -3,7 +3,7 @@
 # a call of the seam, and what `Rodas5P` does as a substep opens.
 
 SWEPT_OR_NOT = "        _evaluate_start!(model, fresh, starts_run ? :start : :integrate)\n"
-ATTEMPT = "        accepted = attempt!(model.stepper, model, h, attempts)\n"
+ATTEMPT = "        accepted = attempt!(model.stepper, model, h, n_attempts)\n"
 RK_KEPT = "    copyto!(x₀, model.executor.xbuf); copyto!(k₁, model.executor.ẋbuf)\n    nothing\n"
 BY_STATE = "    _zero_nonfinite!(model, jacobian.by_state)\n"
 BY_TIME = "    _zero_nonfinite!(model, jacobian.by_time)\n"
@@ -30,7 +30,7 @@ MUTANTS = [
          edits=[("src/step.jl", SWEPT_OR_NOT, "        localizations == 0 && _evaluate_start!(model, fresh, starts_run ? :start : :integrate)\n")]),
     dict(name="retry_takes_its_own_jacobian", tests=["rosenbrock"],
          edits=[("src/rosenbrock.jl", "        _factorize!(_system!(system, by_state, inv(h * $γ)), pivots)\n",
-                 "        attempts > 1 && (flow_jacobian!(jacobian, model.executor); model.executor.cursor.index = 1)\n"
+                 "        n_attempts > 1 && (flow_jacobian!(jacobian, model.executor); model.executor.cursor.index = 1)\n"
                  "        _factorize!(_system!(system, by_state, inv(h * $γ)), pivots)\n")]),
 
     # the calls of the seam
@@ -38,7 +38,7 @@ MUTANTS = [
          edits=[("src/model.jl",
                  "    isempty(executor.xbuf) && return nothing     # D-156\n    _phase!(cursor, phase)\n", "    _phase!(cursor, phase)\n")]),
     dict(name="attempts_counted_from_zero", tests=["rosenbrock"],
-         edits=[("src/model.jl", ATTEMPT, ATTEMPT.replace("h, attempts)", "h, attempts - 1)"))]),
+         edits=[("src/model.jl", ATTEMPT, ATTEMPT.replace("h, n_attempts)", "h, n_attempts - 1)"))]),
 
     # the partials read as zero
     dict(name="time_named_before_the_states", tests=["rosenbrock"],

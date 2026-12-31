@@ -30820,7 +30820,7 @@ its own, `open_substep!(stepper, model)`, and the attempts go from it. The bundl
 
 - The backend keeps the start's state and derivative from the executor's buffers. The call has no
   default.
-- `start!(stepper, model, reach, h_limit)` and `attempt!(stepper, model, h, attempts)` go from the start
+- `start!(stepper, model, reach, h_limit)` and `attempt!(stepper, model, h, n_attempts)` go from the start
   the backend kept. `attempt!` takes the count of the substep's attempts, its own included.
 - A retry does not evaluate the start again, nor does the first attempt after a starting estimate.
 - Whether the table is fresh is known to the step loop alone.

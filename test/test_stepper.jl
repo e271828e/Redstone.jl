@@ -132,9 +132,9 @@ open_substep!(stepper::RecordedStepper, model::Model) =
     (open_substep!(stepper.inner, model); _alternate!(stepper))
 start!(stepper::RecordedStepper, model::Model, reach, h_limit) =
     (start!(stepper.inner, model, reach, h_limit); _alternate!(stepper))
-function attempt!(stepper::RecordedStepper, model::Model, h, attempts::Int)
+function attempt!(stepper::RecordedStepper, model::Model, h, n_attempts::Int)
     model.executor.xbuf == first(start_point(stepper.inner)) || error("the attempt found another state than the start")
-    accepted = attempt!(stepper.inner, model, h, attempts)
+    accepted = attempt!(stepper.inner, model, h, n_attempts)
     _alternate!(stepper)
     accepted
 end

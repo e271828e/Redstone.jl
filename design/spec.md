@@ -7133,7 +7133,7 @@ discontinuity.
 propose(stepper)                    # the length the backend asks for next, or nothing
 open_substep!(stepper, model)       # hands over the substep's start
 start!(stepper, model, reach, h_limit)  # sets a run's first proposal from the model
-attempt!(stepper, model, h, attempts)  # one try at a substep of length h → accepted
+attempt!(stepper, model, h, n_attempts)  # one try at a substep of length h → accepted
 discontinuity!(stepper)             # the next substep starts at a discontinuity
 start_point(stepper)                # (xₙ, ẋₙ), where the substep started
 end_point(stepper)                  # xₙ₊₁, where the last attempt ended, accepted or not

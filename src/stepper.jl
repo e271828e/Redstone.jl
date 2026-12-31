@@ -44,7 +44,7 @@ function start! end
 # It finds the state buffer and the clock at the substep's start, and may use both as
 # scratch, since the Model rewrites them. A method that proposes nothing must always accept.
 """
-Try a step of length `h` from the start kept, the last of the substep's `attempts`, write its end
+Try a step of length `h` from the start kept, the substep's `n_attempts`-th, write its end
 state into the vector `end_point` returns, and return whether the backend accepts it.
 """
 function attempt! end
@@ -264,7 +264,7 @@ end
 
 # The first stage is the start's derivative, never the last stage of the step before, since a
 # boundary may move the state or the table (§10.3).
-@generated function attempt!(stepper::RKStepper{A,T,S}, model::Model, h, attempts::Int) where {A,T,S}
+@generated function attempt!(stepper::RKStepper{A,T,S}, model::Model, h, n_attempts::Int) where {A,T,S}
     (; c, a, b, scale, e) = _tableau(A)
     stages = Expr[]
     for s in 2:S::Int
@@ -279,7 +279,7 @@ end
         t = clock.t
         $(stages...)
         $(e === nothing ? true :
-          :(_decide!(stepper, _seconds(h), _scaled_error(stepper, _seconds(h)), attempts)))
+          :(_decide!(stepper, _seconds(h), _scaled_error(stepper, _seconds(h)), n_attempts)))
     end
 end
 
@@ -306,14 +306,14 @@ end
 
 # Design: §10.2, D-461, D-589, D-594.
 """
-Accept or reject the attempt of length `h`, the last of the substep's `attempts`, and set
-the next proposal.
+Accept or reject the attempt of length `h`, the substep's `n_attempts`-th, and set the
+next proposal.
 """
-function _decide!(stepper::RungeKuttaStepper{A}, h::Float64, scaled_error::Float64, attempts::Int) where {A}
+function _decide!(stepper::RungeKuttaStepper{A}, h::Float64, scaled_error::Float64, n_attempts::Int) where {A}
     control = stepper.control
     (; order, pi_error, pi_memory, strongest_from) = _control_constants(A)
     if !isfinite(scaled_error) || scaled_error > 1
-        shrink = isfinite(scaled_error) && attempts < strongest_from ?
+        shrink = isfinite(scaled_error) && n_attempts < strongest_from ?
                  max(STEP_STRONGEST, STEP_SAFETY * scaled_error^(-1 / order)) : STEP_STRONGEST
         control.proposal = h * shrink
         return false

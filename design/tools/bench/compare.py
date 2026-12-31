@@ -129,7 +129,7 @@ def table(part, records, seconds):
     for (row, metric), v in values.items():
         old, new = v["old"], v["new"]
         if not old or not new:
-            print(f"{row:<14}{metric:<18}  no run of {'the old' if not old else 'the new'} tree succeeded")
+            print(f"{row:<14}{metric:<18}  no figure from {'the old' if not old else 'the new'} tree")
             continue
         a, b = statistics.median(old), statistics.median(new)
         print(f"{row:<14}{metric:<18}{show(a):>9}{show(b):>9}{f'{b / a:.2f}' if a else '-':>9}{show(spread(old)):>12}{show(spread(new)):>12}"

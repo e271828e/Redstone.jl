@@ -15,13 +15,15 @@ On 2026-12-31 the user approved the following, after a discussion between two se
 2. **The contract names what a backend uses in the three calls**: the two buffers, the clock, `evaluate_jacobian!`
    in `open_substep!` and `evaluate!` in the other two. Each evaluation in the other's place would give an error
    the wrong frame. Nothing checks it. A grep of `model\.` in `stepper.jl` and `rosenbrock.jl` does.
-3. **The count that `attempt!` takes is named `attempts`**, the attempts made at the substep, that one included.
+3. **The count that `attempt!` takes is named `n_attempts`**, the attempts made at the substep, that one included.
    The user found that `attempt` does not say so. The cursor's field keeps its name, since it says which attempt
-   failed. The name is this session's choice.
+   failed. The name is this session's choice. It was `attempts` until the review found that the test steppers have
+   a field of that name for the attempts of a whole run.
 4. **The bench has a row for `Rodas5P`**, `small_Rodas5P`. No step of an implicit method was timed before.
 5. **A split of the `Model` is an open question in `pending.md`**, which this increment does not owe.
 
-It replaces decision 2 of the second round, and of its rulings the third.
+It replaces decision 2 of the second round, and of its rulings the third. Of its decision 1, it replaces the
+contract and the name of `attempt!`'s last argument.
 
 ### The timing, and the rule that judges it
 
@@ -30,6 +32,32 @@ and marks, on a model whose attempts all pass and on one whose ticks make them f
 compare the final code with `20ad10b3` on the second Mac, twice, each on a fresh folder. **A row counts when it is
 marked in both runs, in the same direction. A row that counts as slower goes to the user before any merge.** A median
 more than 3% slower in both runs without a mark is reported too.
+
+`240031e6` and `857c7d4e`, whose source is the same, against `20ad10b3`, so that each run had a folder of its own.
+The medians in ns, `*` where the tool marks the row, here always for the new code's being faster:
+
+| row | run 1 | run 2 |
+|---|---|---|
+| `small_BS3` | 941 to 923 | 945 to 927 |
+| `small_DP5` | 1384 to 1371 | 1392 to 1377 |
+| `small_Rodas5P`, the probe's | 10510 to 10550 | 10570 to 10590 |
+| `kicked_BS3` | 9109 to 9087 | 9445 to 9060 |
+| `kicked_DP5` | 5767 to 5872 | 6054 to 5830 * |
+| `kicked_Rodas5P` | 7977 to 7689 * | 8001 to 7878 |
+
+- **No row counts.** None is marked in both runs, and none is more than 3% slower in both. Of the bench's own rows
+  `types_300` alone was marked, once, as faster. None of them allocates in a step.
+- `kicked` rejects 2 attempts a tick under `DP5` and `Rodas5P`, and 4.5 under `BS3`. `small` rejects none.
+
+### Its checks
+
+- **The bits and the evaluation counts** equal the second round's in the four probes, and so does the output of that
+  round's `fuzz.jl`.
+- **The mutants** whose code or text changed, 20 of the 45, are all caught.
+- **The cold review** read `57c1d874` and found no defect in the numerics, the frames, the warnings or the contract.
+  The gate passed there, 17208 assertions in each of its three runs and 358 in the examples. Of its five findings
+  four are taken: the name above, two gaps in these notes, and the bench's message on a row that a tree lacks. The
+  fifth is the width of a column.
 
 ### The two wider alternatives, analysed and not taken
 
@@ -54,7 +82,8 @@ second round's report named the last three. Two remarks of its closing check wer
 - `on-m4-2` refuses a tree with uncommitted changes. `compare.py` reuses its results, so the folder goes before each
   run, inside the same command:
   `for i in 1 2; do rm -rf "$HOME"/.cache/redstone-bench/<old>*-<new>*; python3 design/tools/bench/compare.py <old> <new> step; done`,
-  under `on-m4-2 bash -c`.
+  under `on-m4-2 bash -c`. Two commits of the same source need no deletion.
+- An edit of `probes/timing.jl` starts no folder of its own, since `compare.py` does not hash it.
 - The machine has 16 GB. Two suites side by side take two workers each. No mutants beside a suite.
 - `probe2.jl` ends in an error on both trees, after all that counts, and its log hash is worthless.
 - The bench compares with `20ad10b3`, whose tree is `../stepper_seam_work/master_tree`.
