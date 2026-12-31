@@ -42,7 +42,8 @@ a repeat on a fresh folder marks it again. The bits must equal master's in every
 
 ### Its checks
 
-- **The suite** has 17207 assertions, one less than the first round's, with the pin on the mutable `Executor` gone.
+- **The suite** has 17208 assertions, as the first round's. The pin on the mutable `Executor` went, and the review
+  added one.
   The examples pass, 358.
 - **The bits** equal those of `20ad10b3` in the four probes, and the evaluation counts equal the first round's.
   `probe4.jl` has a new case on the order of the reports.
@@ -80,7 +81,8 @@ there, 17207 assertions in each of its three runs and 358 in the examples. All f
   still held the right start. The test now spoils them.
 - The comment on the cursor's attempt, `DP5`'s docstring, the walkthrough and one bullet of §10.2 were imprecise.
 
-Its mutants join `mutants_review.py`. Its comparison with the old tree under inputs, cuts, `t*`s, a restore and
+The fixes are in `2e4da70f` and `9515c95c`. Its seven mutants join `mutants_review.py`, which holds 20, and all are
+caught, two of them only since the fix. Its comparison with the old tree under inputs, cuts, `t*`s, a restore and
 starts that are not finite was equal in all but the evaluation counts.
 
 ### The scratch, to clear after the push
