@@ -493,11 +493,10 @@ ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 nansafe_mode = true
 ```
 
-Smooth a force that follows the direction of a velocity and does not vanish with its
-size, such as a tyre's side force on `atan(w, u)` or the friction `v / norm(v)`. Write
-`atan(w, sqrt(u^2 + ε^2))` and `v / sqrt(v⋅v + ε^2)`. Otherwise a step that leaves from a
-very small velocity can miss the tolerance by far, with no warning. The preference does
-not help there, and in mid-run neither does a tighter tolerance.
+Smooth a function that jumps at a point, as `v / norm(v)` does at rest, for example as
+`v / sqrt(v⋅v + ε²)`. Otherwise a step that starts very near the point can miss the
+tolerance by far, with no warning. The preference does not help there, and in mid-run
+neither does a tighter tolerance.
 
 A step can pass over a fast overshoot, and a [localized](@ref g-localized) event
 does not see it. Give a shorter [`h_max`](@ref g-h_max) where that matters.
