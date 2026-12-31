@@ -609,11 +609,13 @@ function rosenbrock_nonfinite_partials()
         depth = sqrt(state(tank, "b"))
         @test -2 * (depth + log(1 - depth)) ≈ 1.0 rtol = 1e-5
         @test rows(tank) == [("b", "x", 0.0)] && partial_episodes(tank) == 1
-        # They are reported in the order of the columns, each row by its first. A slope that
-        # overflows is not finite in its own column alone.
+        # They are reported in the order of the columns, the time's last, each row by its first. A
+        # slope that overflows is not finite in its own column alone, and the time's holds at t = 0.
         steep(x) = 1e200 * (1e200 * x)
-        crossed = finished(single(VectorFlow((t, x) -> SVector(steep(x[2]), steep(x[1]) - steep(x[2])), SVector(0.0, 0.0))))
-        @test [(d.leaf, d.value) for d in partials_reported(crossed)] == [("x[2]", Inf), ("x[1]", Inf)]
+        at_start(t) = _seconds(t) > 0 ? zero(t) : steep(t)     # `t > 0` would compare a tie by the partials
+        crossed = finished(single(VectorFlow((t, x) -> SVector(steep(x[2]), steep(x[1]) - steep(x[2]), steep(x[3]) - at_start(t), at_start(t)),
+                                             zero(SVector{4,Float64}))))
+        @test [(d.leaf, d.value) for d in partials_reported(crossed)] == [("x[2]", Inf), ("x[1]", Inf), ("x[3]", Inf), ("x[4]", Inf)]
         # the finite partials beside a bad one stay
         model = Model(single(Drag(0.0)); h_max = 1, h_min = 1//10^6, algorithm = Rodas5P())
         init!(model)
