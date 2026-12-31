@@ -1,0 +1,2 @@
+nansafe false  A = [-1.0 -0.0 -0.0; -0.0 -1.0 -0.0; NaN NaN NaN]
+nansafe true  A = [-1.0 -0.0 -0.0; -0.0 -1.0 -0.0; NaN NaN -100.0]

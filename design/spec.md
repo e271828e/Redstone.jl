@@ -7546,11 +7546,25 @@ others of the same derivative. The error test reads values alone, so it judges t
 steps as before. While the fault lasts, those steps can be as short as an explicit
 method's or shorter. **The run reports it as `NonfinitePartial`, once per episode of
 each state whose derivative has one** ([D-597][d-597], [§11.8][s11-8]). The attempts of one step are
-one fault. ForwardDiff's preference `nansafe_mode`, a setting of the user's project,
-takes `0·Inf` as 0 and keeps the partials that would be spoiled. A function that
-is smooth at the point cures it as well, such as `sqrt(v⋅v + ε²)` for `norm(v)`. Close to such a point the partials are finite and very
-large, and nothing warns. A run that starts `1e-10` to `1e-14` away from one can end far
-past its tolerance.
+one fault.
+
+**No second evaluation repairs a spoiled row** ([D-605][d-605]). ForwardDiff's preference
+`nansafe_mode`, a setting of the user's project, cures it. It takes `0·Inf` as 0, one
+partial at a time, so the row loses only the partials that have no finite value.
+Julia ignores the setting in a project that does not name ForwardDiff. **The warning
+names the preference only where it is off** ([D-605][d-605]). A function that is smooth at
+the point cures the row as well, such as `sqrt(v⋅v + ε²)` for `norm(v)`.
+
+**Near such a point nothing guards the step** ([D-605][d-605]). The partials there are finite and
+very large, and they hold over a distance much shorter than the step. The case that
+suffers is a force that follows the direction of a velocity and does not vanish with
+its size. The side force of a tyre is one, a function of `atan(w, u)` for its two
+velocities `u` and `w`, and the friction `v/norm(v)` is another. Where the velocity is very
+small and not zero, the stages can agree with the false slopes, and the error test
+passes. The step then misses its tolerance and nothing warns. It happens in mid-run
+too, as where a braked vehicle is released. The error follows the length of the
+step, so a tighter tolerance does not reduce it there, and `h_max_start` guards a run's
+first step alone. A smooth function cures it, such as `atan(w, sqrt(u² + ε²))`.
 
 **Under `Rodas5P` the deployment warns of each output that is pinned and can hide a
 dependence on the state** ([D-599][d-599]). A `Pinned` leaf carries no partials
@@ -20529,6 +20543,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-602]: log.md#d-602--leave-the-final-snapshots-send-to-the-device-whose-unblock-never-closes-what-it-sends-on
 [d-603]: log.md#d-603--let-a-device-on-one-connection-end-its-own-read-after-its-last-send
 [d-604]: log.md#d-604--hand-a-backend-each-substeps-start-once-and-let-every-attempt-go-from-it
+[d-605]: log.md#d-605--leave-a-singular-slope-to-nansafe_mode-and-to-a-smooth-model-and-repair-no-jacobian
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

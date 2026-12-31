@@ -1,0 +1,20 @@
+tyre side force -8 atan(w, u)      1e-03 50 ms after: bad 11 of 13, worst 66 tol at 1e-16, 6.6e-05 absolute; BS3 worst 0.00088
+tyre side force -8 atan(w, u)      1e-03 0.5 s after: bad 11 of 13, worst 66 tol at 1e-16, 6.6e-05 absolute; BS3 worst 9e-05
+tyre side force -8 atan(w, u)      1e-06 50 ms after: bad  8 of 13, worst 6.6e+04 tol at 1e-16, 6.6e-05 absolute; BS3 worst 0.019
+tyre side force -8 atan(w, u)      1e-06 0.5 s after: bad  8 of 13, worst 6.6e+04 tol at 1e-16, 6.6e-05 absolute; BS3 worst 0.0037
+the same, h_max = 1 ms             1e-03 50 ms after: bad  0 of 13, worst 0.66 tol at 1e-16, 6.6e-07 absolute; BS3 worst 6.6e-06
+the same, h_max = 1 ms             1e-03 0.5 s after: bad  0 of 13, worst 0.66 tol at 1e-16, 6.6e-07 absolute; BS3 worst 6.7e-07
+the same, h_max = 1 ms             1e-06 50 ms after: bad  8 of 13, worst 6.6e+02 tol at 1e-16, 6.6e-07 absolute; BS3 worst 0.0064
+the same, h_max = 1 ms             1e-06 0.5 s after: bad  8 of 13, worst 6.6e+02 tol at 1e-16, 6.6e-07 absolute; BS3 worst 0.00065
+the same, u smoothed at 1e-3 m/s   1e-03 50 ms after: bad  0 of 13, worst 0.0017 tol at 1e-06, 3.7e-09 absolute; BS3 worst 0.22
+the same, u smoothed at 1e-3 m/s   1e-03 0.5 s after: bad  0 of 13, worst 0.0017 tol at 1e-06, 3.7e-09 absolute; BS3 worst 9e-05
+the same, u smoothed at 1e-3 m/s   1e-06 50 ms after: bad  0 of 13, worst 0.0036 tol at 1e-09, 3.6e-12 absolute; BS3 worst 0.22
+the same, u smoothed at 1e-3 m/s   1e-06 0.5 s after: bad  0 of 13, worst 0.0036 tol at 1e-09, 3.6e-12 absolute; BS3 worst 0.0037
+Coulomb friction 0.5 v/|v|         1e-03 50 ms after: bad 11 of 13, worst 1.3e+02 tol at 1e-06, 3.3e-03 absolute; BS3 worst 0.024
+Coulomb friction 0.5 v/|v|         1e-03 0.5 s after: bad 11 of 13, worst 33 tol at 1e-16, 3.3e-03 absolute; BS3 worst 0.0025
+Coulomb friction 0.5 v/|v|         1e-06 50 ms after: bad  8 of 13, worst 1.3e+05 tol at 1e-09, 3.3e-03 absolute; BS3 worst 0.13
+Coulomb friction 0.5 v/|v|         1e-06 0.5 s after: bad  8 of 13, worst 3.3e+04 tol at 1e-13, 3.3e-03 absolute; BS3 worst 0.016
+the same, |v| smoothed at 1e-3 m/s 1e-03 50 ms after: bad  0 of 13, worst 0.00028 tol at 1e-04, 7.1e-09 absolute; BS3 worst 0.034
+the same, |v| smoothed at 1e-3 m/s 1e-03 0.5 s after: bad  0 of 13, worst 2.9e-05 tol at 1e-04, 7.1e-09 absolute; BS3 worst 0.0036
+the same, |v| smoothed at 1e-3 m/s 1e-06 50 ms after: bad  0 of 13, worst 0.033 tol at 1e-04, 4.2e-10 absolute; BS3 worst 0.17
+the same, |v| smoothed at 1e-3 m/s 1e-06 0.5 s after: bad  0 of 13, worst 0.0035 tol at 1e-04, 4.2e-10 absolute; BS3 worst 0.032

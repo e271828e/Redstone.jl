@@ -601,6 +601,7 @@ were derived.
 | [D-602][d-602] | Leave the final snapshot's send to the device, whose `unblock!` never closes what it sends on | ratified |
 | [D-603][d-603] | Let a device on one connection end its own read, after its last send | ratified |
 | [D-604][d-604] | Hand a backend each substep's start once, and let every attempt go from it | ratified |
+| [D-605][d-605] | Leave a singular slope to `nansafe_mode` and to a smooth model, and repair no Jacobian | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -30587,6 +30588,10 @@ sign, and `BS3` stayed under two. The published method in `OrdinaryDiffEq` does 
 Annotation (2026-12-31): amended by [D-604][d-604]. The framework files the warnings, in the call that gives the
 backend its Jacobian as the substep opens, before the starting estimate where there is one.
 
+Annotation (2026-12-31): amended by [D-605][d-605]. The second pass is rejected for good, and `nansafe_mode` is the
+cure. The region of the last fault is wider than stated here, it is reached in mid-run, and the cost of the
+preference is not settled.
+
 **Rejected.**
 - *Refusing the run:* it stops models that every explicit method runs, on the false ground that no
   derivative exists there.
@@ -30877,6 +30882,62 @@ its step count and its diagnostic cell, and no backend had another use for them.
 - *Superseded position — the backend zeroes and reports the partials itself:* its contract then had to admit
   the `Model`'s diagnostics, and to ask for a phase of its own and for the report before the call returns.
 - *The freshness kept on the executor:* it would read as a standing property of the table, which it is not.
+
+### D-605 — Leave a singular slope to `nansafe_mode` and to a smooth model, and repair no Jacobian
+
+**Status.** ratified
+
+**Position.** The framework adds no numerical treatment of a singular slope under an implicit method
+beyond reading as zero what is not finite. The bundled rulings:
+
+- No second evaluation repairs a row that one partial spoils. ForwardDiff's preference `nansafe_mode`
+  is the cure, and a smooth function is the other.
+- `NonfinitePartial`'s message names the preference only where it is off.
+- Near a singular slope nothing guards the step. The docstring names the forces that suffer and the
+  smooth forms that cure them.
+
+Amends [D-597][d-597].
+
+**Spec.** [§10.2][s10-2]
+
+**Rationale.** The two faults differ. At the point itself a spoiled row costs steps and no accuracy. Near
+it a step costs accuracy and no sign is given.
+
+At the point, `nansafe_mode` is exact and no heuristic. Since ForwardDiff 1.2.2 it keeps a partial of zero
+at zero, one partial at a time, and since 1.5.0 in `fma` and `muladd` too, which is the version the package
+asks for. A lag of `1e-4` s behind the airspeed of a parked body, kicked every 10 ms, took 1,379,587
+evaluations of the flow at `1e-6`, 29,974 under the preference, and 89,506 with `BS3`. An angle of attack,
+an empty tank and the relative speed of two bodies both at 10 m/s gave the same counts. Its cost in time is not
+settled. One study measured nothing, and another 30% on the Jacobian of 13 states.
+
+Julia reads the preference only in a project that names ForwardDiff, and says nothing where it ignores it.
+A user who named Redstone alone would have followed the old message in vain. The docstring therefore
+gives the lines that work.
+
+Near the point the fault is wider than [D-597][d-597] states. A braked body was released and pushed by a tick with a
+speed between `1e-4` and `1e-16`. Under a force of `-0.1·atan(w, u)`, 20 of 25 such runs passed 10 tolerances at
+`1e-3`, from `3e-7` down, and 14 at `1e-6`. The error reached `7e-3` at both. A tyre's side force and Coulomb
+friction fail too, by up to `7e-5` and `3e-3`. `BS3` held every one of these within a tolerance. Forces
+that vanish with the speed never failed, in three models at a start and two in mid-run. Smoothing at `1e-3` m/s cured the tyre and the
+friction. A reading of the cause, seen in one step measured: the Jacobian ties `w` to `u`, along which the
+angle is constant, so every stage agrees with it and the two solutions of the error test share the fault.
+
+The probes are in `design/increments/20261228_implicit_fable/studies/singular_slopes/`. A cure for the
+second fault is open in `pending.md`.
+
+**Rejected.**
+- *A second seeded pass a tiny distance away:* it needs a cutoff and unequal shifts, and it throws from
+  `sqrt(-x)` at rest. It cannot part two equal states that are not zero. Under the preference nothing is left
+  for it to cure.
+- *The rule put on the framework's own tag, by methods of ForwardDiff's internals:* two methods cured
+  `atan`, `sqrt` and `acos`, and missed the norm of a static vector and a power. The rest would take more
+  methods on internals.
+- *The rule turned on for every `Dual`, by a method of the same internals:* it changes ForwardDiff for all
+  other code in the session.
+- *A notice when a `Model` is constructed under `Rodas5P` without the preference:* most models never meet
+  such a point, and the warning comes where one does.
+- *A warning where the Jacobian collapses over a step:* with thresholds set beforehand it caught all 30 faulty
+  runs and flagged 22 good ones, at an orifice and at a vane with a lag.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
@@ -31455,6 +31516,7 @@ its step count and its diagnostic cell, and no backend had another use for them.
 [d-602]: #d-602--leave-the-final-snapshots-send-to-the-device-whose-unblock-never-closes-what-it-sends-on
 [d-603]: #d-603--let-a-device-on-one-connection-end-its-own-read-after-its-last-send
 [d-604]: #d-604--hand-a-backend-each-substeps-start-once-and-let-every-attempt-go-from-it
+[d-605]: #d-605--leave-a-singular-slope-to-nansafe_mode-and-to-a-smooth-model-and-repair-no-jacobian
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

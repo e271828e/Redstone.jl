@@ -1,0 +1,48 @@
+nansafe_mode = true
+airspeed lag, parked
+   1e-03 Rodas5P  err  3.5e-09 tol   flows    11721   dual passes    1206
+   1e-03 BS3      err    0.012 tol   flows    23296   dual passes       0
+   1e-06 Rodas5P  err  3.5e-08 tol   flows    29974   dual passes    3401
+   1e-06 BS3      err   0.0053 tol   flows    89506   dual passes       0
+incidence vane atan(w, u), parked
+   1e-03 Rodas5P  err  3.5e-09 tol   flows    11721   dual passes    1206
+   1e-03 BS3      err    0.012 tol   flows    23296   dual passes       0
+   1e-06 Rodas5P  err  3.5e-08 tol   flows    29974   dual passes    3401
+   1e-06 BS3      err   0.0053 tol   flows    89506   dual passes       0
+sensor on sqrt of the clock from 0
+   1e-03 Rodas5P  err  9.9e-09 tol   flows     8875   dual passes     852
+   1e-03 BS3      err    0.046 tol   flows    17748   dual passes       0
+   1e-06 Rodas5P  err  2.7e-06 tol   flows    21684   dual passes    2405
+   1e-06 BS3      err    0.091 tol   flows    44080   dual passes       0
+nansafe_mode = true
+  the same, smooth norm
+   1e-03 Rodas5P  err  3.5e-09 tol   flows    11721   dual passes    1206
+   1e-03 BS3      err     0.13 tol   flows    23295   dual passes       0
+   1e-06 Rodas5P  err  3.5e-08 tol   flows    29974   dual passes    3401
+   1e-06 BS3      err   0.0053 tol   flows    89506   dual passes       0
+flow sensor on an empty tank, sqrt(max(h, 0))
+   1e-03 Rodas5P  err  3.5e-09 tol   flows    11721   dual passes    1206
+   1e-03 BS3      err    0.012 tol   flows    23296   dual passes       0
+   1e-06 Rodas5P  err  3.5e-08 tol   flows    29974   dual passes    3401
+   1e-06 BS3      err   0.0053 tol   flows    89506   dual passes       0
+two vessels at one pressure, orifice, slow
+   1e-03 Rodas5P  err    0.015 tol   flows      810   dual passes     102
+   1e-03 BS3      err    0.043 tol   flows      418   dual passes       0
+   1e-06 Rodas5P  err     0.78 tol   flows     3958   dual passes     408
+   1e-06 BS3      err    0.023 tol   flows     2323   dual passes       0
+nansafe_mode = true
+relative speed, two bodies alike at 10 m/s
+   1e-03 Rodas5P  err  3.5e-09 tol   flows    11721   dual passes    1206
+   1e-03 BS3      err    0.012 tol   flows    23296   dual passes       0
+   1e-06 Rodas5P  err  3.5e-08 tol   flows    29974   dual passes    3401
+   1e-06 BS3      err   0.0053 tol   flows    89506   dual passes       0
+flow sensor on an empty tank, sqrt(h)
+   1e-03 Rodas5P  err  3.5e-09 tol   flows    11721   dual passes    1206
+   1e-03 BS3      err    0.012 tol   flows    23296   dual passes       0
+   1e-06 Rodas5P  err  3.5e-08 tol   flows    29974   dual passes    3401
+   1e-06 BS3      err   0.0053 tol   flows    89506   dual passes       0
+two vessels at one pressure, orifice, K = 100
+   1e-03 Rodas5P  err    0.048 tol   flows     8888   dual passes    1110
+   1e-03 BS3      err     0.63 tol   flows     7630   dual passes       0
+   1e-06 Rodas5P  err    0.001 tol   flows      887   dual passes     109
+   1e-06 BS3      err  0.00013 tol   flows   234010   dual passes       0

@@ -1,0 +1,12 @@
+force -0.1 atan(w, u), not scaled by speed     1e-03 caught 18 missed  0 in vain  0   at δ=1e-10: h 4.5e-04, |J0| 5.0e+08, |J1| 1.1e+02, w/u after the step 1
+force -0.1 atan(w, u), not scaled by speed     1e-06 caught 12 missed  0 in vain  0   at δ=1e-10: h 1.0e-12, |J0| 5.0e+08, |J1| 5.0e+08, w/u after the step 0.989
+force -q̄ atan(w, u), pushed by 1 m/s²          1e-03 caught  0 missed  0 in vain  0   at δ=1e-10: h 1.0e-03, |J0| 1.5e-10, |J1| 6.0e-04, w/u after the step 1e-07
+force -q̄ atan(w, u), pushed by 1 m/s²          1e-06 caught  0 missed  0 in vain  0   at δ=1e-10: h 1.0e-03, |J0| 1.5e-10, |J1| 6.0e-04, w/u after the step 1e-07
+force -q̄ atan(w, u), pushed by 10, gust in w   1e-03 caught  0 missed  0 in vain  0   at δ=1e-10: h 1.0e-04, |J0| 7.7e-10, |J1| 3.0e-03, w/u after the step 7.4e-06
+force -q̄ atan(w, u), pushed by 10, gust in w   1e-06 caught  0 missed  0 in vain  0   at δ=1e-10: h 1.0e-04, |J0| 7.7e-10, |J1| 3.0e-03, w/u after the step 7.4e-06
+vane lag 1e-2 s, force by q̄ and the vane       1e-03 caught  0 missed  0 in vain  3   at δ=1e-10: h 8.1e-10, |J0| 5.0e+11, |J1| 2.4e+10, w/u after the step 0.024
+vane lag 1e-2 s, force by q̄ and the vane       1e-06 caught  0 missed  0 in vain  3   at δ=1e-10: h 1.0e-12, |J0| 5.0e+11, |J1| 5.0e+11, w/u after the step 0.952
+drag norm(v) v and airspeed lag 1e-3 s         1e-03 caught  0 missed  0 in vain  0   at δ=1e-10: h 1.2e-04, |J0| 1.0e+03, |J1| 1.0e+03, w/u after the step 8.16e-07
+drag norm(v) v and airspeed lag 1e-3 s         1e-06 caught  0 missed  0 in vain  0   at δ=1e-10: h 8.0e-06, |J0| 1.0e+03, |J1| 1.0e+03, w/u after the step 1.25e-05
+orifice at nearly one pressure, K = 1          1e-03 caught  0 missed  0 in vain  8   at δ=1e-10: h 1.8e-02, |J0| 5.0e+04, |J1| 1.4e+02, w/u after the step 1
+orifice at nearly one pressure, K = 1          1e-06 caught  0 missed  0 in vain  8   at δ=1e-10: h 4.6e-03, |J0| 5.0e+04, |J1| 1.4e+02, w/u after the step 1

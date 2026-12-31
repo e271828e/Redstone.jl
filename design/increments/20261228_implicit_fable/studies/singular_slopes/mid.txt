@@ -1,0 +1,6 @@
+force -0.1 atan(w, u) once released 1e-03: bad 20 of 25 (3e-07 to 1e-16) worst 6.9e+03 tol at 3e-07, 6.9e-03 absolute; BS3 worst 0.93
+force -0.1 atan(w, u) once released 1e-06: bad 14 of 25 (3e-10 to 1e-16) worst 6.8e+06 tol at 3e-10, 6.8e-03 absolute; BS3 worst 0.79
+force -5q̄ atan(w, u) 1e-03: bad 0 of 25  worst 5.4e-05 tol at 1e-04, 5.6e-11 absolute; BS3 worst 0.035
+force -5q̄ atan(w, u) 1e-06: bad 0 of 25  worst 0.0016 tol at 1e-04, 1.6e-12 absolute; BS3 worst 0.45
+vane lag 1e-2 s, force by q̄ and the vane 1e-03: bad 0 of 25  worst 0.00098 tol at 1e-04, 1.1e-09 absolute; BS3 worst 0.068
+vane lag 1e-2 s, force by q̄ and the vane 1e-06: bad 0 of 25  worst 0.0027 tol at 3e-05, 2.8e-12 absolute; BS3 worst 3.6

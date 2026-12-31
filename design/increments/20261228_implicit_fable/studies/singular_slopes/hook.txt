@@ -1,0 +1,14 @@
+== as built   (nansafe preference: false)
+parked body, lag on norm(v)           Rodas5P 0.001: 0.0261 tol, 39938 f | BS3 0.001: 0.579 tol, 15914 f | Rodas5P 1.0e-6: 0.0496 tol, 40059 f | BS3 1.0e-6: 0.17 tol, 15934 f
+parked body, lag on atan(w, u)        Rodas5P 0.001: 0.0261 tol, 39938 f | BS3 0.001: 0.579 tol, 15914 f | Rodas5P 1.0e-6: 0.0496 tol, 40059 f | BS3 1.0e-6: 0.17 tol, 15934 f
+empty tank, lag on sqrt(level)        Rodas5P 0.001: 0.0261 tol, 39938 f | BS3 0.001: 0.579 tol, 15914 f | Rodas5P 1.0e-6: 0.0496 tol, 40059 f | BS3 1.0e-6: 0.17 tol, 15934 f
+tank filling from empty, same lag     Rodas5P 0.001: 1.31e-5 tol, 223 f | BS3 0.001: 0.0901 tol, 15937 f | Rodas5P 1.0e-6: 7.01e-5 tol, 637 f | BS3 1.0e-6: 0.566 tol, 16338 f
+power law max(x,0)^0.7, same lag      Rodas5P 0.001: 0.0261 tol, 39938 f | BS3 0.001: 0.579 tol, 15914 f | Rodas5P 1.0e-6: 0.0496 tol, 40059 f | BS3 1.0e-6: 0.17 tol, 15934 f
+acos(x) at 1, same lag                Rodas5P 0.001: 0.0261 tol, 39938 f | BS3 0.001: 0.579 tol, 15914 f | Rodas5P 1.0e-6: 0.0496 tol, 40059 f | BS3 1.0e-6: 0.17 tol, 15934 f
+== with the rule on the service tag   (nansafe preference: false)
+parked body, lag on norm(v)           Rodas5P 0.001: 0.0261 tol, 39938 f | BS3 0.001: 0.579 tol, 15914 f | Rodas5P 1.0e-6: 0.0496 tol, 40059 f | BS3 1.0e-6: 0.17 tol, 15934 f
+parked body, lag on atan(w, u)        Rodas5P 0.001: 0.00108 tol, 9 f | BS3 0.001: 0.579 tol, 15914 f | Rodas5P 1.0e-6: 0.00989 tol, 47 f | BS3 1.0e-6: 0.17 tol, 15934 f
+empty tank, lag on sqrt(level)        Rodas5P 0.001: 0.00108 tol, 9 f | BS3 0.001: 0.579 tol, 15914 f | Rodas5P 1.0e-6: 0.00989 tol, 47 f | BS3 1.0e-6: 0.17 tol, 15934 f
+tank filling from empty, same lag     Rodas5P 0.001: 8.01e-6 tol, 238 f | BS3 0.001: 0.0901 tol, 15937 f | Rodas5P 1.0e-6: 7.67e-5 tol, 637 f | BS3 1.0e-6: 0.566 tol, 16338 f
+power law max(x,0)^0.7, same lag      Rodas5P 0.001: 0.0261 tol, 39938 f | BS3 0.001: 0.579 tol, 15914 f | Rodas5P 1.0e-6: 0.0496 tol, 40059 f | BS3 1.0e-6: 0.17 tol, 15934 f
+acos(x) at 1, same lag                Rodas5P 0.001: 0.00108 tol, 9 f | BS3 0.001: 0.579 tol, 15914 f | Rodas5P 1.0e-6: 0.00989 tol, 47 f | BS3 1.0e-6: 0.17 tol, 15934 f

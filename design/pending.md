@@ -186,29 +186,23 @@ may benefit from user feedback first.
   busy for good (§11.4, D-545).
   No interrupt handling is added before then, since the new delivery replaces
   it all.
-- **Slopes that are singular, or nearly so, under `Rodas5P`** (§10.2, §14.10, D-597).
-  One `sqrt` or `norm` at zero makes a whole row of the Jacobian `NaN`. The method reads such
-  partials as zero and warns, and the warning names ForwardDiff's preference `nansafe_mode`. The steps
-  can then be shorter than an explicit method's. A parked body with a fast airspeed lag took
-  173,759 attempts at `reltol = 1e-6`, to 22,566 of `BS3` and 3,808 under the preference.
-  - The candidate evaluates the row again beside the state. One such pass moved every state by a part of
-    its tolerance. It took 3,707 attempts on that body, but it failed two cases that `BS3` runs. An angle
-    of attack `atan(w, u)` from rest ended 5e-4 off at both tolerances tried, without a
-    sign, and `1 - sqrt(level)` from an empty tank threw.
-  - Both failures come from the huge slope found beside the singular point, so a pass needs a cutoff
-    on what it accepts. A second prototype has one, and moves only the states that are exactly zero.
-    It ran both cases right, but it cannot part two equal states that are not zero. It is
-    `design/increments/20261228_implicit_fable/studies/prototype/j8.jl`.
-  - A new pass is judged on those two cases, the parked body, two equal states, and a root input at zero.
-  - A start very near a singular slope, where every partial is finite and huge, belongs to the same study. It
-    too asks which huge slopes to trust, though the cure may be another. At `1e-10` to `1e-14`
-    from the zero of an angle `atan(w, u)`, `Rodas5P` ended up to 15,200 tolerances off without a sign,
-    where `BS3` stayed under two. The method as published does the same. No cure is known
-    (`design/increments/20261228_implicit_fable/studies/conference/near.jl`).
+- **A step of `Rodas5P` that leaves from near a singular slope** (§10.2, D-605). It can miss its tolerance by
+  far without a sign, where a force follows the direction of a velocity and does not vanish with its size. The
+  docstring names the smooth forms that cure it, and nothing in the framework guards it. The error reached
+  `7e-3` at both tolerances tried, where `BS3` held. The probes are in
+  `design/increments/20261228_implicit_fable/studies/singular_slopes/`.
+  - The first candidate takes a step again, shorter, where the Jacobian collapses between the step's start and
+    its end. A flag in vain then costs steps and no trust. It is not measured. The end's Jacobian would be
+    evaluated before the step is accepted, which touches the seam (D-604).
+  - Three costs are judged with it. The end's Jacobian does not serve the next substep across a tick, so a model
+    with one substep a tick pays a second one. The ratio that flags also decides the error left over, and
+    may have to be near 10. A stiff rate that vanishes at a true kink, as a saturation, is flagged each time.
+  - It is judged on `mid.jl`, `tyre.jl` and `sign.jl`, and on a start so near that the step it asks for is
+    under `h_min`.
 - **A fixed-step form of `Rodas5P`** (§10.2, §10.5, D-594). `Rodas5P` is the adaptive implicit method. The
-  form takes one step a tick, with no error test, so its cost is the same whatever the stiffness. It
-  waits for the item on singular slopes, or for a ruling that it refuses a partial that is not finite. Not
-  started. It is a public choice, so it needs a ruling.
+  form takes one step a tick, with no error test, so its cost is the same whatever the stiffness. Not
+  started. It is a public choice, so it needs a ruling, and that ruling says whether it refuses a partial that is
+  not finite.
   - With 10 ms ticks and a fast rate of 1e4 rad/s, `BS3`, the adaptive form and the fixed one cost 698,
     370 and 70 µs per simulated second at 4 states, and 2600, 8148 and 1523 at 48. The machine was
     loaded. The fixed form's end error was 5 to 6 times the adaptive one's. Nothing bounds it, and in a
@@ -218,13 +212,13 @@ may benefit from user feedback first.
     error test. The fixed form has no such test, so its run can diverge. A parked body with an airspeed
     lag of 2 ms reached 1e226 in one second of 10 ms ticks without an error, and one of 1 ms threw
     `NonfiniteState`. Under a smooth `norm` both ran
-    (`design/increments/20261228_implicit_fable/studies/fixed_form/singular_row.jl`).
+    (`design/increments/20261228_implicit_fable/studies/fixed_form/singular_row.jl`), and so they did under
+    ForwardDiff's `nansafe_mode` (`studies/singular_slopes/fixed_form_nansafe.txt` there).
 - **`Rodas5P` at 50 states and more** (§10.2, D-594, D-596). Two steps, the second judged again after
   the first, since cheaper linear algebra moves its break-even. The figures are in
   `design/increments/20261228_implicit_fable/notes_implicit_fable.md`.
   - Sparse or block linear algebra, and a coloured seeding, from the structure the build already
-    has. The colouring changes which states share a seeded pass, and so which partials a singular slope
-    spoils. It is therefore better taken after the item on singular slopes.
+    has.
   - A W-method with one Jacobian per tick, for a dear flow. `ROS34PW2` is the candidate (D-596).
 - **A check for a dependence hidden from the Jacobian** (§10.2, §14.10, D-599). It compares `J·v` with one
   difference of the flow along `v`, and finds a stop-gradient that no declaration shows. How often it

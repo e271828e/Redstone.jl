@@ -1,0 +1,64 @@
+parked norm   τ=0.01
+    fixed    ran, 100 steps, peak |x| 0.03161, final lag state -0.02311
+    adaptive ran, 202 steps, peak |x| 0.03161, final lag state -0.005659
+    BS3      ran, 604 steps, peak |x| 0.03161, final lag state -0.007027
+parked norm   τ=0.002
+    fixed    ran, 100 steps, peak |x| 0.04991, final lag state -0.04982
+    adaptive ran, 406 steps, peak |x| 0.04966, final lag state -0.04185
+    BS3      ran, 1796 steps, peak |x| 0.04967, final lag state -0.04391
+parked norm   τ=0.001
+    fixed    ran, 100 steps, peak |x| 0.05421, final lag state -0.05421
+    adaptive ran, 801 steps, peak |x| 0.05, final lag state -0.04939
+    BS3      ran, 2098 steps, peak |x| 0.05, final lag state -0.04965
+parked norm   τ=0.0001
+    fixed    ran, 100 steps, peak |x| 0.0594, final lag state -0.0594
+    adaptive ran, 1204 steps, peak |x| 0.05, final lag state -0.05
+    BS3      ran, 5433 steps, peak |x| 0.05004, final lag state -0.05003
+parked smooth τ=0.01
+    fixed    ran, 100 steps, peak |x| 0.03161, final lag state -0.0231
+    adaptive ran, 202 steps, peak |x| 0.03161, final lag state -0.005658
+    BS3      ran, 604 steps, peak |x| 0.03161, final lag state -0.007026
+parked smooth τ=0.002
+    fixed    ran, 100 steps, peak |x| 0.04991, final lag state -0.04981
+    adaptive ran, 406 steps, peak |x| 0.04966, final lag state -0.04185
+    BS3      ran, 1796 steps, peak |x| 0.04967, final lag state -0.04391
+parked smooth τ=0.001
+    fixed    ran, 100 steps, peak |x| 0.05421, final lag state -0.05421
+    adaptive ran, 801 steps, peak |x| 0.05, final lag state -0.04939
+    BS3      ran, 2098 steps, peak |x| 0.05, final lag state -0.04965
+parked smooth τ=0.0001
+    fixed    ran, 100 steps, peak |x| 0.0594, final lag state -0.0594
+    adaptive ran, 1204 steps, peak |x| 0.05, final lag state -0.05
+    BS3      ran, 5432 steps, peak |x| 0.05004, final lag state -0.04997
+moving norm   τ=0.01
+    fixed    ran, 100 steps, peak |x| 0.9901, final lag state 0.4794
+    adaptive ran, 204 steps, peak |x| 1, final lag state 0.4981
+    BS3      ran, 216 steps, peak |x| 1, final lag state 0.4981
+moving norm   τ=0.002
+    fixed    ran, 100 steps, peak |x| 1.04, final lag state 0.4507
+    adaptive ran, 233 steps, peak |x| 1.035, final lag state 0.4549
+    BS3      ran, 734 steps, peak |x| 1.035, final lag state 0.4556
+moving norm   τ=0.001
+    fixed    ran, 100 steps, peak |x| 1.084, final lag state 0.446
+    adaptive ran, 418 steps, peak |x| 1.043, final lag state 0.4514
+    BS3      ran, 743 steps, peak |x| 1.043, final lag state 0.4513
+moving norm   τ=0.0001
+    fixed    ran, 100 steps, peak |x| 1.13, final lag state 0.4406
+    adaptive ran, 811 steps, peak |x| 1.049, final lag state 0.45
+    BS3      ran, 4262 steps, peak |x| 1.049, final lag state 0.4509
+moving smooth τ=0.01
+    fixed    ran, 100 steps, peak |x| 0.9901, final lag state 0.4794
+    adaptive ran, 204 steps, peak |x| 1, final lag state 0.4981
+    BS3      ran, 216 steps, peak |x| 1, final lag state 0.4981
+moving smooth τ=0.002
+    fixed    ran, 100 steps, peak |x| 1.04, final lag state 0.4507
+    adaptive ran, 233 steps, peak |x| 1.035, final lag state 0.4549
+    BS3      ran, 734 steps, peak |x| 1.035, final lag state 0.4556
+moving smooth τ=0.001
+    fixed    ran, 100 steps, peak |x| 1.084, final lag state 0.446
+    adaptive ran, 418 steps, peak |x| 1.043, final lag state 0.4514
+    BS3      ran, 743 steps, peak |x| 1.043, final lag state 0.4513
+moving smooth τ=0.0001
+    fixed    ran, 100 steps, peak |x| 1.13, final lag state 0.4406
+    adaptive ran, 811 steps, peak |x| 1.049, final lag state 0.45
+    BS3      ran, 4262 steps, peak |x| 1.049, final lag state 0.4509

@@ -67,7 +67,9 @@ deleted when the guide covers it.
   twice that where every tick moves the fast state by many tolerances, and lower where none does or
   where the model is dear to evaluate. The lower `h_min` that a fast rate times `h_max` past about
   `1e5` needs. The lines of `Project.toml` that set ForwardDiff's `nansafe_mode`, and its
-  `LocalPreferences.toml` form. The guard that misses an overshoot inside a step. A jump in a
+  `LocalPreferences.toml` form, both ignored in silence unless the project names ForwardDiff. The forces
+  to smooth, those that follow the direction of a velocity and do not vanish with its size, as a tyre's
+  or Coulomb friction (D-605). The guard that misses an overshoot inside a step. A jump in a
   forcing, which belongs on a boundary, by a discrete component's output or an event, since a
   comparison with `t` reads the wrong side on one of the two steps that meet there. A pinned output
   that follows the time, which slows the method without a warning. The clock at a Unix time, which

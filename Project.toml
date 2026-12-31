@@ -21,5 +21,6 @@ RedstoneComponentArraysExt = "ComponentArrays"
 
 [compat]
 ComponentArrays = "0.15"
+ForwardDiff = "1.5"
 PrecompileTools = "1"
 julia = "1.13"

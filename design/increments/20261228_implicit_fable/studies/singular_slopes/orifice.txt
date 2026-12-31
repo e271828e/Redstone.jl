@@ -1,0 +1,18 @@
+nansafe false
+orifice          1e-03 Rodas5P  flows      718  x1 1.050000458 x2 1.050000000
+orifice          1e-03 BS3      flows    25800  x1 1.050730356 x2 1.050000000
+orifice          1e-06 Rodas5P  flows     2343  x1 1.050000000 x2 1.050000000
+orifice          1e-06 BS3      flows   788266  x1 1.049999267 x2 1.050000000
+orifice, smooth  1e-03 Rodas5P  flows      420  x1 1.050000000 x2 1.050000000
+orifice, smooth  1e-03 BS3      flows    21737  x1 1.050728827 x2 1.050000000
+orifice, smooth  1e-06 Rodas5P  flows     1758  x1 1.050000000 x2 1.050000000
+orifice, smooth  1e-06 BS3      flows    25453  x1 1.050000246 x2 1.050000000
+nansafe true
+orifice          1e-03 Rodas5P  flows      718  x1 1.050000458 x2 1.050000000
+orifice          1e-03 BS3      flows    25800  x1 1.050730356 x2 1.050000000
+orifice          1e-06 Rodas5P  flows     2343  x1 1.050000000 x2 1.050000000
+orifice          1e-06 BS3      flows   788266  x1 1.049999267 x2 1.050000000
+orifice, smooth  1e-03 Rodas5P  flows      420  x1 1.050000000 x2 1.050000000
+orifice, smooth  1e-03 BS3      flows    21737  x1 1.050728827 x2 1.050000000
+orifice, smooth  1e-06 Rodas5P  flows     1758  x1 1.050000000 x2 1.050000000
+orifice, smooth  1e-06 BS3      flows    25453  x1 1.050000246 x2 1.050000000

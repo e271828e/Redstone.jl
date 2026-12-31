@@ -176,7 +176,7 @@ end
 # --- the service (§14.10) -------------------------------------------------------
 
 # Design: §9.7, §13.1, §13.4, §14.6, §14.10, Appendix B, D-168, D-197, D-213,
-# D-263, D-272, D-274, D-319, D-406, D-507.
+# D-263, D-272, D-274, D-319, D-406, D-507, D-605.
 """
     linearize(model::Model{Float64}, tap_set::Taps; about = nothing,
               t0 = nothing) -> Linearization
@@ -209,6 +209,9 @@ The model is evaluated with dual numbers, at [`ServiceDual`](@ref).
   `ConformanceFailure`.
 - A dependence that a `Pinned` output or [`drop_partials`](@ref) hides
   reads as zero in the Jacobians, with no warning.
+- A function with no finite slope at the operating point, as `norm(v)` at rest, can
+  make a whole row of the Jacobians `NaN`, with no warning. ForwardDiff's preference
+  `nansafe_mode` keeps the finite entries, and [`Rodas5P`](@ref) shows how to set it.
 
 These calls are refused.
 

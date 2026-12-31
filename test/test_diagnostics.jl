@@ -882,10 +882,14 @@ function diagnostics_kind_set()
         rendered = refusal(() -> deployed(anchored()))
         @test endswith(first(split(rendered, '\n')), "with `Absolute` (§9.2)")
         @test occursin("\n    5²  a period, b offset", rendered)
-        # A partial that is not finite names what can cause it, then its two cures in order (§10.2).
+        # A partial that is not finite names what can cause it, then its cures (§10.2, D-605).
         rendered = message(NonfinitePartial("a/b", "v[2]", NaN, 0.14))
         @test occursin("of the state, of an input or of the clock", rendered)
-        @test occursin(r"`nansafe_mode` in your project, or else .*`sqrt\(v⋅v \+ ε²\)` for `norm\(v\)`", rendered)
+        @test occursin(_partial_cures(ForwardDiff.NANSAFE_MODE_ENABLED), rendered)
+        @test occursin(r"`nansafe_mode`, in a project that names ForwardDiff, .* or else write .*`sqrt\(v⋅v \+ ε²\)`",
+                       _partial_cures(false))
+        # Where the preference is on, only the function is left to change.
+        @test startswith(_partial_cures(true), "write the function") && !occursin("nansafe", _partial_cures(true))
         # A label `series` reserves names itself and the three fields (D-474).
         rendered = refusal(() -> series(opened(), reads(t = get_input("", :a))))
         @test startswith(rendered, "the read labeled `t` takes the name of a `Series` field")

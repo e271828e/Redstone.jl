@@ -1917,12 +1917,20 @@ message(d::StepFloor) =
     "the substep from t = $(d.t) spent its attempt budget of $(d.attempts), and its next " *
     "attempt is at the floor, $(d.h) s against h_min = $(d.h_min) s — further floor " *
     "steps are not reported until a step takes none (§10.2)"
+# Design: §10.2, D-605.
+# Read off what ForwardDiff does, since the name of its own flag is internal.
+const _KEEPS_FINITE_PARTIALS = !isnan(ForwardDiff.partials(sqrt(ForwardDiff.Dual(0.0, 1.0, 0.0)), 2))
+"""The cures of a row spoiled by a partial, where ForwardDiff's `nansafe_mode` is on (`nansafe`) or off."""
+_partial_cures(nansafe::Bool) =
+    (nansafe ? "" :
+     "set ForwardDiff's preference `nansafe_mode`, in a project that names ForwardDiff, as the " *
+     "docstring of `Rodas5P` shows, or else ") *
+    "write the function so that it is smooth there, as `sqrt(v⋅v + ε²)` for `norm(v)`"
 message(d::NonfinitePartial) =
     "$(_at_path(d.path)): the derivative of state leaf `$(d.leaf)` has a partial of $(d.value) at " *
     "t = $(d.t), and each such partial of it is read as zero — a function of the state, of an input " *
-    "or of the clock has no finite slope there, and the steps may shorten; set ForwardDiff's " *
-    "preference `nansafe_mode` in your project, or else write the function so that it is smooth " *
-    "there, as `sqrt(v⋅v + ε²)` for `norm(v)`; the next steps with one are not reported " *
+    "or of the clock has no finite slope there, and the steps may shorten; " *
+    "$(_partial_cures(_KEEPS_FINITE_PARTIALS)); the next steps with one are not reported " *
     "until a step has none (§10.2)"
 message(d::DebtReanchor) =
     "the pacer forgave $(d.forgiven) s of debt, past the limit of $DEBT_LIMIT s, and re-anchored at " *

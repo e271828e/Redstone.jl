@@ -453,7 +453,7 @@ struct DP5 <: AbstractAlgorithm
 end
 DP5(; reltol::Real = 1e-3, abstol::Real = 1e-6) = DP5(reltol, abstol)
 
-# Design: §10.2, §10.4, §13.4, §14.10, D-461, D-590, D-594, D-595, D-596, D-597, D-598, D-600.
+# Design: §10.2, §10.4, §13.4, §14.10, D-461, D-590, D-594, D-595, D-596, D-597, D-598, D-600, D-605.
 """
     Rodas5P(; reltol = 1e-3, abstol = 1e-6) -> Rodas5P
 
@@ -481,8 +481,23 @@ The method differentiates the model with dual numbers.
   the steps, and the run warns `NonfinitePartial`. Set ForwardDiff's preference
   `nansafe_mode`, or write a function that is smooth there, as `sqrt(v⋅v + ε²)`.
 
-Start a run at such a point or well away from it. Very close to one, the first
-step can miss the tolerance by far, with no warning.
+These lines in your project's `Project.toml` set the preference, once Julia restarts.
+Julia ignores it in a project that does not name ForwardDiff, in `[deps]` or, as
+here, in `[extras]`.
+
+```toml
+[extras]
+ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
+
+[preferences.ForwardDiff]
+nansafe_mode = true
+```
+
+Smooth a force that follows the direction of a velocity and does not vanish with its
+size, such as a tyre's side force on `atan(w, u)` or the friction `v / norm(v)`. Write
+`atan(w, sqrt(u^2 + ε^2))` and `v / sqrt(v⋅v + ε^2)`. Otherwise a step that leaves from a
+very small velocity can miss the tolerance by far, with no warning. The preference does
+not help there, and in mid-run neither does a tighter tolerance.
 
 A step can pass over a fast overshoot, and a [localized](@ref g-localized) event
 does not see it. Give a shorter [`h_max`](@ref g-h_max) where that matters.

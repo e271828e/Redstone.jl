@@ -426,7 +426,7 @@ end
 # --- the service (§14.8) ---------------------------------------------------------
 
 # Design: §9.4, §13.4, §14.3, §14.5, §14.6, §14.7, §14.8, D-205, D-213, D-318,
-# D-319, D-482, D-509.
+# D-319, D-482, D-509, D-605.
 """
     trim!(model::Model{Float64}, problem::TrimProblem; baseline = set(), t0 = 0,
           backend = LevenbergMarquardt()) -> TrimReport
@@ -447,7 +447,10 @@ The search starts from the guess, moved to the nearest bound where it lies
 outside. It runs apart from the model, with the clock at `t0`. What neither the
 baseline nor the problem sets is at its declared default, as under `init!`, and
 never at the model's current value. The search differentiates the model with dual
-numbers, so every continuous [component](@ref g-component) must accept them. No
+numbers, so every continuous [component](@ref g-component) must accept them. A
+function with no finite slope at the guess, as `sqrt(u^2 + w^2)` at rest, can stall it.
+ForwardDiff's preference `nansafe_mode` prevents that where no decision moves the
+function's argument, and [`Rodas5P`](@ref) shows how to set it. No
 event fires in it and no discrete component runs. The discrete outputs keep the
 values they have at the guess, even where they depend on a decision.
 

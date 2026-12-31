@@ -1,0 +1,42 @@
+nansafe false  norm: converged true, solution (z = -0.024525,)
+TrimReport: converged, committed
+  solver: status converged, 1 iteration, 2 evaluations
+  decision  value
+  z         -0.024525
+  residual  value  tolerance
+  lift      0.0    1.0e-9
+nansafe false  sqrt(u^2+w^2): converged false, solution (z = 0.0,)
+TrimReport: not converged, nothing committed
+  solver: status stalled, 1 iteration, 1 evaluation
+  decision  value
+  z         0.0
+  residual  value  tolerance
+  lift      -9.81  1.0e-9
+nansafe false  smooth: converged true, solution (z = -0.024525,)
+TrimReport: converged, committed
+  solver: status converged, 1 iteration, 2 evaluations
+  decision  value
+  z         -0.024525
+  residual  value  tolerance
+  lift      0.0    1.0e-9
+nansafe true  norm: converged true, solution (z = -0.024525,)
+TrimReport: converged, committed
+  solver: status converged, 1 iteration, 2 evaluations
+  decision  value
+  z         -0.024525
+  residual  value  tolerance
+  lift      0.0    1.0e-9
+nansafe true  sqrt(u^2+w^2): converged true, solution (z = -0.024525,)
+TrimReport: converged, committed
+  solver: status converged, 1 iteration, 2 evaluations
+  decision  value
+  z         -0.024525
+  residual  value  tolerance
+  lift      0.0    1.0e-9
+nansafe true  smooth: converged true, solution (z = -0.024525,)
+TrimReport: converged, committed
+  solver: status converged, 1 iteration, 2 evaluations
+  decision  value
+  z         -0.024525
+  residual  value  tolerance
+  lift      0.0    1.0e-9
