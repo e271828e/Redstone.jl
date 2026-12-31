@@ -44,9 +44,8 @@ function start! end
 # It finds the state buffer and the clock at the substep's start, and may use both as
 # scratch, since the Model rewrites them. A method that proposes nothing must always accept.
 """
-Try a step of length `h` from the start that `open_substep!` kept, write its end state into the
-vector `end_point` returns, and return whether the backend accepts it. `attempts` counts the
-substep's attempts, this one included.
+Try a step of length `h` from the start kept, the last of the substep's `attempts`, write its end
+state into the vector `end_point` returns, and return whether the backend accepts it.
 """
 function attempt! end
 
