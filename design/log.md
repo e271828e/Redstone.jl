@@ -30820,7 +30820,7 @@ its own, `open_substep!(stepper, model)`, and the attempts go from it. The bundl
 
 - The backend keeps the start's state and derivative from the executor's buffers. The call has no
   default.
-- `start!(stepper, model, reach, h_limit)` and `attempt!(stepper, model, h, attempt)` go from the start
+- `start!(stepper, model, reach, h_limit)` and `attempt!(stepper, model, h, attempts)` go from the start
   the backend kept. `attempt!` takes the count of the substep's attempts, its own included.
 - A retry does not evaluate the start again, nor does the first attempt after a starting estimate.
 - Whether the table is fresh is known to the step loop alone.
@@ -30868,8 +30868,8 @@ its step count and its diagnostic cell, and no backend had another use for them.
   substep:* the ordinal still decides when the Jacobian is taken.
 - *The executor in place of the `Model` in the three calls:* it was built and measured. It keeps a backend
   from its owner's deployment and position, which matters only to a backend from outside, and the seam is
-  internal. The partials read as zero could then not be reported from the call, so `open_substep!` returned the partials it had read as
-  zero for the `Model` to report. The executor is an immutable struct of 272 bytes, copied at each call that
+  internal. The partials read as zero could then not be reported in the call, so `open_substep!` returned
+  them for the `Model` to report. The executor is an immutable struct of 272 bytes, copied at each call that
   is not inlined, which made a step of the smallest models about a tenth slower. A mutable struct with
   constant fields took that away and served nothing else.
 - *The `Model` takes the Jacobian before it opens the substep:* it ties the seam to one way of computing it,
