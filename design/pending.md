@@ -99,9 +99,10 @@ item changes what the spec says, the spec edit is part of the item.
 
 ## Unordered
 
-Items with no order among them. Nothing prevents any of them before the
-first release, but each is low priority, additive, and lands without
-breaking user code, and each may benefit from user feedback first.
+Items with no order among them, except where a bullet says what it waits
+for. Nothing else prevents any of them before the first release, but each
+is low priority, additive, and lands without breaking user code, and each
+may benefit from user feedback first.
 
 - **Diagnostic records allocate** (§11.8, D-317). A report copies its
   writer's ring, so a diagnostic reported at every step allocates a record a
@@ -185,24 +186,55 @@ breaking user code, and each may benefit from user feedback first.
   busy for good (§11.4, D-545).
   No interrupt handling is added before then, since the new delivery replaces
   it all.
-- **What the first implicit method leaves open** (§10.2, §14.10, D-594 to D-600). `Rodas5P` is
-  shipped, and each item below is additive. The figures are in
-  `design/increments/20261228_implicit_fable/notes_implicit_fable.md` and in `studies/` beside it.
-  - Sparse or block linear algebra, and a coloured seeding, from the structure the build already
-    has. It is what takes the method to 50 states and more.
-  - A W-method with one Jacobian per tick, for a dear flow. `ROS34PW2` is the candidate (D-596).
-  - A check of `J·v` against one difference of the flow along `v`, which finds a stop-gradient that no
-    declaration shows. How often it warns in vain at a kink is measured first (D-599).
-  - A start very near a singular slope, where every partial is finite and huge. At `1e-10` to `1e-14`
+- **Slopes that are singular, or nearly so, under `Rodas5P`** (§10.2, §14.10, D-597).
+  One `sqrt` or `norm` at zero makes a whole row of the Jacobian `NaN`. The method reads such
+  partials as zero and warns, and the warning names ForwardDiff's preference `nansafe_mode`. The steps
+  can then be shorter than an explicit method's. A parked body with a fast airspeed lag took
+  173,759 attempts at `reltol = 1e-6`, to 22,566 of `BS3` and 3,808 under the preference.
+  - The candidate evaluates the row again beside the state. One such pass moved every state by a part of
+    its tolerance. It took 3,707 attempts on that body, but it failed two cases that `BS3` runs. An angle
+    of attack `atan(w, u)` from rest ended 5e-4 off at both tolerances tried, without a
+    sign, and `1 - sqrt(level)` from an empty tank threw.
+  - Both failures come from the huge slope found beside the singular point, so a pass needs a cutoff
+    on what it accepts. A second prototype has one, and moves only the states that are exactly zero.
+    It ran both cases right, but it cannot part two equal states that are not zero. It is
+    `design/increments/20261228_implicit_fable/studies/prototype/j8.jl`.
+  - A new pass is judged on those two cases, the parked body, two equal states, and a root input at zero.
+  - A start very near a singular slope, where every partial is finite and huge, belongs to the same study. It
+    too asks which huge slopes to trust, though the cure may be another. At `1e-10` to `1e-14`
     from the zero of an angle `atan(w, u)`, `Rodas5P` ended up to 15,200 tolerances off without a sign,
-    where `BS3` stayed under two. The method as published does the same. No cure is known (D-597,
-    `studies/conference/near.jl`).
-  - The attempt budget at a very fast state. At a fast rate times tick period of 1e4 some steps still
-    spend it, under the fivefold shrink too (D-594).
-  - The state that `NonfiniteState` names. The solve spreads a `NaN` over the whole stage, so
-    `_check_finite!` names the first state of the model, where `BS3` and `DP5` name the one at fault.
-    Seen with two uncoupled states, the second of which turns `NaN` in mid-run. The cold review of
-    the stepper seam's second round found it, and it is older (D-594).
+    where `BS3` stayed under two. The method as published does the same. No cure is known
+    (`design/increments/20261228_implicit_fable/studies/conference/near.jl`).
+- **A fixed-step form of `Rodas5P`** (§10.2, §10.5, D-594). `Rodas5P` is the adaptive implicit method. The
+  form takes one step a tick, with no error test, so its cost is the same whatever the stiffness. It
+  waits for the item on singular slopes, or for a ruling that it refuses a partial that is not finite. Not
+  started. It is a public choice, so it needs a ruling.
+  - With 10 ms ticks and a fast rate of 1e4 rad/s, `BS3`, the adaptive form and the fixed one cost 698,
+    370 and 70 µs per simulated second at 4 states, and 2600, 8148 and 1523 at 48. The machine was
+    loaded. The fixed form's end error was 5 to 6 times the adaptive one's. Nothing bounds it, and in a
+    step of 10 ms the form keeps 0.75 of a mode at 350 rad/s without a sign. The figures are in section 8
+    of `design/increments/20261228_implicit_fable/notes_implicit_fable.md`.
+  - A partial that is not finite is read as zero, and the adaptive form pays for that in steps, by its
+    error test. The fixed form has no such test, so its run can diverge. A parked body with an airspeed
+    lag of 2 ms reached 1e226 in one second of 10 ms ticks without an error, and one of 1 ms threw
+    `NonfiniteState`. Under a smooth `norm` both ran
+    (`design/increments/20261228_implicit_fable/studies/fixed_form/singular_row.jl`).
+- **`Rodas5P` at 50 states and more** (§10.2, D-594, D-596). Two steps, the second judged again after
+  the first, since cheaper linear algebra moves its break-even. The figures are in
+  `design/increments/20261228_implicit_fable/notes_implicit_fable.md`.
+  - Sparse or block linear algebra, and a coloured seeding, from the structure the build already
+    has. The colouring changes which states share a seeded pass, and so which partials a singular slope
+    spoils. It is therefore better taken after the item on singular slopes.
+  - A W-method with one Jacobian per tick, for a dear flow. `ROS34PW2` is the candidate (D-596).
+- **A check for a dependence hidden from the Jacobian** (§10.2, §14.10, D-599). It compares `J·v` with one
+  difference of the flow along `v`, and finds a stop-gradient that no declaration shows. How often it
+  warns in vain at a kink is measured first. It must pass over a row with a partial read as zero.
+- **The attempt budget at a very fast state** (§10.2, D-594). At a fast rate times tick period of 1e4 some
+  steps of `Rodas5P` still spend it, under the fivefold shrink too.
+- **The state that `NonfiniteState` names under `Rodas5P`** (§10.2, D-594). The solve spreads a `NaN` over
+  the whole stage, so `_check_finite!` names the first state of the model, where `BS3` and `DP5` name
+  the one at fault. Seen with two uncoupled states, the second of which turns `NaN` in mid-run. The cold
+  review of the stepper seam's second round found it, and it is older.
 - **A component backed by an external library, demonstrated** (§8.2,
   §14.10, D-266). The FFI door of §8.2 is designed and has never been
   exercised. Add to the examples package the twin of one discrete
@@ -221,29 +253,6 @@ breaking user code, and each may benefit from user feedback first.
   could skip the counts where nothing was reported. Not started, and it needs its own
   design and measurement. The figures are in
   `design/increments/20261226_abandoned_device/notes_abandoned_device.md`.
-- **A fixed-step form of `Rodas5P`** (§10.2, §10.5). `Rodas5P` is the adaptive implicit method. The
-  form takes one step a tick,
-  with no error test, so its cost is the same whatever the stiffness. With 10 ms ticks and a fast
-  rate of 1e4 rad/s, `BS3`, the adaptive form and the fixed one cost 698, 370 and 70 µs per simulated second
-  at 4 states, and 2600, 8148 and 1523 at 48. The machine was loaded. The fixed form's end
-  error was 5 to 6 times the adaptive one's. Nothing bounds it, and in a step of 10 ms the form keeps 0.75
-  of a mode at 350 rad/s without a sign. Not started. It is a public choice, so it needs a ruling.
-  The figures are in section 8 of
-  `design/increments/20261228_implicit_fable/notes_implicit_fable.md`.
-- **A better treatment of partials that are not finite under `Rodas5P`** (§10.2, §14.10, D-597).
-  One `sqrt` or `norm` at zero makes a whole row of the Jacobian `NaN`. The method reads such
-  partials as zero and warns, and the warning names ForwardDiff's preference `nansafe_mode`. The steps
-  can then be shorter than an explicit method's. A parked body with a fast airspeed lag took
-  173,759 attempts at `reltol = 1e-6`, to 22,566 of `BS3` and 3,808 under the preference.
-  - The candidate evaluates the row again beside the state. One such pass moved every state by a part of
-    its tolerance. It took 3,707 attempts on that body, but it failed two cases that `BS3` runs. An angle
-    of attack `atan(w, u)` from rest ended 5e-4 off at both tolerances tried, without a
-    sign, and `1 - sqrt(level)` from an empty tank threw.
-  - Both failures come from the huge slope found beside the singular point, so a pass needs a cutoff
-    on what it accepts. A second prototype has one, and moves only the states that are exactly zero.
-    It ran both cases right, but it cannot part two equal states that are not zero. It is
-    `design/increments/20261228_implicit_fable/studies/prototype/j8.jl`.
-  - A new pass is judged on those two cases, the parked body, two equal states, and a root input at zero.
 - **Whether to split the `Model`** (§10.2, D-317, D-534, D-604). One part would be the system, with the
   deployment, the executor and the diagnostics. The other would be its integration, with the stepper and
   the run's position. The scratch models of `trim!` and `linearize` use the first part alone, and have
