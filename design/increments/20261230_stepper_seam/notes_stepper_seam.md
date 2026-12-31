@@ -51,6 +51,38 @@ a repeat on a fresh folder marks it again. The bits must equal master's in every
   round's one accepted survivor is caught too.
 - **The docs** took their second shape in `c41b2b7f`, before the review, which therefore reads code and docs together.
 
+### The figures
+
+`design/tools/bench` on the second Mac, `aaa17548` against `20ad10b3`, two runs, the folder deleted before each.
+Everything after `aaa17548` in `src/` is a comment and a docstring.
+
+| row | run 1, ns | run 2, ns |
+|---|---|---|
+| `small` | 853 to 853 | 854 to 848 |
+| `aircraft` | 574 to 570 | 576 to 573 |
+| `types_1` | 117 to 116 | 116 to 119 |
+| `types_16` | 208 to 207 | 210 to 207 |
+| `types_64` | 691 to 710 | 709 to 732 |
+| `types_300` | 3310 to 3675 * | 3395 to 3436 |
+| `events_20` | 718 to 727 | 712 to 730 |
+
+- No row is marked in both runs, so by the rule none counts. `types_300` was marked in the first alone.
+  `types_64` read 3% slower in both without a mark, so a small loss there is not excluded.
+- The first run is equal in all four models, and no step allocates.
+- `_evaluate_start!` therefore stays without its `@inline`.
+
+### The cold review
+
+It read `5f539dd6`, code and docs, and found no defect in the numerics, the frames or the warnings. The gate passed
+there, 17207 assertions in each of its three runs and 358 in the examples. All five findings are accepted:
+
+- **No test saw the `Model` read `start_point` across a call of the seam.** The vectors that a backend leaves behind
+  still held the right start. The test now spoils them.
+- The comment on the cursor's attempt, `DP5`'s docstring, the walkthrough and one bullet of §10.2 were imprecise.
+
+Its mutants join `mutants_review.py`. Its comparison with the old tree under inputs, cuts, `t*`s, a restore and
+starts that are not finite was equal in all but the evaluation counts.
+
 ### The scratch, to clear after the push
 
 `../Redstone.jl-worktrees/stepper_seam` and `stepper_seam_work`, which holds `master_tree`, the old tree to compare

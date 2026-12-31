@@ -199,6 +199,10 @@ breaking user code, and each may benefit from user feedback first.
     `studies/conference/near.jl`).
   - The attempt budget at a very fast state. At a fast rate times tick period of 1e4 some steps still
     spend it, under the fivefold shrink too (D-594).
+  - The state that `NonfiniteState` names. The solve spreads a `NaN` over the whole stage, so
+    `_check_finite!` names the first state of the model, where `BS3` and `DP5` name the one at fault.
+    Seen with two uncoupled states, the second of which turns `NaN` in mid-run. The cold review of
+    the stepper seam's second round found it, and it is older (D-594).
 - **A component backed by an external library, demonstrated** (§8.2,
   §14.10, D-266). The FFI door of §8.2 is designed and has never been
   exercised. Add to the examples package the twin of one discrete

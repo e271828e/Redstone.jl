@@ -422,8 +422,9 @@ again off the same snapshot and returns `ModelRequestedStop(requester)`
 trail restarts at `:drain`. The phases that follow are `:integrate`, `:arrival`,
 `:validation`, `:trial`, `:project`, `:round`, and `:ticks` where something is
 due. Under an adaptive method a run's first step enters `:start` before
-`:integrate`, for its starting estimate (section 5). Under `Rodas5P` every substep
-enters `:jacobian` after the evaluation of its start and returns to `:integrate`.
+`:integrate`, for its starting estimate (section 5). Under `Rodas5P` a substep whose
+start has a finite derivative enters `:jacobian` right after it, and `:integrate`
+follows. On a run's first step the probe's `:start` comes between them.
 A `StepError`'s cursor names one of them ([§13.4][s13-4]), and its `t_entry` is the
 time the step started from, here `0.07`, whatever `t*` came before the throw.
 
@@ -673,7 +674,7 @@ derivative to the state and to the time. That call copies the state, the clock, 
 inputs and the controller's held cells into a second executor at `ServiceDual`, which
 holds the model's own modes. It seeds the states and then the clock, in groups of eight,
 and evaluates once per group ([D-595][d-595], [D-600][d-600]). `_zero_nonfinite!` puts zero for each
-partial that is not finite and files `NonfinitePartial` ([D-597][d-597]). The phase returns to `:integrate`. Every attempt uses this one
+partial that is not finite and files `NonfinitePartial` ([D-597][d-597]). Every attempt uses this one
 Jacobian, since each starts where the substep did ([D-596][d-596]). The matrix is factored
 once an attempt, and each of the eight stages is solved with it, the last seven after an
 evaluation of their own. A stage that comes out not finite ends the attempt as a

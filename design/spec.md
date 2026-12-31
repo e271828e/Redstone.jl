@@ -7506,8 +7506,8 @@ Four parts of the method are its own.
   in Julia** ([D-594][d-594]), at the model's scalar.
 - **A stage that is not finite ends the attempt, at the strongest shrink** ([D-594][d-594]). A
   singular matrix gives such a stage, and the next length has another matrix. A start
-  whose derivative is not finite is rejected alike. The model's code is then never
-  called at a state that is not finite.
+  whose derivative is not finite is rejected alike, and takes no Jacobian. The model's
+  code is then never called at a state that is not finite.
 - The dense output is the method's own ([§10.4][s10-4]).
 
 **The Jacobian comes from the seeded pass that linearization runs**
