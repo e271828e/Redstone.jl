@@ -7133,7 +7133,7 @@ discontinuity.
 propose(stepper)                    # the length the backend asks for next, or nothing
 open_substep!(stepper, model)       # hands over the substep's start
 start!(stepper, model, reach, h_limit)  # sets a run's first proposal from the model
-attempt!(stepper, model, h, attempt)  # one try at a substep of length h → accepted
+attempt!(stepper, model, h, attempts)  # one try at a substep of length h → accepted
 discontinuity!(stepper)             # the next substep starts at a discontinuity
 start_point(stepper)                # (xₙ, ẋₙ), where the substep started
 end_point(stepper)                  # xₙ₊₁, where the last attempt ended, accepted or not
@@ -7147,15 +7147,20 @@ reset_stepper!(stepper)             # the carried state as bound, at init!
 buffer `ẋₙ`, and the backend keeps both. A substep has one start and may take
 several [attempts](#g-attempt) (tries at the substep, each of which the backend accepts or
 rejects). `start!` and every attempt go from the start the backend kept, and none
-evaluates the model there again. An implicit method takes its Jacobian in this
-call. **It also reports there the partials that it reads as zero** ([D-604][d-604]). A
-probe or a stage that throws later then leaves the report standing.
+evaluates the model there again.
 
-**A backend uses the `Model` for its executor, its evaluation and its diagnostics
-alone** ([D-604][d-604]). The [executor](#g-executor) (the compiled form of the stage
+**In the three calls a backend uses the `Model` for the two buffers, the clock and its
+evaluation alone** ([D-604][d-604]). The [executor](#g-executor) (the compiled form of the stage
 execution order) holds the buffers and the clock. The `Model` passes as arguments
-what a backend needs beyond these, such as the attempt's ordinal. The seam is
-internal, so nothing checks this.
+what a backend needs beyond these, such as the count of the substep's attempts. The
+seam is internal, so nothing checks this.
+
+**A backend evaluates by `evaluate_jacobian!` in `open_substep!`, and by `evaluate!` in
+`start!` and `attempt!`** ([D-604][d-604]). The first gives an implicit method its Jacobian.
+**The framework reports there the partials that it reads as zero** ([D-604][d-604]). A
+probe or a stage that throws later then leaves the report standing. Each evaluation has
+its own phase in the cursor ([§13.4][s13-4]), so either one in the other's place would give
+an error the wrong frame.
 
 **The `Model` shapes every substep's length, and the backend only proposes
 one** ([D-452][d-452]). Before each substep, and after each rejected attempt,

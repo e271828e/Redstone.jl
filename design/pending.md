@@ -244,6 +244,12 @@ breaking user code, and each may benefit from user feedback first.
     It ran both cases right, but it cannot part two equal states that are not zero. It is
     `design/increments/20261228_implicit_fable/studies/prototype/j8.jl`.
   - A new pass is judged on those two cases, the parked body, two equal states, and a root input at zero.
+- **Whether to split the `Model`** (§10.2, D-317, D-534, D-604). One part would be the system, with the
+  deployment, the executor and the diagnostics. The other would be its integration, with the stepper and
+  the run's position. The scratch models of `trim!` and `linearize` use the first part alone, and have
+  `nothing` for a stepper today. An open question, which was never prototyped, and an increment of its own.
+  It would not make the stepper seam's contract any stricter. The analysis is in
+  `design/increments/20261230_stepper_seam/notes_stepper_seam.md`, under the third round.
 
 ## Deviations
 

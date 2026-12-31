@@ -668,9 +668,10 @@ shapes the estimate as it does any proposal. A model at a `Dual` takes the steps
 
 **An implicit attempt.** `Rodas5P`'s `attempt!` in `rosenbrock.jl` takes the place of
 the one above, and the rest of this section holds under it ([§10.2][s10-2], [D-594][d-594]). Its
-`open_substep!` keeps the start as any method's does. It then sets the
-phase to `:jacobian`, and `flow_jacobian!` in `jacobian.jl` computes the partials of the
-derivative to the state and to the time. That call copies the state, the clock, the root
+`open_substep!` keeps the start as any method's does. It then calls
+`evaluate_jacobian!` in `jacobian.jl`, unless the start's derivative is not finite. That
+one sets the phase to `:jacobian`, and `flow_jacobian!` beside it computes the partials of the
+derivative to the state and to the time. The latter copies the state, the clock, the root
 inputs and the controller's held cells into a second executor at `ServiceDual`, which
 holds the model's own modes. It seeds the states and then the clock, in groups of eight,
 and evaluates once per group ([D-595][d-595], [D-600][d-600]). `_zero_nonfinite!` puts zero for each
