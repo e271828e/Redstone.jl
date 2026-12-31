@@ -37,7 +37,7 @@ mutable struct ExecutionCursor
     index::Int       # the RK stage, the event round, the trial ordinal, the evaluation ordinal;
                      # 0 where none applies
     attempt::Int     # the substep's attempt ordinal, from 1 inside `:integrate` and `:jacobian`, 1 under
-                     # `:start` once the backend is handed the start; 0 elsewhere
+                     # `:start` while `open_substep!` runs; 0 elsewhere
     tick::Int        # the tick the boundary walk's gates read (see `_walk`)
 end
 ExecutionCursor() = ExecutionCursor(0, FN_NONE, :drain, 0, 0, OFF_TICK)

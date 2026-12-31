@@ -1,11 +1,16 @@
-# The cold review's mutants of the stepper seam: what the stepper keeps between a start and its
-# attempts, what the start leaves out, and how the partials read as zero are told.
+# The cold reviews' mutants of the stepper seam: what the stepper keeps between a start and its
+# attempts, what the start leaves out, how the partials read as zero are told, what is read across
+# a call of the seam, and what `Rodas5P` does as a substep opens.
 
 SWEPT_OR_NOT = "        _evaluate_start!(model, fresh, starts_run ? :start : :integrate)\n"
 ATTEMPT = "        accepted = attempt!(model.stepper, model, h, attempt)\n"
 RK_KEPT = "    copyto!(x₀, model.executor.xbuf); copyto!(k₁, model.executor.ẋbuf)\n    nothing\n"
 BY_STATE = "    _zero_nonfinite!(model, jacobian.by_state)\n"
 BY_TIME = "    _zero_nonfinite!(model, jacobian.by_time)\n"
+ESTIMATED = ("    start!(stepper, model, reach, Float64(deployment.h_max_start))\n"
+             "    copyto!(executor.xbuf, first(start_point(stepper)))\n")
+REJECTED = "        copyto!(executor.xbuf, first(start_point(model.stepper)))\n"
+JACOBIAN_PHASE = "    cursor.phase, cursor.index = :jacobian, 0\n"
 
 MUTANTS = [
     # what the stepper keeps
@@ -52,4 +57,29 @@ MUTANTS = [
                  "    estimated || return (_zero_nonfinite!(model, jacobian.by_state); _zero_nonfinite!(model, jacobian.by_time))\n"
                  "    map!(_finite_part, jacobian.by_state, jacobian.by_state)\n"
                  "    map!(_finite_part, jacobian.by_time, jacobian.by_time)\n    nothing\n")]),
+
+    # what is read across a call of the seam
+    dict(name="start_read_across_the_estimate", tests=["stepper"],
+         edits=[("src/model.jl", ESTIMATED,
+                 "    x_start = first(start_point(stepper))\n"
+                 "    start!(stepper, model, reach, Float64(deployment.h_max_start))\n"
+                 "    copyto!(executor.xbuf, x_start)\n")]),
+    dict(name="start_read_across_the_attempt", tests=["stepper"],
+         edits=[("src/model.jl", ATTEMPT, "        x_start = first(start_point(model.stepper))\n" + ATTEMPT),
+                ("src/model.jl", REJECTED, "        copyto!(executor.xbuf, x_start)\n")]),
+
+    # what `Rodas5P` does as a substep opens
+    dict(name="nonfinite_start_takes_a_jacobian", tests=["rosenbrock"],
+         edits=[("src/rosenbrock.jl", "    all(isfinite, ẋ₀) || return nothing\n", "")]),
+    dict(name="jacobian_in_the_start_s_phase", tests=["stepper", "rosenbrock"],
+         edits=[("src/rosenbrock.jl", JACOBIAN_PHASE, "    cursor.index = 0\n")]),
+    dict(name="jacobian_passes_counted_on", tests=["stepper", "rosenbrock"],
+         edits=[("src/rosenbrock.jl", JACOBIAN_PHASE, "    cursor.phase = :jacobian\n")]),
+    dict(name="jacobian_clears_the_attempt", tests=["stepper", "rosenbrock"],
+         edits=[("src/rosenbrock.jl", JACOBIAN_PHASE, "    _phase!(cursor, :jacobian)\n")]),
+
+    # an empty state
+    dict(name="empty_state_estimated", tests=["adaptive", "stepper"],
+         edits=[("src/model.jl", "    isempty(executor.xbuf) && return nothing     # D-156\n    (; clock) = executor\n",
+                 "    (; clock) = executor\n")]),
 ]

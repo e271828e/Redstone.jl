@@ -102,7 +102,9 @@ proposes(::Tallied) = false
 # forwarded. Each `dense!` call keeps `θ` and copies of `ẋ₁` and of the end
 # point before it delegates. Under `alternate` the wrapper returns copies of the
 # inner pair and trial, three sets used in turn, so `start_point` and `end_point`
-# return other vectors after each `open_substep!`, `start!` and `attempt!`.
+# return other vectors after each `open_substep!`, `start!` and `attempt!`. It spoils
+# the set it leaves, and an attempt throws where it does not find the start in the
+# state buffer, so a vector read across a call shows.
 struct Recorded{A} <: AbstractAlgorithm
     inner::A
     alternate::Bool
@@ -131,12 +133,14 @@ open_substep!(stepper::RecordedStepper, model::Model) =
 start!(stepper::RecordedStepper, model::Model, reach, h_limit) =
     (start!(stepper.inner, model, reach, h_limit); _alternate!(stepper))
 function attempt!(stepper::RecordedStepper, model::Model, h, attempt::Int)
+    model.executor.xbuf == first(start_point(stepper.inner)) || error("the attempt found another state than the start")
     accepted = attempt!(stepper.inner, model, h, attempt)
     _alternate!(stepper)
     accepted
 end
 function _alternate!(stepper::RecordedStepper)
     if stepper.alternate
+        foreach(left -> fill!(left, NaN), stepper.copies[stepper.turn])
         stepper.turn = mod1(stepper.turn + 1, 3)
         (x₀, ẋ₀, x₁) = stepper.copies[stepper.turn]
         copyto!(x₀, first(start_point(stepper.inner)))
@@ -805,17 +809,21 @@ function test_seam_protocol()
     end
 
     @testset "a backend may return other vectors from start_point and end_point after each call, and starts and localizes bit for bit as one that keeps its own (§10.2, §10.4, D-534, D-604)" begin
+        twins(rig, inner, t_end; kw...) = map((false, true)) do alternate
+            sim = Simulation(rig; kw..., algorithm = Recorded(inner, alternate))
+            init!(sim)
+            run!(sim; t_end)
+            sim
+        end
         for algorithm in (RK4(), BS3())
-            (kept, alternating) = map((false, true)) do alternate
-                sim = Simulation(recharger_stamped(); h_max = 1//10, algorithm = Recorded(algorithm, alternate))
-                init!(sim)
-                run!(sim; t_end = 0.8)
-                sim
-            end
+            (kept, alternating) = twins(recharger_stamped(), algorithm, 0.8; h_max = 1//10)
             @test !isempty(alternating.model.stepper.calls)
             @test isequal(alternating.model.stepper.calls, kept.model.stepper.calls)
             @test modes(alternating, "a") === modes(kept, "a") && modes(alternating, "b") === modes(kept, "b")
             @test same_snapshots(logged_cells(alternating), logged_cells(kept))
         end
+        # A tick that kicks a fast state has attempts rejected.
+        (kept, alternating) = twins(kicked_rig(kick = 1.0), BS3(), 0.1; Δt_base = 1//100, h_max = 1//100)
+        @test same_snapshots(logged_cells(alternating), logged_cells(kept))
     end
 end

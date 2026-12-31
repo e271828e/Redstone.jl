@@ -418,17 +418,17 @@ estimate, an adaptive method.
 
 Pass it as the `algorithm` keyword of [`Deployment`](@ref). It suits the offline
 study of a smooth model at a tight tolerance. After a run's first
-[step](@ref g-step), one accepted at its first [attempt](@ref g-attempt) evaluates
-the model seven times, to four under [`BS3`](@ref). The method therefore pays where
-the tolerance sets the steps, and not where [`h_max`](@ref g-h_max) or the next
-[due instant](@ref g-due-instant) does.
+[step](@ref g-step), one accepted at its first [attempt](@ref g-attempt), with no
+[localized](@ref g-localized) event in it, evaluates the model seven times, to four
+under [`BS3`](@ref). The method therefore pays where the tolerance sets the steps, and
+not where [`h_max`](@ref g-h_max) or the next [due instant](@ref g-due-instant) does.
 
 The step lengths, the tolerances and `land_at` work as `BS3`'s docstring explains,
 the first step's length included. Equal tolerances do not give the two methods
 equal errors. Give a stiff model a short `h_max_start` too, since the estimate can
 make its first step too long.
 
-A [localized](@ref g-localized) event adds an error of its own, which the
+A localized event adds an error of its own, which the
 tolerance does not control. Under a tight one, set the deployment's
 `localization_abstol` too.
 
