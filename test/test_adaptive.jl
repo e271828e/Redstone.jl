@@ -33,12 +33,12 @@ discontinuity!(stepper::WatchedStepper) = discontinuity!(stepper.inner)
 start_point(stepper::WatchedStepper) = start_point(stepper.inner)
 end_point(stepper::WatchedStepper) = end_point(stepper.inner)
 dense!(stepper::WatchedStepper, x̂, ẋ₁, θ::Float64, h′) = dense!(stepper.inner, x̂, ẋ₁, θ, h′)
-function attempt!(stepper::WatchedStepper, model::Model, h, attempt::Int)
+function attempt!(stepper::WatchedStepper, model::Model, h, attempts::Int)
     length(stepper.attempts) ≥ 10_000 && error("the watched backend ran past 10 000 attempts")
     inner, t = stepper.inner, ForwardDiff.value(model.executor.clock.t)
     before = inner.control.memory
     push!(stepper.found, _seconds.(model.executor.xbuf))
-    accepted = attempt!(inner, model, h, attempt)
+    accepted = attempt!(inner, model, h, attempts)
     push!(stepper.attempts, (Float64(ForwardDiff.value(t)), Float64(ForwardDiff.value(h)),
                              accepted, before, inner.control.memory, inner.control.proposal))
     accepted

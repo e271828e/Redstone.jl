@@ -1,7 +1,8 @@
 # The derivatives of a model's flow by its state and by the time, in mid-run (§10.2,
 # §14.10), for a backend that solves with them. It holds the scratch executor at a `Dual`,
-# the copies that keep the scratch in step with the model, and the seeded passes. The
-# backends are `stepper.jl`'s and `rosenbrock.jl`'s.
+# the copies that keep the scratch in step with the model, the seeded passes, and the call
+# that a backend makes, which reads as zero what is not finite and reports it. The backends
+# are `stepper.jl`'s and `rosenbrock.jl`'s.
 
 # Design: §10.2, §14.10, D-595, D-598.
 # A model at a `Dual` nests, and a tag of its own keeps these partials apart from those
@@ -104,4 +105,53 @@ function flow_jacobian!(jacobian::FlowJacobian{T,<:Executor{D}}, executor::Execu
         end
     end
     jacobian
+end
+
+# Design: §10.2, §13.4, D-595, D-596, D-597, D-600, D-604.
+# It leaves the cursor in its own phase, which the Model sets anew before `start!` and before each
+# attempt. A call inside either would frame the evaluations after it as the Jacobian's.
+"""
+Write into `jacobian` the derivatives of the flow at the substep's start, for a backend to solve
+with, zero in place of what is not finite, and report the state of each row that had such a partial.
+"""
+function evaluate_jacobian!(jacobian::FlowJacobian, model::Model)
+    (; executor) = model
+    (; cursor) = executor
+    # not `_phase!`, which would clear the attempt
+    cursor.phase, cursor.index = :jacobian, 0
+    flow_jacobian!(jacobian, executor)
+    _zero_nonfinite!(model, jacobian.by_state)
+    _zero_nonfinite!(model, jacobian.by_time)
+    nothing
+end
+
+# Design: §10.2, D-597.
+# `norm(v)·v` at rest gives `0·Inf`, though its slope is zero. The test of the value alone
+# makes a run at a `Dual` report what its `Float64` twin does.
+"""Put zero for what is not finite in `partials`, a row to a state, and report the row's state."""
+function _zero_nonfinite!(model::Model, partials::VecOrMat)
+    @inbounds for index in eachindex(partials)
+        value = _seconds(partials[index])
+        isfinite(value) || _report_partial!(model, mod1(index, size(partials, 1)), value)
+        partials[index] = _finite_part(partials[index])
+    end
+    nothing
+end
+
+# At a `Dual` the value can be finite and a partial of it not.
+"""`partial` with zero in place of what is not finite in it."""
+_finite_part(partial::Float64) = isfinite(partial) ? partial : 0.0
+_finite_part(partial::ForwardDiff.Dual{Tag}) where {Tag} =
+    isfinite(partial) ?
+    ForwardDiff.Dual{Tag}(_finite_part(ForwardDiff.value(partial)),
+                          ForwardDiff.Partials(map(_finite_part, ForwardDiff.partials(partial).values))) :
+    zero(partial)
+
+# Design: §10.2, §11.8, D-583, D-597.
+# One such partial makes `NaN` of others in its row, so a column can blame a state that has
+# no part in it, and only the row is named. The substeps of a step are one fault.
+@noinline function _report_partial!(model::Model, row::Int, value::Float64)
+    _opens_episode!(model.partial_steps, row, model.steps) || return nothing
+    (path, leaf) = _state_leaf(model, row)
+    report_cell!(model.step_diag, NonfinitePartial(path, leaf, value, _seconds(model.executor.clock.t)))
 end

@@ -5,8 +5,9 @@
 # `model.jl`, and the implicit stepper is `rosenbrock.jl`'s.
 
 # Design: §10.2, D-156, D-452, D-595, D-604.
-# A backend uses the `Model` that `open_substep!`, `start!` and `attempt!` take for its executor,
-# its evaluation and its diagnostics alone. The state is never empty in the three.
+# A backend uses the `Model` that `open_substep!`, `start!` and `attempt!` take for the state and
+# derivative buffers, the clock and its evaluation alone. It evaluates by `evaluate_jacobian!` in
+# `open_substep!` and by `evaluate!` in the other two. The state is never empty in the three.
 abstract type AbstractStepper end
 
 # Design: §10.2, D-442, D-449, D-595.
@@ -23,10 +24,9 @@ method that proposes none.
 """
 function propose end
 
-# Design: §10.2, §10.3, D-447, D-452, D-596, D-597, D-604.
+# Design: §10.2, §10.3, D-447, D-452, D-596, D-604.
 # No default, which would leave an old start in silence. Nothing puts back the state buffer and
-# the clock after it, so it writes neither. A backend that evaluates the model there first enters
-# a phase of its own, and files its warnings before it returns, since a later evaluation can throw.
+# the clock after it, so it writes neither.
 """Keep the substep's start, `(xₙ, ẋₙ)` in the executor's buffers."""
 function open_substep! end
 
@@ -45,7 +45,8 @@ function start! end
 # scratch, since the Model rewrites them. A method that proposes nothing must always accept.
 """
 Try a step of length `h` from the start that `open_substep!` kept, write its end state into the
-vector `end_point` returns, and return whether the backend accepts this `attempt`-th attempt.
+vector `end_point` returns, and return whether the backend accepts it. `attempts` counts the
+substep's attempts, this one included.
 """
 function attempt! end
 
@@ -264,7 +265,7 @@ end
 
 # The first stage is the start's derivative, never the last stage of the step before, since a
 # boundary may move the state or the table (§10.3).
-@generated function attempt!(stepper::RKStepper{A,T,S}, model::Model, h, attempt::Int) where {A,T,S}
+@generated function attempt!(stepper::RKStepper{A,T,S}, model::Model, h, attempts::Int) where {A,T,S}
     (; c, a, b, scale, e) = _tableau(A)
     stages = Expr[]
     for s in 2:S::Int
@@ -279,7 +280,7 @@ end
         t = clock.t
         $(stages...)
         $(e === nothing ? true :
-          :(_decide!(stepper, _seconds(h), _scaled_error(stepper, _seconds(h)), attempt)))
+          :(_decide!(stepper, _seconds(h), _scaled_error(stepper, _seconds(h)), attempts)))
     end
 end
 
@@ -306,14 +307,14 @@ end
 
 # Design: §10.2, D-461, D-589, D-594.
 """
-Accept or reject the attempt of length `h`, the step's `attempt`-th, and set the next
-proposal.
+Accept or reject the attempt of length `h`, the last of the substep's `attempts`, and set
+the next proposal.
 """
-function _decide!(stepper::RungeKuttaStepper{A}, h::Float64, scaled_error::Float64, attempt::Int) where {A}
+function _decide!(stepper::RungeKuttaStepper{A}, h::Float64, scaled_error::Float64, attempts::Int) where {A}
     control = stepper.control
     (; order, pi_error, pi_memory, strongest_from) = _control_constants(A)
     if !isfinite(scaled_error) || scaled_error > 1
-        shrink = isfinite(scaled_error) && attempt < strongest_from ?
+        shrink = isfinite(scaled_error) && attempts < strongest_from ?
                  max(STEP_STRONGEST, STEP_SAFETY * scaled_error^(-1 / order)) : STEP_STRONGEST
         control.proposal = h * shrink
         return false

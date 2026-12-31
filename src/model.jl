@@ -747,15 +747,15 @@ toward `t_limit`, and return the accepted length and end.
         clock.t = t + h
         return h, t_end
     end
-    attempt = 0
+    attempts = 0
     while true
-        attempt += 1
+        attempts += 1
         _phase!(cursor, :integrate, 1)  # §13.4: `evaluate!` counts on from the start, stage 1
-        cursor.attempt = attempt
-        accepted = attempt!(model.stepper, model, h, attempt)
+        cursor.attempt = attempts
+        accepted = attempt!(model.stepper, model, h, attempts)
         # no shorter step is allowed, so the floor's attempt is taken (D-460)
         accepted || (_at_floor(model, h, t, t_limit) &&
-                     (accepted = _report_floor!(model, t, h, attempt, :rejected)))
+                     (accepted = _report_floor!(model, t, h, attempts, :rejected)))
         if accepted
             clock.t = t + h
             xnext = end_point(model.stepper)
@@ -765,9 +765,9 @@ toward `t_limit`, and return the accepted length and end.
         end
         copyto!(executor.xbuf, first(start_point(model.stepper)))
         clock.t = t
-        if attempt == model.deployment.attempt_budget
+        if attempts == model.deployment.attempt_budget
             (h, t_end) = _shaped(model, Float64(model.deployment.h_min), t, t_limit)
-            _report_floor!(model, t, h, attempt, :budget)
+            _report_floor!(model, t, h, attempts, :budget)
         else
             (h, t_end) = _shaped(model, propose(model.stepper), t, t_limit)
         end

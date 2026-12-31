@@ -28,20 +28,14 @@ end
 
 start_point(stepper::RosenbrockStepper) = (stepper.x₀, stepper.ẋ₀)
 
-# Design: §10.2, §13.4, D-594, D-595, D-596, D-597, D-600, D-604.
+# Design: §10.2, D-594, D-596, D-604.
 # A start whose derivative is not finite leaves the last substep's Jacobian in place, which is
 # safe because `attempt!` rejects such a start before it factors.
 function open_substep!(stepper::RosenbrockStepper, model::Model)
     (; x₀, ẋ₀, jacobian) = stepper
-    (; executor) = model
-    (; cursor) = executor
-    copyto!(x₀, executor.xbuf); copyto!(ẋ₀, executor.ẋbuf)
-    all(isfinite, ẋ₀) || return nothing
-    # not `_phase!`, which would clear the attempt
-    cursor.phase, cursor.index = :jacobian, 0
-    flow_jacobian!(jacobian, executor)
-    _zero_nonfinite!(model, jacobian.by_state)
-    _zero_nonfinite!(model, jacobian.by_time)
+    copyto!(x₀, model.executor.xbuf); copyto!(ẋ₀, model.executor.ẋbuf)
+    all(isfinite, ẋ₀) && evaluate_jacobian!(jacobian, model)
+    nothing
 end
 
 # A pass walks no event, no projection and no tick.
@@ -51,7 +45,7 @@ function _compile_chunks!(stepper::RosenbrockStepper)
 end
 
 # Design: §10.2, §14.10, D-594, D-596, D-598, D-600, D-604.
-@generated function attempt!(stepper::RosenbrockStepper{A,T,S}, model::Model, h, attempt::Int) where {A,T,S}
+@generated function attempt!(stepper::RosenbrockStepper{A,T,S}, model::Model, h, attempts::Int) where {A,T,S}
     (; γ, c, a, g, c_t, b) = _tableau(A)
     stages = Expr[]
     for s in 1:S::Int
@@ -64,7 +58,7 @@ end
                 k[$s][i] = $coupled
             end
             _solve!(k[$s], system, pivots)
-            all(isfinite, k[$s]) || return _reject_nonfinite!(stepper, x, k[$s], h, attempt)
+            all(isfinite, k[$s]) || return _reject_nonfinite!(stepper, x, k[$s], h, attempts)
         end)
     end
     quote
@@ -72,11 +66,11 @@ end
         (; by_state, by_time) = jacobian
         x, ẋ, clock = model.executor.xbuf, model.executor.ẋbuf, model.executor.clock
         t, h⁻¹ = clock.t, inv(h)
-        all(isfinite, ẋ₀) || return _reject_nonfinite!(stepper, x₀, ẋ₀, h, attempt)
+        all(isfinite, ẋ₀) || return _reject_nonfinite!(stepper, x₀, ẋ₀, h, attempts)
         _factorize!(_system!(system, by_state, inv(h * $γ)), pivots)
         $(stages...)
         $(_combined(:xnext, b, 1))
-        _decide!(stepper, _seconds(h), _scaled_error(stepper, 1.0), attempt)
+        _decide!(stepper, _seconds(h), _scaled_error(stepper, 1.0), attempts)
     end
 end
 
@@ -85,40 +79,9 @@ end
 # here too, by its first stage. The end takes what is not finite, for the floor's acceptance
 # to refuse.
 """Reject the attempt, whose `stage` from the state `x` is not finite, at the strongest shrink."""
-function _reject_nonfinite!(stepper::RosenbrockStepper, x::Vector, stage::Vector, h, attempt::Int)
+function _reject_nonfinite!(stepper::RosenbrockStepper, x::Vector, stage::Vector, h, attempts::Int)
     stepper.xnext .= x .+ stage
-    _decide!(stepper, _seconds(h), Inf, attempt)
-end
-
-# Design: §10.2, D-597.
-# `norm(v)·v` at rest gives `0·Inf`, though its slope is zero. The test of the value alone
-# makes a run at a `Dual` report what its `Float64` twin does.
-"""Put zero for what is not finite in `partials`, a row to a state, and report the row's state."""
-function _zero_nonfinite!(model::Model, partials::VecOrMat)
-    @inbounds for index in eachindex(partials)
-        value = _seconds(partials[index])
-        isfinite(value) || _report_partial!(model, mod1(index, size(partials, 1)), value)
-        partials[index] = _finite_part(partials[index])
-    end
-    nothing
-end
-
-# At a `Dual` the value can be finite and a partial of it not.
-"""`partial` with zero in place of what is not finite in it."""
-_finite_part(partial::Float64) = isfinite(partial) ? partial : 0.0
-_finite_part(partial::ForwardDiff.Dual{Tag}) where {Tag} =
-    isfinite(partial) ?
-    ForwardDiff.Dual{Tag}(_finite_part(ForwardDiff.value(partial)),
-                          ForwardDiff.Partials(map(_finite_part, ForwardDiff.partials(partial).values))) :
-    zero(partial)
-
-# Design: §10.2, §11.8, D-583, D-597.
-# One such partial makes `NaN` of others in its row, so a column can blame a state that has
-# no part in it, and only the row is named. The substeps of a step are one fault.
-@noinline function _report_partial!(model::Model, row::Int, value::Float64)
-    _opens_episode!(model.partial_steps, row, model.steps) || return nothing
-    (path, leaf) = _state_leaf(model, row)
-    report_cell!(model.step_diag, NonfinitePartial(path, leaf, value, _seconds(model.executor.clock.t)))
+    _decide!(stepper, _seconds(h), Inf, attempts)
 end
 
 # Design: §10.4, D-594.
