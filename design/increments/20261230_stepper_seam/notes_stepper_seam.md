@@ -3,6 +3,100 @@
 The increment was built, reviewed and gated in a first round, up to `ea6f1501`. The user then ruled that its
 plumbing be reworked before any merge, and the second round did that. Read the second round first.
 
+## Handover, 2026-12-31
+
+From `stepper-seam-opus-2` to `stepper-seam-opus-3`. The second round is built, reviewed, timed and gated, and
+**nothing is merged or pushed**. The user questioned its contract after the report. They will decide on one more small
+change in the new session. Nothing of that change is started.
+
+Read in this order: this section, "The user's words", "The second round", then `design/rules/increment_rules.md` and
+`code_rules.md`, and `spec_rules.md` and `log_rules.md` before the docs.
+
+### The state
+
+- The gate passed on `61e7f431`, 17208 assertions in each of three runs and 358 in the examples, with the docs build
+  and the battery. After it only this file moved. No agent and no job is running, and both trees are clean.
+- Master is at `873578ae`, an ancestor of the branch. Its bullet in `pending.md` still says that the rework is owed.
+  The branch retires it. Editing it on master would cost another merge, so it was left.
+- A push would publish the branch's commits and four of master's, of which `e4dbb064` and `e97dac35` are another
+  session's.
+
+### What the user said
+
+- **Asked, and not answered:** the merge into master, the push, and the clearing of the scratch. Then, whether to make
+  the small move below and to give the split below a bullet in `pending.md`. Their last words are "I'll make the
+  final decision in the fresh session". Neither is approved.
+- They noticed that the calls take both the stepper, a field of the `Model`, and the `Model`, and that the contract
+  is loose. Asked which mattered: "It was mainly the loose contract." They added that the tests that pass a stepper
+  other than the model's own "somewhat" justify having both arguments.
+- They asked what one is to do about the Jacobian's warning, as a way to tell who should own it.
+
+### The small move, recommended
+
+The backends use the executor's two buffers, the clock and `evaluate!`. One place goes further, `Rodas5P`'s
+`open_substep!`, which writes the cursor, reads the step count and files a warning. All of it serves the Jacobian. A
+new function takes it over, in `jacobian.jl`, which loads after `model.jl`:
+
+    function evaluate_jacobian!(jacobian::FlowJacobian, model::Model)
+        (; executor) = model
+        executor.cursor.phase, executor.cursor.index = :jacobian, 0     # not `_phase!`, which clears the attempt
+        flow_jacobian!(jacobian, executor)
+        _zero_nonfinite!(model, jacobian.by_state)
+        _zero_nonfinite!(model, jacobian.by_time)
+        nothing
+    end
+
+- `_zero_nonfinite!`, `_finite_part` and `_report_partial!` move with it from `rosenbrock.jl`. The seam's signatures
+  do not change. `open_substep!` keeps the start and calls it where the derivative is finite.
+- **`flow_jacobian!` stays as it is.** It writes what it finds, `NaN` included. `linearize` has its own path, and there a
+  silent zero would be a wrong answer.
+- **The contract** becomes that a backend evaluates the model by `evaluate!` and `evaluate_jacobian!`, and otherwise
+  touches only the two buffers and the clock. Two clauses of `open_substep!`'s go, the phase of its own and the
+  warnings filed before it returns.
+- **Why the framework owns the warning.** The fault is the model's, and so is every cure that the message names:
+  `nansafe_mode`, or a function that is smooth there. Reading it as zero is the policy of any implicit method
+  (D-597). Nothing of it is Rosenbrock's. The message does not name a fourth way, an explicit method, which suits a
+  model that is not stiff. That was said to the user and not proposed as a change.
+- **What it does not do:** enforce anything. The `Model` is still the argument.
+- **What it reaches:** the contract in `stepper.jl`, §10.2 (the call that reports partials, and "A backend uses the
+  `Model` for"), D-604's bullets and its annotation on D-597, the walkthrough's end of section 5, and the text of the
+  mutants on the partials and on the Jacobian's phase in both sets.
+- **Then** the routed tests, the probes, the mutants of the changed code, a review of the change, the timing by the
+  rule below, the gate on the tip and a new report. That the bits and the times stay is expected and not checked.
+
+### The two wider alternatives, analysed and not recommended now
+
+- **The `Executor` as the argument.** It would still let a backend reach the ticks, the events, the modes, the
+  discrete stores and the cursor, so it does not enforce the contract either. The warning's route and the copy of 272
+  bytes come back. Three inline fields make 200 of them, the bodies 96, the activation 56 and the table 48. D-604
+  records why it lost.
+- **A split of the `Model`** into a system (deployment, executor, diagnostic cell, `partial_steps`, `consistent`,
+  `steps`) and its integration (stepper, position, `floor_step`, `claimed`). The line holds by reading, since the
+  boundary code that `trim!` and `linearize` run on scratch models uses the first part alone. Its best argument is
+  those scratches, which are a `Model` with no stepper today. It costs an increment. `model.executor` stands 88 times
+  in `src/` and 253 in `test/`, three documented fields move, and D-317 and D-534 are reworked. It does not enforce
+  the contract. It was never prototyped. The recommendation is a bullet in `pending.md`, as an open question.
+
+### Decisions taken without the user
+
+"The rulings on its prototype" below, and: `_evaluate_start!` without its `@inline`, the public seam's item deleted from
+`roadmap_api_audit.md`, and the bullet in `pending.md` on the state that `NonfiniteState` names under `Rodas5P`. The
+report named the last three. Two remarks of the closing check were left out: that the new test on
+`start_point` needs its three parts, the spoiled vectors, the check of the buffer and a rig that rejects, and that no
+assertion says that this rig rejects.
+
+### Traps
+
+- `on-m4-2` refuses a tree with uncommitted changes. `compare.py` reuses its results, so the folder goes before each
+  run, inside the same command:
+  `for i in 1 2; do rm -rf "$HOME"/.cache/redstone-bench/<old>*-<new>*; python3 design/tools/bench/compare.py <old> <new> first_run step; done`,
+  under `on-m4-2 bash -c`. The two runs took about half an hour.
+- The machine has 16 GB. Two suites side by side take two workers each. No mutants beside a suite.
+- `probe2.jl` ends in an error on both trees, after all that counts, and its log hash is worthless.
+- The bench compares with `20ad10b3`, whose tree is `../stepper_seam_work/master_tree`.
+- The agents of this round answer only the old session.
+- The user has `src/model.jl` of this worktree open in Neovim. Ask before the worktree goes.
+
 ## The user's words
 
 - On 2026-12-30 they approved the shape, the name `open_substep!`, the increment and the retry of decision 8.
@@ -88,7 +182,9 @@ starts that are not finite was equal in all but the evaluation counts.
 ### The scratch, to clear after the push
 
 `../Redstone.jl-worktrees/stepper_seam` and `stepper_seam_work`, which holds `master_tree`, the old tree to compare
-with. The branch. `/private/tmp/claude-501/s/408001470065/scratchpad`. On the second Mac, the folders
+with, and the logs of both rounds. The branch. The two scratchpads
+`/private/tmp/claude-501/s/408001470065/scratchpad` and `/private/tmp/claude-501/s/673611400178/scratchpad`. On the
+second Mac, the folders
 `~/.cache/redstone-bench/20ad10b303-*`. Everything else in those places is other work's.
 
 ## The first round
