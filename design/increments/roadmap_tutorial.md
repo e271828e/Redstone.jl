@@ -287,13 +287,13 @@ functions. The rework's own readings go to its notes.
 **R25. The example's rates are `Relative`.** From chapter 5 on the model
 declares no `Absolute` entry. Today every discrete component has one:
 `autopilot` declares eight anchors and `closed_loop` ten. That teaches
-the form the spec's §8.7 rejects as the default, where an anchor is for a
-rate that is a fact about the modeled system. Two `Absolute` entries of
-one period tick together because the numbers agree. A `Relative` entry
-locks a child to its scope by construction. `pitch_hold` keeps its
-`Absolute(1//50)`: chapter 4 has one device at one rate, and teaches the
-form there. Rejected: retiming the model in the inspector's fixture
-script alone, which would picture a model the tutorial does not build.
+the form the design document's §8.7 rejects as the default, where an anchor is
+for a rate that is a fact about the modeled system. Two `Absolute` entries of
+one period tick together because the numbers agree. A `Relative` entry locks a
+child to its scope by construction. `pitch_hold` keeps its `Absolute(1//50)`:
+chapter 4 has one device at one rate, and teaches the form there. Rejected:
+retiming the model in the inspector's fixture script alone, which would picture
+a model the tutorial does not build.
 
 **R26. The sensing measures everything the cascade reads.** Today only
 `h` passes through `sensing`, and `θ`, `q` and `V` reach the cascade from
@@ -306,16 +306,15 @@ The cascade then runs at three rates, where R4 has two.
 **R27. The root declares no `sample_times`.** `sensing` and `cascade`
 take the default and share the root's grid, so a sensor and its
 controller tick together by construction. The model states no seconds.
-The tick's length is the deployment's `Δt_base`, which by the spec's §9.2
-the deployment must pass, since the model holds unanchored components. The pages therefore pass
-`Δt_base` from chapter 5 on and say why: the model states how the rates
-relate, and the deployment how long a tick is. Rejected: `Absolute` on
-both assemblies at one period, to show the form. They would be two clocks
-that agree by arithmetic, the inspector would color three rates as six,
-and an entry written twice to match is the habit R25 ends. Rejected: one
-anchor on a parent of both, which states seconds in the model on one
-clock, at the cost of a level of hierarchy and of a root that no longer
-shows the loop.
+The tick's length is the deployment's `Δt_base`, which by the design document's
+§9.2 the deployment must pass, since the model holds unanchored components. The
+pages therefore pass `Δt_base` from chapter 5 on and say why: the model states
+how the rates relate, and the deployment how long a tick is. Rejected:
+`Absolute` on both assemblies at one period, to show the form. They would be two
+clocks that agree by arithmetic, the inspector would color three rates as six,
+and an entry written twice to match is the habit R25 ends. Rejected: one anchor
+on a parent of both, which states seconds in the model on one clock, at the cost
+of a level of hierarchy and of a root that no longer shows the loop.
 
 **R28. One constant holds the multipliers, and each entry is written
 out.** `sensing` and `cascade` both read the sensors' multipliers from
@@ -658,7 +657,7 @@ the coordinator's guess, and the user confirmed it on the pilot.
 ### The reader and the voice
 
 1. **The reader is the one "What the tutorial is" names.** They know Julia
-   and control or simulation. They have never opened `spec.md`.
+   and control or simulation. They have never opened `design.md`.
 2. **The page speaks to the reader as "you".** It uses the present tense
    and the active voice.
 3. **Short sentences and plain words.** Few parentheticals and em dashes,

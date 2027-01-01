@@ -1,6 +1,6 @@
 #!/usr/bin/env julia
 #
-# Glossary coverage checker for spec.md (rewrite plan P0.3).
+# Glossary coverage checker for design.md (rewrite plan P0.3).
 #
 # Extracts Appendix D's bold entry terms and, in the default report mode,
 # prints the advisories that are expected to be nonempty before Phase 1 lands:
@@ -20,7 +20,7 @@
 # Usage:  julia design/tools/check_glossary.jl [--strict]
 
 const DESIGN = normpath(joinpath(@__DIR__, ".."))
-const SPEC = joinpath(DESIGN, "spec.md")
+const DOCUMENT = joinpath(DESIGN, "design.md")
 
 # Anchors adjudicated as deliberately unlinked (strict skips them):
 const WHITELIST = Dict(
@@ -49,7 +49,7 @@ const WHITELIST = Dict(
 
 "Split the file at Appendix D. Returns (body, glossary) line vectors."
 function split_at_glossary()
-    lines = readlines(SPEC)
+    lines = readlines(DOCUMENT)
     i = findfirst(startswith("## Appendix D"), lines)
     i === nothing && error("Appendix D heading not found")
     return lines[1:i-1], lines[i:end]

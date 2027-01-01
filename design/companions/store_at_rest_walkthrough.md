@@ -1,13 +1,13 @@
 # A store read at rest is the next tick's state
 
-*A companion explainer, not normative text. The ground truth is `spec.md`
+*A companion explainer, not normative text. The ground truth is `design.md`
 [§10.6][s10-6] (the boundary's order: sweep, then the due `s_update` calls), [§14.5][s14-5]
 (boundary zero and the interval-alignment table), [§12.6][s12-6] (checkpoints and
 `restore!`), [§14.1][s14-1] (a condition is an initial condition) and [§11.2][s11-2] (what a
 snapshot carries), with decisions [D-067][d-067], [D-205][d-205], [D-273][d-273] and [D-274][d-274]. If this
-document and the spec ever disagree, the spec wins. It was written on
-2026-10-20, during the [Appendix A][sA] harvest of the readability rewrite, to
-preserve the answer to one question that took a discussion to settle.*
+document and the design document ever disagree, the design document wins. It was
+written on 2026-10-20, during the [Appendix A][sA] harvest of the readability rewrite,
+to preserve the answer to one question that took a discussion to settle.*
 
 Everything here answers one question. A model's components tick on a base grid,
 `t_k` is the grid's instant `k`, and boundary `k` is the boundary there. The
@@ -258,8 +258,8 @@ This paragraph was not verified against current tool documentation.
 
 [D-273][d-273]'s closing bullet says a scenario from a chosen instant is an authored
 condition "which a checkpoint's read-only view lets the author copy from".
-No such view was built, and the spec never promised one. The copy is by
-`state` on the stopped run, as section 4 says. That is a note for Appendix
+No such view was built, and the design document never promised one. The copy is
+by `state` on the stopped run, as section 4 says. That is a note for Appendix
 B's pass of the readability rewrite, so that the synopsis does not list a
 surface nobody built, and for an annotation on [D-273][d-273].
 
@@ -267,8 +267,8 @@ surface nobody built, and for an annotation on [D-273][d-273].
 
 *Settled in discussion with the owner on 2026-10-20, in enough detail for a
 later session to write the brief from, and ruled the same day as [D-429][d-429], the
-spec sentences landing with it. 7.6 records the owner's answers to the points
-that were open. Section numbers below are this document's.*
+design document sentences landing with it. 7.6 records the owner's answers to
+the points that were open. Section numbers below are this document's.*
 
 ### 7.1 The door
 
@@ -424,7 +424,7 @@ touches existing behavior and must leave boundary zero bit-identical; the
 door, a few lines over the factored pieces; and the trajectory handling,
 which `restore!` lends.
 
-### 7.5 The spec's part
+### 7.5 The design document's part
 
 Docs-commit-first, with one log entry, since a new door with its own
 semantics is a ruling and not a description:
@@ -508,15 +508,15 @@ The brief states them as given; the log entry carries them.
 [d-429]: ../log.md#d-429--write-a-condition-onto-a-stopped-run-through-overlay
 [d-527]: ../log.md#d-527--mark-a-run-opened-at-its-doors-last-write-and-make-the-models-status-a-boolean
 [d-581]: ../log.md#d-581--take-a-checkpoint-wherever-a-run-rests-and-store-no-position-in-it
-[s10-6]: ../spec.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
-[s11-2]: ../spec.md#112-outbound-snapshot-publication
-[s11-5]: ../spec.md#115-inbound-the-input-trace
-[s12-6]: ../spec.md#126-run-lifecycle-and-partial-advance
-[s13-4]: ../spec.md#134-runtime-failures-one-catch-site-an-execution-cursor
-[s14-1]: ../spec.md#141-conditions-are-path-addressed-overlays-on-the-declared-defaults
-[s14-3]: ../spec.md#143-resolution-flatten-validate-convert
-[s14-5]: ../spec.md#145-boundary-zero-an-ordinary-boundary-with-authored-incoming-transitions
-[s14-6]: ../spec.md#146-root-input-totality-the-missing-value-error-and-the-override-combinator
-[s14-8]: ../spec.md#148-the-trim-service-solver-seam-scratch-stores-commit-and-report
-[sA]: ../spec.md#appendix-a-taught-contracts-the-author-facing-index
-[sB]: ../spec.md#appendix-b-api-synopsis-the-entry-points
+[s10-6]: ../design.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
+[s11-2]: ../design.md#112-outbound-snapshot-publication
+[s11-5]: ../design.md#115-inbound-the-input-trace
+[s12-6]: ../design.md#126-run-lifecycle-and-partial-advance
+[s13-4]: ../design.md#134-runtime-failures-one-catch-site-an-execution-cursor
+[s14-1]: ../design.md#141-conditions-are-path-addressed-overlays-on-the-declared-defaults
+[s14-3]: ../design.md#143-resolution-flatten-validate-convert
+[s14-5]: ../design.md#145-boundary-zero-an-ordinary-boundary-with-authored-incoming-transitions
+[s14-6]: ../design.md#146-root-input-totality-the-missing-value-error-and-the-override-combinator
+[s14-8]: ../design.md#148-the-trim-service-solver-seam-scratch-stores-commit-and-report
+[sA]: ../design.md#appendix-a-taught-contracts-the-author-facing-index
+[sB]: ../design.md#appendix-b-api-synopsis-the-entry-points

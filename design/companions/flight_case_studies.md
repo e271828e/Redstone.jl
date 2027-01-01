@@ -4,16 +4,16 @@
 replacement for `FlightCore`, the simulation core of Flight.jl, and these case
 studies read the design against code that existed there: `FlightPhysics`, its
 physics library, and `FlightApps`, its applications. They are evidence rather
-than rules. Where a measurement here and a rule in `spec.md` disagree, the
+than rules. Where a measurement here and a rule in `design.md` disagree, the
 rule wins. The migration they feed is outlined in `migration_outline.md`.*
 
-Section 1 is the `Vehicle` transliteration that validated the spec's [§5][s5].
-Section 2 holds torture tests aimed at the [§5.2][s5-2] interfaces. Section 3
-reads the full C172X demo as a load test on the periphery. Section 4 reads
-today's C172 trim against the stopped-sim services. Section 5 holds the
-Flight.jl evidence behind [§10.2][s10-2]'s choice of fixed-step RK4. The two
-case studies that stand without Flight.jl live in the spec: the staging
-example of [§11.4][s11-4] and the strapdown IMU of [§8.6][s8-6].
+Section 1 is the `Vehicle` transliteration that validated the design document's
+[§5][s5]. Section 2 holds torture tests aimed at the [§5.2][s5-2] interfaces. Section 3 reads
+the full C172X demo as a load test on the periphery. Section 4 reads today's
+C172 trim against the stopped-sim services. Section 5 holds the Flight.jl
+evidence behind [§10.2][s10-2]'s choice of fixed-step RK4. The two case studies that
+stand without Flight.jl live in the design document: the staging example of
+[§11.4][s11-4] and the strapdown IMU of [§8.6][s8-6].
 
 ## 1. `Vehicle` today → this framework
 
@@ -525,39 +525,39 @@ ladder. The items below take the three claims in turn.
 [d-475]: ../log.md#d-475--return-plain-arrays-from-linearize-and-label-them-through-a-componentarrays-extension
 [d-518]: ../log.md#d-518--require-every-leaf-of-a-port-value-and-a-store-value-to-be-isbits
 [d-594]: ../log.md#d-594--ship-rodas5p-a-rosenbrock-method-of-order-54-as-the-implicit-backend-for-stiff-models
-[s10-2]: ../spec.md#102-the-stepper-seam
-[s10-4]: ../spec.md#104-localization-mechanics
-[s10-5]: ../spec.md#105-multi-rate-execution-sweeps-spans-and-the-clock
-[s11]: ../spec.md#11-runtime-periphery-the-data-plane
-[s11-2]: ../spec.md#112-outbound-snapshot-publication
-[s11-3]: ../spec.md#113-inbound-root-inputs-claims-and-the-frozen-roster
-[s11-4]: ../spec.md#114-inbound-per-device-staging-representation-and-the-drain
-[s11-5]: ../spec.md#115-inbound-the-input-trace
-[s11-7]: ../spec.md#117-the-gui-write-path-port-resolution-and-the-staging-contract
-[s12]: ../spec.md#12-runtime-periphery-lifecycle-and-orchestration
-[s12-1]: ../spec.md#121-control-plane
-[s12-3]: ../spec.md#123-the-next-snapshot-wait
-[s12-4]: ../spec.md#124-shutdown-protocol
-[s12-5]: ../spec.md#125-scripts-and-the-mid-run-mutation-doctrine
-[s12-7]: ../spec.md#127-replay-the-trace-re-drives-the-ordinary-loop
-[s14]: ../spec.md#14-stopped-sim-services
-[s14-1]: ../spec.md#141-conditions-are-path-addressed-overlays-on-the-declared-defaults
-[s14-10]: ../spec.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
-[s14-7]: ../spec.md#147-the-trim-problem-namedtuple-decisions-declared-reads-named-residuals
-[s14-8]: ../spec.md#148-the-trim-service-solver-seam-scratch-stores-commit-and-report
-[s14-9]: ../spec.md#149-mounting-problems-as-relocatable-values
-[s2-5]: ../spec.md#25-exclusions-deliberate
-[s3-4]: ../spec.md#34-why-two-tiers-not-one-hybrid-primitive
-[s4-4]: ../spec.md#44-function-valued-signals-environment-access
-[s5]: ../spec.md#5-evaluation-order-and-feedthrough
-[s5-2]: ../spec.md#52-two-stage-outputs-signatures-bundles-and-the-hand-off-laws
-[s5-3]: ../spec.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
-[s5-5]: ../spec.md#55-algebraic-loop-policy-reject-at-build-time
-[s6-1]: ../spec.md#61-connections-and-hierarchy
-[s6-2]: ../spec.md#62-aggregation-explicit-summing-junctions
-[s7-1]: ../spec.md#71-continuous-state-structured-immutable-flat-backing
-[s8-6]: ../spec.md#86-paths-wiring-and-faces
-[s8-8]: ../spec.md#88-computed-connections-and-generic-holding
-[s9-2]: ../spec.md#92-the-build-and-deployment-artifacts
-[s9-6]: ../spec.md#96-stopped-sim-services-as-activation-clients
-[sA]: ../spec.md#appendix-a-taught-contracts-the-author-facing-index
+[s10-2]: ../design.md#102-the-stepper-seam
+[s10-4]: ../design.md#104-localization-mechanics
+[s10-5]: ../design.md#105-multi-rate-execution-sweeps-spans-and-the-clock
+[s11]: ../design.md#11-runtime-periphery-the-data-plane
+[s11-2]: ../design.md#112-outbound-snapshot-publication
+[s11-3]: ../design.md#113-inbound-root-inputs-claims-and-the-frozen-roster
+[s11-4]: ../design.md#114-inbound-per-device-staging-representation-and-the-drain
+[s11-5]: ../design.md#115-inbound-the-input-trace
+[s11-7]: ../design.md#117-the-gui-write-path-port-resolution-and-the-staging-contract
+[s12]: ../design.md#12-runtime-periphery-lifecycle-and-orchestration
+[s12-1]: ../design.md#121-control-plane
+[s12-3]: ../design.md#123-the-next-snapshot-wait
+[s12-4]: ../design.md#124-shutdown-protocol
+[s12-5]: ../design.md#125-scripts-and-the-mid-run-mutation-doctrine
+[s12-7]: ../design.md#127-replay-the-trace-re-drives-the-ordinary-loop
+[s14]: ../design.md#14-stopped-sim-services
+[s14-1]: ../design.md#141-conditions-are-path-addressed-overlays-on-the-declared-defaults
+[s14-10]: ../design.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
+[s14-7]: ../design.md#147-the-trim-problem-namedtuple-decisions-declared-reads-named-residuals
+[s14-8]: ../design.md#148-the-trim-service-solver-seam-scratch-stores-commit-and-report
+[s14-9]: ../design.md#149-mounting-problems-as-relocatable-values
+[s2-5]: ../design.md#25-exclusions-deliberate
+[s3-4]: ../design.md#34-why-two-tiers-not-one-hybrid-primitive
+[s4-4]: ../design.md#44-function-valued-signals-environment-access
+[s5]: ../design.md#5-evaluation-order-and-feedthrough
+[s5-2]: ../design.md#52-two-stage-outputs-signatures-bundles-and-the-hand-off-laws
+[s5-3]: ../design.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
+[s5-5]: ../design.md#55-algebraic-loop-policy-reject-at-build-time
+[s6-1]: ../design.md#61-connections-and-hierarchy
+[s6-2]: ../design.md#62-aggregation-explicit-summing-junctions
+[s7-1]: ../design.md#71-continuous-state-structured-immutable-flat-backing
+[s8-6]: ../design.md#86-paths-wiring-and-faces
+[s8-8]: ../design.md#88-computed-connections-and-generic-holding
+[s9-2]: ../design.md#92-the-build-and-deployment-artifacts
+[s9-6]: ../design.md#96-stopped-sim-services-as-activation-clients
+[sA]: ../design.md#appendix-a-taught-contracts-the-author-facing-index

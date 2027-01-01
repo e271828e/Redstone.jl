@@ -508,7 +508,7 @@ end
 _labelled(prefix, sep, n) = isempty(prefix) ? String(n) : string(prefix, sep, n)
 
 # Design: §8.8, D-251.
-# The checks run in the spec's order, which decides the refusal a call meets.
+# The checks run in the design document's order, which decides the refusal a call meets.
 """The faces in `names` the selection keeps for helper `who`, or a `DiagnosticError`."""
 function _passthrough_faces(who::String, child_path::AbstractString,
                             names::Vector{String}, except_faces::Tuple, only_faces::Tuple, select)

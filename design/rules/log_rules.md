@@ -2,8 +2,8 @@
 
 The rules `log.md` adheres to. Distilled from the brief that
 converted the log's retired table form into entries; consulted whenever an
-entry is added, amended or rewritten. The counterpart of `spec_rules.md`, which
-governs the spec.
+entry is added, amended or rewritten. The counterpart of `design_rules.md`,
+which governs the design document.
 
 The log's purpose sets its style: each entry records a **settled decision**
 and — the reason the file exists — the alternatives considered and rejected,
@@ -21,7 +21,7 @@ history lives in git.
 bare (§5.2, D-037). Where the entry bundles parallel rulings, a headline
 sentence and then one bullet per ruling.
 
-**Spec.** §a.b, §c.d
+**Sections.** §a.b, §c.d
 
 **Rationale.** Why — the recorded reasoning.
 
@@ -53,7 +53,7 @@ external tool's behavior (Simulink/MATLAB/Modelica does X; we do Y; because Z).
   rulings stay in the ruling field, and the reader gets a headline instead of a
   semicolon chain. No history — which review round or finding raised a
   decision belongs to this file's git history, not to the Position.
-- **Spec.** The sections where the decided mechanism lives, sorted and
+- **Sections.** The sections where the decided mechanism lives, sorted and
   deduplicated. Omit the field entirely if there are none.
 - **Rationale.** The recorded reasoning and any adjudication narrative. Where
   an entry records no rationale beyond its rejections (common in early
@@ -66,9 +66,9 @@ external tool's behavior (Simulink/MATLAB/Modelica does X; we do Y; because Z).
 - **Divergence.** Only where the text explicitly contrasts an external tool's
   behavior with ours. External precedent cited *in support* of a decision is
   not divergence — it stays where it is. `FlightCore`, the Flight.jl core the
-  framework began as a replacement for (spec §1), does **not** count as an
-  external tool (ruled 2026-08-14). A contrast with it records how the design
-  got here, so it belongs in Rationale.
+  framework began as a replacement for (§1 of the design document), does **not**
+  count as an external tool (ruled 2026-08-14). A contrast with it records how
+  the design got here, so it belongs in Rationale.
 
 ## Standing rules
 
@@ -79,21 +79,21 @@ external tool's behavior (Simulink/MATLAB/Modelica does X; we do Y; because Z).
 2. **Entries keep the vocabulary of their day.** The D-121/D-122 renames and
    every later one (D-172, D-185–D-187, D-194–D-196, the 2026-08-15
    "generic-holding" / "trial evaluation" renames) apply forward, not
-   backward — a rename sweeps the spec and its companions, never the log — and
-   rewording an old entry into current vocabulary falsifies the record of what
-   was decided in what terms; rule 7 licenses prose rewrites, not vocabulary
-   modernization. The current name is always one spec read away, or in the
-   superseding entry. **Two exceptions.** Citations: every entry, old ones
-   included, cites the CURRENT § numbering — a spec renumbering sweeps the
-   whole log's citations, and the log never double-maps old numbering against
-   new. And a retired style word: when an ordinary word that names no
-   concept of the design is retired from the prose (D-242's "register" and
-   "load-bearing"), the substitution sweeps the log too, under rule 7's
-   audit, because every position survives it verbatim and the old word would
-   otherwise mislead each later reader. A term is never swept, whether or
-   not its concept moves. A term is a name the design gave a concept, with a
-   glossary entry or an entry that decided it, so it was the vocabulary of
-   its day. Its rename applies forward only, and the entries whose argument
+   backward — a rename sweeps the design document and its companions, never the
+   log — and rewording an old entry into current vocabulary falsifies the record
+   of what was decided in what terms; rule 7 licenses prose rewrites, not
+   vocabulary modernization. The current name is always one read of the design
+   document away, or in the superseding entry. **Two exceptions.** Citations:
+   every entry, old ones included, cites the CURRENT § numbering — a renumbering
+   of the design document sweeps the whole log's citations, and the log never
+   double-maps old numbering against new. And a retired style word: when an
+   ordinary word that names no concept of the design is retired from the prose
+   (D-242's "register" and "load-bearing"), the substitution sweeps the log too,
+   under rule 7's audit, because every position survives it verbatim and the old
+   word would otherwise mislead each later reader. A term is never swept,
+   whether or not its concept moves. A term is a name the design gave a concept,
+   with a glossary entry or an entry that decided it, so it was the vocabulary
+   of its day. Its rename applies forward only, and the entries whose argument
    it touches are annotated (D-314, D-448).
 3. **Citations are written bare, then linked mechanically.** Write `§5.2`,
    `Appendix B`, `D-037`, ranges as `D-166–D-168`; run
@@ -103,7 +103,7 @@ external tool's behavior (Simulink/MATLAB/Modelica does X; we do Y; because Z).
    headings and their `**Status.**` lines, so it cannot drift. Do not hand-edit
    it; add the entry and re-run.
 5. **Never resolve doubt by deleting.** Material that looks like it belongs in
-   the spec rather than the log gets flagged, not dropped.
+   the design document rather than the log gets flagged, not dropped.
 6. **The battery is the acceptance test.** `check_refs.jl`, `check_rows.jl`,
    `check_glossary.jl --strict`, `check_bold.jl`, and `linkify.jl` as a no-op
    on re-run. Run `linkify.jl` before `check_refs.jl`. A fresh citation's
@@ -116,7 +116,7 @@ external tool's behavior (Simulink/MATLAB/Modelica does X; we do Y; because Z).
    through the rejections below.` for a Rationale, because the original table
    rows recorded nothing else and the reasoning survives only as the
    rejections. Writing one today means sourcing rationale that was never
-   written, out of the cited spec sections (which state mechanism, not
+   written, out of the cited sections (which state mechanism, not
    reasoning) or out of `framework_design.md`'s git history: historical
    reconstruction, not prose work, and retrofitting under rule 1. If ever
    revisited, first survey which entries have a real documented source; do not
@@ -130,11 +130,11 @@ external tool's behavior (Simulink/MATLAB/Modelica does X; we do Y; because Z).
    admission rule was rewritten so on 2026-10-06. Supersession stays for
    design positions. Policy is written as weighed guidelines, not as gates
    that park work behind preconditions.
-10. **The spec and the latest entry beat an older entry's contrary reading.**
-    When the spec and the latest entry ruling an issue agree, their position
-    wins over an older entry that reads it the other way. The older entry
-    gets an annotation, and a new entry states the position if none does.
-    Such a conflict is not a finding to escalate. Escalate only when a reason
-    against the position holds, such as the latest entry stating the point in
-    passing while older entries argue it. §8.1 and D-267 settled D-146's
-    Rationale so on 2026-10-02, recorded as D-301.
+10. **The design document and the latest entry beat an older entry's contrary
+    reading.** When the design document and the latest entry ruling an issue
+    agree, their position wins over an older entry that reads it the other way.
+    The older entry gets an annotation, and a new entry states the position if
+    none does. Such a conflict is not a finding to escalate. Escalate only when
+    a reason against the position holds, such as the latest entry stating the
+    point in passing while older entries argue it. §8.1 and D-267 settled
+    D-146's Rationale so on 2026-10-02, recorded as D-301.

@@ -1,9 +1,9 @@
-# Spec style guide
+# Design document style guide
 
-The rules `spec.md` is written to. Consulted before editing the spec
-so its style stays consistent across sessions: **rigorous but pedagogical,
-economical but not terse**. Growth in word count is acceptable; a norm buried
-in pedagogy is not.
+The rules `design.md` is written to. Consulted before editing the design
+document so its style stays consistent across sessions: **rigorous but
+pedagogical, economical but not terse**. Growth in word count is acceptable; a
+norm buried in pedagogy is not.
 
 ## Sentences
 
@@ -41,12 +41,12 @@ in pedagogy is not.
   of another entry's term, in that entry's sense, is a link; later mentions
   stay bare, and no gloss follows, since the target entry is the gloss. No
   entry links into D.10, because the docs generator drops that group.
-- **The spec stands without Flight.jl.** Outside the Origins paragraphs of
-  §1, the spec names neither Flight.jl nor its packages, files, types or
-  functions. No sentence argues from them, by likeness or by contrast. A
-  rule says what Redstone does, never what it keeps, drops or replaces. The
-  contrast with FlightCore lives in the log's Rationale, and the evidence in
-  `companions/flight_case_studies.md`.
+- **The design document stands without Flight.jl.** Outside the Origins
+  paragraphs of §1, the design document names neither Flight.jl nor its
+  packages, files, types or functions. No sentence argues from them, by likeness
+  or by contrast. A rule says what Redstone does, never what it keeps, drops or
+  replaces. The contrast with FlightCore lives in the log's Rationale, and the
+  evidence in `companions/flight_case_studies.md`.
 - **An example introduces itself.** A domain object in an example is
   illustrative. Its section says what it is before using it, in terms a
   reader who knows dynamical systems but not aircraft can follow. Write "an
@@ -123,12 +123,12 @@ problem:
   demotes it to a consequence.
 - **Bold weight is measured in words, not spans.** A whole sentence in bold
   where its headline clause would do adds weight and no ruling.
-- **An unmarked sentence settles nothing.** A spec sentence with neither
-  marker nor an entry behind it may describe a shape inherited from
+- **An unmarked sentence settles nothing.** A sentence of the design document
+  with neither marker nor an entry behind it may describe a shape inherited from
   FlightCore. Before ruling by a sentence, find its marker or its entry. If
   neither exists, say so and propose a new ruling with its rejected
-  alternatives. A count, such as "a struct of four fields", is never an
-  argument for where new state lives.
+  alternatives. A count, such as "a struct of four fields", is never an argument
+  for where new state lives.
 
 ## Rationale
 
@@ -145,15 +145,15 @@ problem:
   still reduces to its entry. Every exempt comparative passage must cite its
   entry: the log stays the decision of record, the example its evidence. The
   case studies grounded in Flight.jl live in
-  `companions/flight_case_studies.md`, outside the spec.
+  `companions/flight_case_studies.md`, outside the design document.
 
 ## Content preservation
 
-Style edits never change what the spec norms. Every section rewrite follows the
-claim-inventory procedure: extract normative claims before, verify each survives
-after, diff decision citations and glossary links. When a sentence resists
-rewriting because its meaning is unclear, that is a finding, not an obstacle —
-flag it for discussion instead of guessing.
+Style edits never change what the design document norms. Every section rewrite
+follows the claim-inventory procedure: extract normative claims before, verify
+each survives after, diff decision citations and glossary links. When a sentence
+resists rewriting because its meaning is unclear, that is a finding, not an
+obstacle — flag it for discussion instead of guessing.
 
 ## The battery, and what it does not reach
 
@@ -161,19 +161,19 @@ flag it for discussion instead of guessing.
   (`log_rules.md` rule 6): `check_refs.jl`, `check_rows.jl`,
   `check_glossary.jl --strict`, `check_bold.jl`, and `linkify.jl` as a no-op
   on re-run — after every edit, before every commit.
-- **`§` is reserved for spec citations.** Companions cite their own sections
-  as "section N.N", which is what keeps every `§` in the corpus checkable
-  against the spec's outline.
+- **`§` is reserved for citations of the design document.** Companions cite
+  their own sections as "section N.N", which is what keeps every `§` in the
+  corpus checkable against the design document's outline.
 - **A new file registers in both check tools' rosters** — `ROSTER` in
   `check_refs.jl`, `FILES` in `check_rows.jl` — or its citations are silently
   unchecked. Membership is about being checked, never about living in
   `companions/`: `log.md` and `rules/code_rules.md` are
   both members. `linkify.jl` keeps a third roster, also `ROSTER`, naming the
-  files it rewrites besides `spec.md`: `log.md` and the companions. A file checked but not linkified keeps plain citations, as
-  `rules/code_rules.md` and `pending.md` do. The `.jl` files under `src/`,
-  `ext/`, `test/` and `examples/` need no registration: both tools find them
-  by walking, `sourcefiles` in `slugs.jl`, and check their `§` and `D-nnn`
-  citations.
+  files it rewrites besides `design.md`: `log.md` and the companions. A file
+  checked but not linkified keeps plain citations, as `rules/code_rules.md` and
+  `pending.md` do. The `.jl` files under `src/`, `ext/`, `test/` and `examples/`
+  need no registration: both tools find them by walking, `sourcefiles` in
+  `slugs.jl`, and check their `§` and `D-nnn` citations.
 - **`linkify.jl` owns everything after the `<!-- citation link definitions`
   marker** in a file it rewrites. New text, a new log entry included, goes
   before it.

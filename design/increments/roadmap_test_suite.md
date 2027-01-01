@@ -242,9 +242,9 @@ rule against the bare macro is `test/`'s, where sites read calls of every
 kind. Rejected: a copy of the helpers in `examples/test/utils.jl`, which
 no canary would pin and no user has.
 
-**R23. §9.7 names `@allocated`.** The spec wrote `@ballocated` three times
-there, once as the code block for what CI asserts, where §9.8 already wrote
-`@allocated`. The three now agree with §9.8, as `f4e0b702`. The claim is
+**R23. §9.7 names `@allocated`.** The design document wrote `@ballocated` three
+times there, once as the code block for what CI asserts, where §9.8 already
+wrote `@allocated`. The three now agree with §9.8, as `f4e0b702`. The claim is
 unchanged. `log.md` keeps the name in the entries that decided it.
 
 **R24. The `Dual` loop leaves this arc.** Another session handles it under
@@ -439,11 +439,11 @@ four workers, against 476 to 488 s before the split, and 346 s at six.
 
 R14 to R25 rule the reading, the scope, the method, the form, the
 helpers, one test's reading, the `setup` sites, the examples' form, the
-spec's wording, the `Dual` loop's place and the division. The state is at the section's end. The facts are in the report's
-section 4. The 24
-allocation testsets take 218 s, and 174 s of that is `@ballocated`
-sampling at its default budget. The library's testsets in the report's
-table take 161 s of the 218.
+design document's wording, the `Dual` loop's place and the division. The state
+is at the section's end. The facts are in the report's section 4. The 24
+allocation testsets take 218 s, and 174 s of that is `@ballocated` sampling at
+its default budget. The library's testsets in the report's table take 161 s of
+the 218.
 
 **The sites.** `test/` has 121 `@ballocated` sites, and `examples/test` has
 four more with a BenchmarkTools dependency of its own. Fifteen pass a

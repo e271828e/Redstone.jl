@@ -2,7 +2,7 @@ name: DesignPDF
 on:
   push:
     branches: [master]
-    paths: ['design/spec.md', 'design/log.md', 'design/tools/pdf/**', '.github/workflows/DesignPDF.yml']
+    paths: ['design/design.md', 'design/log.md', 'design/tools/pdf/**', '.github/workflows/DesignPDF.yml']
   workflow_dispatch:
 concurrency:
   # Only the newest build matters: a push cancels the run it supersedes.
@@ -38,12 +38,14 @@ jobs:
           # typst substitutes a missing font with a warning, so check it here
           TYPST_FONT_PATHS="$PWD/fonts" typst fonts | grep -qx 'JetBrainsMono NF'
       - name: Build the PDF
-        run: make -C design/tools/pdf ../../spec-log.pdf
+        run: make -C design/tools/pdf ../../design-log.pdf
       - name: Publish the PDF
         run: |
           tag=design-pdf
-          notes="Built from $GITHUB_SHA. Every push that touches the spec or the log replaces this file."
+          notes="Built from $GITHUB_SHA. Every push that touches the design document or the log replaces this file."
           gh release view "$tag" > /dev/null 2>&1 ||
             gh release create "$tag" --prerelease --title "Design PDF" --notes "$notes"
+          # the README links to the file under this name
+          mv design/design-log.pdf design/spec-log.pdf
           gh release upload "$tag" design/spec-log.pdf --clobber
           gh release edit "$tag" --notes "$notes"

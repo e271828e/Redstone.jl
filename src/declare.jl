@@ -867,10 +867,10 @@ function s_update end
 # `foreign_declarations` compares against.
 """The stage functions, declared by any method on the component's type."""
 const STAGE_FAMILY = Function[y_state, y_feedthrough, x_deriv, s_update, x_projection]
-"""What makes a component a primitive, in the spec's import-list order."""
+"""What makes a component a primitive, in the design document's import-list order."""
 const LEAF_FAMILY = Function[x_init, s_init, m_init, ws_init, u_types, y_types, state_events,
                              STAGE_FAMILY...]
-"""Every declaration, the primitive's first, in the spec's import-list order."""
+"""Every declaration, the primitive's first, in the design document's import-list order."""
 const DECLARATION_FAMILY = Function[LEAF_FAMILY..., local_wires, input_wires, output_wires,
                                     sample_times, transparent_container, stop_reason]
 

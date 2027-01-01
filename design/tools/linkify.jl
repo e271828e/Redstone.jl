@@ -8,10 +8,10 @@
 # only rewrites the visible tokens and regenerates the tables.
 #
 # Two citation classes, one mechanism. Section citations (`§N`, `§N.M`, `§X.N`,
-# `Appendix X`) are owned by spec.md and labelled `s9-4`; decision citations
+# `Appendix X`) are owned by design.md and labelled `s9-4`; decision citations
 # (`D-037`) are owned by log.md and labelled `d-037`.
 # Each label resolves against whichever document owns it — in-file when that is
-# the file being linked (`[s9-4]: #94-…` in the spec, `[d-037]: #d-037--…` in
+# the file being linked (`[s9-4]: #94-…` in the design document, `[d-037]: #d-037--…` in
 # the log), cross-file otherwise (`[d-037]: log.md#d-037--…`, or
 # `../log.md#…` from a companion, since the corpus spans two directories).
 # A range links its endpoints, `D-166–D-168` becoming two links around the dash.
@@ -21,11 +21,11 @@
 # regenerate against the new headings:
 #
 #   1. Convert citations to reference links: bare tokens, legacy inline links
-#      (`[§9.4](#slug)` pointing at the spec) and stale reference links alike
+#      (`[§9.4](#slug)` pointing at the design document) and stale reference links alike
 #      all normalize to `[tok][label]` with the label derived from the token.
 #   2. Regenerate each file's definitions block (only the labels the file uses,
 #      sorted; everything from the marker line to EOF is owned by the block).
-#   3. Regenerate the spec's `## Contents` between the front matter and
+#   3. Regenerate the design document's `## Contents` between the front matter and
 #      `# Part I` (inline links; the TOC is generated wholesale, so its slugs
 #      never rot).
 #   4. Regenerate the decision log's `## Index` from its own entry headings and
@@ -37,7 +37,7 @@
 # in-file links (`[§N](#own-slug)` in a walkthrough citing itself).
 #
 # The walkthroughs cite their own numbered sections, so a bare `§N` in one of
-# them is ambiguous: it may mean the walkthrough's own §N or the spec's. Such
+# them is ambiguous: it may mean the walkthrough's own §N or the design document's. Such
 # tokens are left alone and warned about — the author resolves them by writing
 # an explicit in-file link, which then survives every later run untouched.
 #
@@ -52,10 +52,10 @@ include(joinpath(@__DIR__, "slugs.jl"))
 const DESIGN = normpath(joinpath(@__DIR__, ".."))
 # Every file name below is relative to DESIGN, `companions/` included, so the
 # link targets are computed rather than spelled (`linktarget` in slugs.jl).
-const SPEC = "spec.md"
+const DOCUMENT = "design.md"
 const DECISIONS = "log.md"
 
-# Every file rewritten besides `spec.md`. The rewritten-file roster, not the
+# Every file rewritten besides `design.md`. The rewritten-file roster, not the
 # `companions/` taxonomy — `log.md` is a member.
 # `rules/code_rules.md` and `pending.md` are deliberately
 # absent: they are checked by check_refs.jl and check_rows.jl, but their
@@ -87,7 +87,7 @@ const ROSTER = ["log.md",
                 "companions/time_quantities.md"]
 
 # Companions that cite their own numbered sections (the walkthroughs). Only
-# here is a bare `§N` ambiguous between the file and the spec.
+# here is a bare `§N` ambiguous between the file and the design document.
 const SELF_CITING = ["companions/event_visibility_walkthrough.md",
                      "companions/inbound_periphery_walkthrough.md"]
 
@@ -126,14 +126,14 @@ end
     registry(spechs, loghs) -> Dict{String,Tuple{String,String}}
 
 Every citable label mapped to the document owning its anchor and the anchor's
-slug: `§` sections live in the spec, `D-nnn` entries in the decision log. A
+slug: `§` sections live in the design document, `D-nnn` entries in the decision log. A
 label whose owner is the file being linked resolves in-file, everything else
 across files — which is what lets one definitions block carry both classes.
 """
 function registry(spechs, loghs)
     r = Dict{String,Tuple{String,String}}()
     for (k, slug) in targets(spechs)
-        r["s" * replace(k, "." => "-")] = (SPEC, slug)
+        r["s" * replace(k, "." => "-")] = (DOCUMENT, slug)
     end
     for h in loghs
         m = match(r"^D-(\d+) — ", h.text)
@@ -295,9 +295,9 @@ function reindex!()
     return length(ids)
 end
 
-"Regenerate the spec's `## Contents` between the front matter and `# Part I`."
+"Regenerate the design document's `## Contents` between the front matter and `# Part I`."
 function retoc!(hs)
-    path = joinpath(DESIGN, SPEC)
+    path = joinpath(DESIGN, DOCUMENT)
     lines = readlines(path)
     part1 = findfirst(startswith("# Part I"), lines)
     part1 === nothing && error("`# Part I` not found")
@@ -313,7 +313,7 @@ function retoc!(hs)
     return count(l -> startswith(strip(l), "- ["), block)
 end
 
-hs = headings(joinpath(DESIGN, SPEC))
+hs = headings(joinpath(DESIGN, DOCUMENT))
 loghs = headings(joinpath(DESIGN, DECISIONS))
 reg = registry(hs, loghs)
 dup = collisions(hs)
@@ -325,7 +325,7 @@ println("citable: ", count(l -> startswith(l, "s"), keys(reg)), " sections, ",
 
 println("relink")
 println("  ", rpad("index of $DECISIONS", 42), lpad(reindex!(), 5), " entries")
-println("  ", rpad(SPEC, 42), lpad(first(relink!(SPEC, reg)), 5), " links")
+println("  ", rpad(DOCUMENT, 42), lpad(first(relink!(DOCUMENT, reg)), 5), " links")
 for f in ROSTER
     n, ambiguous = relink!(f, reg;
                            own = f in SELF_CITING ? ownsections(f) : Set{String}())

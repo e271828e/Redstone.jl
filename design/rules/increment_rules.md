@@ -13,11 +13,11 @@ pipeline, which the rest of this file describes.
 
 ## The light path
 
-- **It is for a change that needs a ruling of the user or touches the spec, and
-  whose shape needs no prototype to settle.**
-- Once the user has ruled, the spec, the log, the code and the tests land as
-  one commit, after the routed tests and the docs battery pass. It takes no
-  worktree, no folder and no notes file. The log entry carries the ruling, or
+- **It is for a change that needs a ruling of the user or touches the design
+  document, and whose shape needs no prototype to settle.**
+- Once the user has ruled, the design document, the log, the code and the tests
+  land as one commit, after the routed tests and the docs battery pass. It takes
+  no worktree, no folder and no notes file. The log entry carries the ruling, or
   the commit message where the ruling earns no entry.
 - A cold review follows where the change touches the public API, the run loop
   or more than one layer. It reads the commit as step 4 of the pipeline says,
@@ -35,7 +35,7 @@ pipeline, which the rest of this file describes.
    sentences that state the behaviour, as a log entry's Position does, with
    the reason. It also takes each question left to experiment, with the rule
    that will judge it. The `pending.md` bullet on master names the branch.
-   The spec and the log stay untouched until step 6.
+   The design document and the log stay untouched until step 6.
 2. **The prototype.** A high-tier agent builds the whole increment on the
    branch and passes the routed tests. For each new pin it writes the mutant
    that should turn it red into a set for `design/tools/mutants`, in the
@@ -58,20 +58,20 @@ pipeline, which the rest of this file describes.
 4. **The cold review.** An independent high-tier agent reviews the whole
    increment, with an open mind, its probe scripts outside the tree, and
    "empty is acceptable". It checks what the increment changes against the
-   notes, and the rest against the spec. It runs the gate, and the mutants
-   of its own, in a second set for the same tool. It reads the prototyper's
-   set and its verdicts, and does not run it again.
+   notes, and the rest against the design document. It runs the gate, and the
+   mutants of its own, in a second set for the same tool. It reads the
+   prototyper's set and its verdicts, and does not run it again.
 5. **The fixes.** The coordinator adjudicates the findings, and the
    prototyper, resumed, lands the fixes as one "Fix the <name> increment's
    review findings" commit. A fresh agent does it where the prototyper is
    near its context limit.
 6. **The docs.** Once the code is final, the coordinator, or an agent it
-   launches, writes the spec's passages, the log's entries, the companions
-   and the inventory rows from the notes and the code, and retires the
-   `pending.md` bullet. A decision that fell on the way becomes an item of
+   launches, writes the design document's passages, the log's entries, the
+   companions and the inventory rows from the notes and the code, and retires
+   the `pending.md` bullet. A decision that fell on the way becomes an item of
    its entry's Rejected list, with the evidence. The new `D-nnn` numbers are
-   taken here, and the comments and test names cite them from here on. A hole
-   in the design that the writing exposes goes back to step 5.
+   taken here, and the comments and test names cite them from here on. A hole in
+   the design that the writing exposes goes back to step 5.
 7. **The closing check.** The reviewer, resumed, reads the fixes and the
    docs. A fix of a few lines is read as any other, with its tests' stand-ins
    checked against the real thing. Of the mutants, only the survivors and
@@ -159,9 +159,10 @@ coordinator alone.
 
 ## Scope and counts
 
-- Before renaming a function, grep the spec for it as a bare name, since a
-  name the spec uses is a ruling. The quick start of `README.md` is a component
-  file, so a change to the declaration surface reaches it too.
+- Before renaming a function, grep the design document for it as a bare name,
+  since a name the design document uses is a ruling. The quick start of
+  `README.md` is a component file, so a change to the declaration surface
+  reaches it too.
 - When a ruling states a principle, the same increment greps for its other
   instances, and the reviewer's prompt names the sweep. A `@nospecialize`
   ruling follows the value into every callee that takes it.

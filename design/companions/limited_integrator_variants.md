@@ -1,12 +1,12 @@
 # The limited integrator: the exact-zero defect, the variants weighed, and the two policies
 
-*A companion record, not normative text. The ground truth is `spec.md`
+*A companion record, not normative text. The ground truth is `design.md`
 [§2.3][s2-3] (events and edge semantics), [§10.4][s10-4] (detection policy, the gate form
 and localization), [§10.6][s10-6] (priors and quiescence) and [§13.7][s13-7] (the library),
-with decisions [D-566][d-566] and [D-313][d-313]. If this document and the spec ever
-disagree, the spec wins. It was written on 2026-10-07, when the integrator's
-second detection policy was briefed, to keep the reasoning that found a
-defect in the first shipped form, ruled out every continuous remedy, and
+with decisions [D-566][d-566] and [D-313][d-313]. If this document and the design document ever
+disagree, the design document wins. It was written on 2026-10-07, when the
+integrator's second detection policy was briefed, to keep the reasoning that
+found a defect in the first shipped form, ruled out every continuous remedy, and
 settled on two policies.*
 
 The integrator is the inventory's demonstrator for modes and events
@@ -322,8 +322,8 @@ case, since `u` is already negative when `x` rounds back.
 [d-313]: ../log.md#d-313--admit-a-library-block-by-judgement-against-three-guidelines
 [d-518]: ../log.md#d-518--require-every-leaf-of-a-port-value-and-a-store-value-to-be-isbits
 [d-566]: ../log.md#d-566--declare-an-events-detection-policy-and-hold-its-guard-to-it
-[s10-4]: ../spec.md#104-localization-mechanics
-[s10-6]: ../spec.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
-[s13-5]: ../spec.md#135-termination-is-a-state-not-an-exception
-[s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library
-[s2-3]: ../spec.md#23-events-two-detection-policies
+[s10-4]: ../design.md#104-localization-mechanics
+[s10-6]: ../design.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
+[s13-5]: ../design.md#135-termination-is-a-state-not-an-exception
+[s13-7]: ../design.md#137-tooling-consequences-face-routes-and-the-component-library
+[s2-3]: ../design.md#23-events-two-detection-policies

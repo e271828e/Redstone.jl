@@ -2,7 +2,7 @@
 
 The rules the API docstrings are written to, read before writing or changing
 one, by the agent that does it and by the reviewer that checks it. Like
-`spec_rules.md`, it is not in the check tools' rosters; the `§` marks below
+`design_rules.md`, it is not in the check tools' rosters; the `§` marks below
 are examples of what a docstring must not contain.
 
 ## Scope and reader
@@ -14,7 +14,7 @@ are examples of what a docstring must not contain.
     it. An unexported name's docstring follows the comment rules of
     `code_rules.md`.
 2. **The reader is at `?name` or on the reference page.** They know Julia and
-    hybrid simulation, have never opened `spec.md` or `log.md`, and do
+    hybrid simulation, have never opened `design.md` or `log.md`, and do
     not know what `§12.6` or `D-255` means. Every rule below follows from that
     reader.
 3. **What a docstring may not carry leaves it.** Its citations go to the
@@ -100,7 +100,7 @@ closed(run::Run) = run.termination !== nothing
     `λ₀ = 1e-16` for a constant that holds it. A default with no literal value,
     such as `_no_checks`, is left off the line and stated in the prose.
 16. **A signature that disagrees with Appendix B is a finding against B.** The
-    spec is corrected, and the docstring is never bent to match it.
+    design document is corrected, and the docstring is never bent to match it.
 
 ## The summary sentence
 
@@ -117,9 +117,9 @@ closed(run::Run) = run.termination !== nothing
 
 ## Elaboration
 
-20. **Short paragraphs in the spec's style.** `spec_rules.md`'s sentence
-    rules carry over: one burden per sentence, active voice, topic sentences
-    that state the paragraph's content, no em-dashes, no colon as a
+20. **Short paragraphs in the design document's style.** `design_rules.md`'s
+    sentence rules carry over: one burden per sentence, active voice, topic
+    sentences that state the paragraph's content, no em-dashes, no colon as a
     mid-sentence connector, at most one parenthetical.
 21. **Each paragraph answers one of three questions.** What the call needs,
     what it produces, or what it refuses and with which diagnostic kind, named
@@ -148,10 +148,10 @@ closed(run::Run) = run.termination !== nothing
     [snapshot](@ref g-snapshot)". A docstring is read alone, so each one links
     its own first mentions, the summary included. The page is generated from
     Appendix D and skips its meta-vocabulary group, so a term there, such as
-    "artifact", takes no link. The spec keeps its glosses, since its readers
-    cannot follow a link where a docstring's reader is one link from the page.
-    A link follows the sense, so a word used otherwise than its entry, such as
-    "the log" for Julia's logging, takes none.
+    "artifact", takes no link. The design document keeps its glosses, since its
+    readers cannot follow a link where a docstring's reader is one link from the
+    page. A link follows the sense, so a word used otherwise than its entry,
+    such as "the log" for Julia's logging, takes none.
 26. **A docstring never defines a term inline, and coins none.** The glossary
     carries the definitions, and a term it does not carry is unwound into plain
     words.
@@ -167,11 +167,11 @@ closed(run::Run) = run.termination !== nothing
     "Leaf" names only a leaf of a store, a leaf address or the leaf of a
     condition, never a component.
 29. **No `§`, no `D-nnn`, no FlightCore, no Flight.jl, no companion `*.md`
-    pointer.** A docstring cites neither the spec, the log, the predecessor nor
-    a design file such as `linear_systems.md`. All of it goes to the
-    `# Design:` line.
+    pointer.** A docstring cites neither the design document, the log, the
+    predecessor nor a design file such as `linear_systems.md`. All of it goes to
+    the `# Design:` line.
 30. **`Model` is the type; the authored tree is the component tree or the
-    root.** As in `spec_rules.md`.
+    root.** As in `design_rules.md`.
 31. **A type parameter is named in prose only where the docstring defines
     it, in the sentence that first uses it.** The sentence says which values
     share the type, that it is the component's parameter, and what it may be and

@@ -3,26 +3,26 @@
 One gloss per Appendix D entry, compressed from that entry's own text.
 Column *class*: **A** = applied in the body at section first use (opaque
 coinage); **B** = glossary link alone suffices (near-ordinary or
-domain-standard vocabulary, or core Part-I terms the spec teaches head-on and
-repeats on nearly every page); **—** = entry carries no body link (whitelisted
-in `check_glossary.jl`), gloss recorded for completeness only.
-*n* = body link count, recounted 2026-09-15 at the end of the plain-style rewrite: the
-count of `](#g-…)` links to the anchor in chapters 1–16. The `checkpoint` and
-`trace header` rows were counted on 2026-09-30, after increment 55 added the
-first, rewrote the second and retired `capture` (D-273, D-274). No other row
-was recounted then. The `local wire` row was counted on 2026-10-02, when
-D-303 added the entry, and the `stop request` row on 2026-10-08, when D-316
-replaced `stop_on`'s. The `requester roster` row was counted on 2026-10-19,
-when chapter 13's rewrite added the entry. The twenty rows Appendix D's
-rewrite added were counted on 2026-10-21; no other row was recounted then.
-The `block` row was counted on 2026-10-27, when the entry was added. It
-became the `library component` row on 2026-11-12 and was recounted then, when
-D-453 retired the term. The `step point` row, added on 2026-11-11 by the
-review of increment 91, was removed the same day with its entry (D-449), and
-the `mandatory instant` row was counted then, when D-449 added the entry.
-On 2026-12-27 D-577 and D-578 took out the `frame`, `frame ordinal` and
-`mandatory instant` rows with their entries. They added `due instant`, `episode`,
-`h_max`, `span` and `step / substep`, whose *n* is not counted yet.
+domain-standard vocabulary, or core Part-I terms the design document teaches
+head-on and repeats on nearly every page); **—** = entry carries no body link
+(whitelisted in `check_glossary.jl`), gloss recorded for completeness only. *n*
+= body link count, recounted 2026-09-15 at the end of the plain-style rewrite:
+the count of `](#g-…)` links to the anchor in chapters 1–16. The `checkpoint`
+and `trace header` rows were counted on 2026-09-30, after increment 55 added the
+first, rewrote the second and retired `capture` (D-273, D-274). No other row was
+recounted then. The `local wire` row was counted on 2026-10-02, when D-303 added
+the entry, and the `stop request` row on 2026-10-08, when D-316 replaced
+`stop_on`'s. The `requester roster` row was counted on 2026-10-19, when chapter
+13's rewrite added the entry. The twenty rows Appendix D's rewrite added were
+counted on 2026-10-21; no other row was recounted then. The `block` row was
+counted on 2026-10-27, when the entry was added. It became the
+`library component` row on 2026-11-12 and was recounted then, when D-453 retired
+the term. The `step point` row, added on 2026-11-11 by the review of increment
+91, was removed the same day with its entry (D-449), and the `mandatory instant`
+row was counted then, when D-449 added the entry. On 2026-12-27 D-577 and D-578
+took out the `frame`, `frame ordinal` and `mandatory instant` rows with their
+entries. They added `due instant`, `episode`, `h_max`, `span` and
+`step / substep`, whose *n* is not counted yet.
 
 ## D.1 Component model and declaration layer
 
@@ -257,11 +257,11 @@ On 2026-12-27 D-577 and D-578 took out the `frame`, `frame ordinal` and
 | term | anchor | n | class | gloss |
 |---|---|---|---|---|
 | artifact | g-artifact | 1 | A | an immutable pure function of its inputs |
-| blessed | g-blessed | 5 | A | the spec's marker for a practice it explicitly sanctions |
+| blessed | g-blessed | 5 | A | the design document's marker for a practice it explicitly sanctions |
 | decision entry / `D-nnn` | g-row | 0 | — | a numbered entry of `log.md` |
 | the freeze | g-the-freeze | 2 | A | the roster freeze: `attach!`/`detach!` are stopped-sim operations |
 | guarded addition | g-guarded-addition | 7 | A | a capability the design admits but does not build |
-| normative / index, not a second home | g-normative | 1 | B | the spec norms; its appendices are indices |
+| normative / index, not a second home | g-normative | 1 | B | the design document norms; its appendices are indices |
 | recorded, not built | g-recorded-not-built | 3 | A | a worked-out extension deliberately left unimplemented, its seams named |
 | seam | g-seam | 19 | B | a narrow, named interface kept deliberately thin |
 | state | g-state-single-owner | 1 | A | a value with a single owner, mutated in place |

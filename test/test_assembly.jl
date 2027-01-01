@@ -1151,7 +1151,7 @@ input_wires(::OutputSelectedNothing) = ("in" => "g/e",)
 output_wires(a::OutputSelectedNothing) =
     (output_passthrough(a, "g"; except = ("out",))..., "g/out" => "out")
 
-# §8.8's feed-list idiom, the spec's sketch against the real helpers. An assembly
+# §8.8's feed-list idiom, the design document's sketch against the real helpers. An assembly
 # that feeds some of a child's input faces and passes the rest up would restate
 # the wire list in every `except` tuple — structure kept in two artifacts, the
 # shape §8.1 refuses. Declaration bodies are ordinary code, so the feed list is

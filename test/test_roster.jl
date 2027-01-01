@@ -74,7 +74,7 @@ function test_roster()
         @test isempty(sim.data_plane.roster)                  # none of the six was rostered
     end
 
-    @testset "admission is three checks in spec order (§11.3)" begin
+    @testset "admission is three checks in the design document's order (§11.3)" begin
         sim = Simulation(two_root_inputs(); h_max = 1//10)
         dev = Pad("d1")
         attach!(sim, dev, Enumerated("a"))

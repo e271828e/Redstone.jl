@@ -1,6 +1,6 @@
 #!/usr/bin/env julia
 #
-# Link-set stability checker for one `###` section of spec.md (rewrite plan).
+# Link-set stability checker for one `###` section of design.md (rewrite plan).
 #
 # The rewrite touches a section's prose but must leave its link set alone: the
 # same section citations, decision citations and glossary anchors it cited
@@ -14,7 +14,7 @@
 # citation inside a sketch is still a citation):
 #
 #   - section citations: reference-style labels `[sN-M]` (`[s11-4]`) and the
-#     chapter-level form `[sN]` (`[s10]`), both in use in spec.md;
+#     chapter-level form `[sN]` (`[s10]`), both in use in design.md;
 #   - decision citations: reference-style labels `[d-nnn]` (`[d-179]`);
 #   - glossary anchors: `#g-…` link targets (`(#g-guard)`).
 #
@@ -28,7 +28,7 @@
 # `#`, `##` or `###` heading, exclusive. Lines inside fenced code blocks never
 # end a section: a `# comment` line in a sketch is not a heading.
 #
-# `--file <path>` overrides the file scanned (default: spec.md next to this
+# `--file <path>` overrides the file scanned (default: design.md next to this
 # script) — e.g. to point at a pilot rewrite draft under design/increments/
 # for the same section before it lands.
 #
@@ -38,7 +38,7 @@
 # Exits nonzero (check mode) if any of the three sets changed.
 
 const DESIGN = normpath(joinpath(@__DIR__, ".."))
-const DEFAULT_SPEC = joinpath(DESIGN, "spec.md")
+const DEFAULT_DOCUMENT = joinpath(DESIGN, "design.md")
 
 const SLABEL = r"\[s\d+(?:-\d+)?\]"
 const DLABEL = r"\[d-\d+\]"
@@ -119,7 +119,7 @@ end
 
 function main(args)
     mode, prefix, baseline, file = parse_args(args)
-    path = file === nothing ? DEFAULT_SPEC : file
+    path = file === nothing ? DEFAULT_DOCUMENT : file
     isfile(path) || error("no such file: $path")
     sets = linksets(section_text(path, prefix))
 

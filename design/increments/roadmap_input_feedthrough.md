@@ -5,9 +5,9 @@ What the head of `pending.md`'s work order covers: two renames, landed on
 discussion with the user on 2026-12-02, at tip `af63e0c5`. `pending.md`'s
 bullets carry the state. The prototype came after this file, and its state,
 the rulings R11 to R13 and the figures are
-`20261202_input_mark/notes_input_mark.md`. The design landed in the spec and
-the log as D-500. Section 11 lists the user's rulings R1 to R10, and section
-12 the probes this file owed, which the notes' section 3 answers.
+`20261202_input_mark/notes_input_mark.md`. The design landed in the design
+document and the log as D-500. Section 11 lists the user's rulings R1 to R10,
+and section 12 the probes this file owed, which the notes' section 3 answers.
 
 This file uses the names the renames landed: `y_feedthrough` for
 `y_direct`, and `u_int` for the controllers' state `q`.
@@ -283,19 +283,18 @@ instant would need `v` unmarked.
 ## 9. The two renames
 
 Both landed on 2026-12-02, in the inspector's repo too. The stage's
-rename is D-495, `75e439c6` for the spec and the log and `c47bf32d` for the
-code, the tests, the docs, the examples and the companions. The integral
-term's is `2742f80e` for the companions and the inventory and `ecf2bb74`
-for the library, the tests, the tutorial and the examples. The gate passed
-11225 of 11225 before and after the stage's rename, and the examples 339 of
-339.
+rename is D-495, `75e439c6` for the design document and the log and `c47bf32d`
+for the code, the tests, the docs, the examples and the companions. The integral
+term's is `2742f80e` for the companions and the inventory and `ecf2bb74` for the
+library, the tests, the tutorial and the examples. The gate passed 11225 of
+11225 before and after the stage's rename, and the examples 339 of 339.
 
 What the sweep decided that this section had not stated:
 
 - D-495 annotates D-267 beside D-220. D-267 coined `y_direct`, and its
   Rationale argues the name.
-- The spec's two sentences that quoted the word read "no `feedthrough` in
-  the name", and the bold on the dependence class cites D-495.
+- The design document's two sentences that quoted the word read "no
+  `feedthrough` in the name", and the bold on the dependence class cites D-495.
 - The test fixtures named after the stage follow it,
   `DeadFeedthroughStage` and `ThrowingFeedthrough`. `DirectRequester`
   stays, since its "direct" is a publisher that is not nested.
@@ -304,8 +303,8 @@ What the sweep decided that this section had not stated:
   `7137d984` the core no longer takes the base tick from the frame. Its
   closed loop now passes `Δt_base`, and every number its companion quotes
   is unchanged.
-- The spec's code lines that the longer name pushes past 80 columns stay
-  long, as many already were.
+- The design document's code lines that the longer name pushes past 80 columns
+  stay long, as many already were.
 - `LQRTracker`'s docstring writes its bare state `u_int` in its formulas,
   as `lqr_tracker.md` does. Its store is unchanged.
 - The formulas write the derivative `u̇_int` and the update `u_int⁺`, and
@@ -320,7 +319,7 @@ What the sweep decided that this section had not stated:
   only once the core is pushed, so the core is pushed first.
   `RedstoneInspector.jl/design/roadmap.md` holds its entry.
 
-## 10. What the spec, the log and the records owe the mark
+## 10. What the design document, the log and the records owe the mark
 
 - §5.2: "no dependency annotations anywhere" gains its one exception, and
   the bundle law's row for `u` says what `y_feedthrough` receives.

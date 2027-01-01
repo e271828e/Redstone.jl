@@ -341,9 +341,9 @@ function discrete_rate_fold()
               paths(opaque.model.deployment.build.structure) == ["kids/a", "kids/b"]
     end
 
-    # The schedule the fold produces: the spec's own worked example, and the
+    # The schedule the fold produces: the design document's own worked example, and the
     # hyperperiod it lays out.
-    @testset "the worked example compiles to the spec's pairs (§9.2)" begin
+    @testset "the worked example compiles to the design document's pairs (§9.2)" begin
         # Three discrete components under two scopes, deployed at Δt_base = 2 ms:
         # inner (1, 0), outer (5, 2), gnss (10, 0) — §9.2's table, exactly.
         sim = Simulation(MultiRate(); h_max = 1//500, Δt_base = 1//500)
@@ -363,7 +363,7 @@ function discrete_rate_fold()
     @testset "the hyperperiod chart is readable off the cells (§6.3)" begin
         # The ramp makes every sample carry its acquisition time (1 + t), so each
         # cell says when its owner last ticked — the chart's dots, and the
-        # deterministic aging of the stagger, in the spec's own numbers.
+        # deterministic aging of the stagger, in the design document's own numbers.
         sim = Simulation(MultiRate(); h_max = 1//500, Δt_base = 1//500)
         init!(sim)                                       # boundary zero: Φ₀ = 0 is due
         @test signal(sim, "fcs/inner", :out) == 1.0

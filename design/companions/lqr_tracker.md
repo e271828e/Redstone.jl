@@ -1,13 +1,13 @@
 # The LQR tracker: the law, the cascade and the two tiers
 
-*A companion record, not normative text. The ground truth is `spec.md`
+*A companion record, not normative text. The ground truth is `design.md`
 [§13.7][s13-7] (the library), [§5.3][s5-3] and [§5.4][s5-4] (feedthrough and artificial loops), [§7.3][s7-3]
 (the discrete store), [§14.8][s14-8] (trim) and [§14.10][s14-10] (linearization), with decisions
-[D-313][d-313] and [D-383][d-383]. If this document and the spec ever disagree, the spec wins.
-It was written on 2026-10-14, when the tracker was admitted to the library,
-to keep the derivation the tracker implements, the cascade architecture it
-serves, and the reasoning that chose what the tracker carries and what it
-leaves to the design script.*
+[D-313][d-313] and [D-383][d-383]. If this document and the design document ever disagree, the
+design document wins. It was written on 2026-10-14, when the tracker was
+admitted to the library, to keep the derivation the tracker implements, the
+cascade architecture it serves, and the reasoning that chose what the tracker
+carries and what it leaves to the design script.*
 
 The tracker descends from the `LQR` model of Flight.jl's FlightPhysics and the
 notes written for it. The law is the same. What the framework replaces is
@@ -435,13 +435,13 @@ and the vector PID's `Ki` is componentwise.
 [d-500]: ../log.md#d-500--mark-an-input-that-no-output-stage-reads-with-nofeedthroughp
 [d-515]: ../log.md#d-515--publish-the-discrete-controllers-saturation-code-from-stage-2-off-the-ticks-own-command
 [d-554]: ../log.md#d-554--take-a-controllers-saturation-engaged-and-v-as-ordinary-parameters
-[s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library
-[s14-10]: ../spec.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
-[s14-8]: ../spec.md#148-the-trim-service-solver-seam-scratch-stores-commit-and-report
-[s2-3]: ../spec.md#23-events-two-detection-policies
-[s5-3]: ../spec.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
-[s5-4]: ../spec.md#54-artificial-loops-and-the-escape-hatch
-[s6-3]: ../spec.md#63-rates-down-the-hierarchy
-[s7-3]: ../spec.md#73-discrete-state-modes-and-workspace
-[s8-2]: ../spec.md#82-the-declaration-inventory
-[s8-6]: ../spec.md#86-paths-wiring-and-faces
+[s13-7]: ../design.md#137-tooling-consequences-face-routes-and-the-component-library
+[s14-10]: ../design.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
+[s14-8]: ../design.md#148-the-trim-service-solver-seam-scratch-stores-commit-and-report
+[s2-3]: ../design.md#23-events-two-detection-policies
+[s5-3]: ../design.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
+[s5-4]: ../design.md#54-artificial-loops-and-the-escape-hatch
+[s6-3]: ../design.md#63-rates-down-the-hierarchy
+[s7-3]: ../design.md#73-discrete-state-modes-and-workspace
+[s8-2]: ../design.md#82-the-declaration-inventory
+[s8-6]: ../design.md#86-paths-wiring-and-faces

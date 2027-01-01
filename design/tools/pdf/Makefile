@@ -1,8 +1,8 @@
 # Render the design documents to PDF. Run `make` here or from a git hook.
 # Requires pandoc and typst (brew install pandoc typst).
-# The default target renders three documents. spec-log.pdf holds the
-# spec and the decision log in one document, so that every cross-reference is
-# an internal link. spec.pdf and log.pdf render each alone; their
+# The default target renders three documents. design-log.pdf holds the
+# design document and the decision log in one document, so that every cross-reference is
+# an internal link. design.pdf and log.pdf render each alone; their
 # cross-document links do not work in Preview. `make pair` renders only those
 # two. Settings live in pdf.yaml and style.typ. THEME selects the code
 # color theme; `make gallery` renders sample code under every theme in
@@ -12,12 +12,12 @@ THEME = gallery/themes/redstone.tmTheme
 STYLE = pdf.yaml pdflinks.lua tablewidths.lua inlinecode.lua style.typ julia.sublime-syntax $(THEME) Makefile
 PANDOC = pandoc -d pdf.yaml --pdf-engine-opt=--input=theme=$(THEME)
 
-pdf: ../../spec-log.pdf pair
+pdf: ../../design-log.pdf pair
 
-../../spec-log.pdf: ../../spec.md ../../log.md $(STYLE)
-	$(PANDOC) -M combined=true ../../spec.md ../../log.md -o $@
+../../design-log.pdf: ../../design.md ../../log.md $(STYLE)
+	$(PANDOC) -M combined=true ../../design.md ../../log.md -o $@
 
-pair: ../../spec.pdf ../../log.pdf
+pair: ../../design.pdf ../../log.pdf
 
 ../../%.pdf: ../../%.md $(STYLE)
 	$(PANDOC) $< -o $@

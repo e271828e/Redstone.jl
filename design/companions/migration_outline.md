@@ -2,9 +2,9 @@
 
 *A companion outline, not normative text. It records how the `FlightPhysics`
 and `FlightApps` packages of Flight.jl move onto this framework, and it is an
-outline rather than a specification. The ground truth is `spec.md`, and the
+outline rather than a specification. The ground truth is `design.md`, and the
 case studies of `flight_case_studies.md` are the outline's evidence. If this document and the
-spec ever disagree, the spec wins.*
+design document ever disagree, the design document wins.*
 
 The table carries one row per item: the item, the disposition recorded for it,
 the section owning the machinery it touches, and the governing decision entry.
@@ -139,17 +139,17 @@ place.
 [d-139]: ../log.md#d-139--give-environment-field-handles-a-value-level-constructor-to-prevent-drift
 [d-141]: ../log.md#d-141--continuous-state-resets-are-events-owned-by-the-reimplemented-pivector
 [d-311]: ../log.md#d-311--fold-the-summing-junction-and-the-bool-gates-into-one-generic-junction
-[s11-2]: ../spec.md#112-outbound-snapshot-publication
-[s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library
-[s14-5]: ../spec.md#145-boundary-zero-an-ordinary-boundary-with-authored-incoming-transitions
-[s14-8]: ../spec.md#148-the-trim-service-solver-seam-scratch-stores-commit-and-report
-[s2-3]: ../spec.md#23-events-two-detection-policies
-[s5-3]: ../spec.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
-[s5-4]: ../spec.md#54-artificial-loops-and-the-escape-hatch
-[s6-2]: ../spec.md#62-aggregation-explicit-summing-junctions
-[s7-1]: ../spec.md#71-continuous-state-structured-immutable-flat-backing
-[s7-2]: ../spec.md#72-numeric-genericity-eltype
-[s8-2]: ../spec.md#82-the-declaration-inventory
-[s8-5]: ../spec.md#85-assembly-declaration-type-based-class-by-declaration-shape
-[s9-7]: ../spec.md#97-the-compiled-executor
-[sA]: ../spec.md#appendix-a-taught-contracts-the-author-facing-index
+[s11-2]: ../design.md#112-outbound-snapshot-publication
+[s13-7]: ../design.md#137-tooling-consequences-face-routes-and-the-component-library
+[s14-5]: ../design.md#145-boundary-zero-an-ordinary-boundary-with-authored-incoming-transitions
+[s14-8]: ../design.md#148-the-trim-service-solver-seam-scratch-stores-commit-and-report
+[s2-3]: ../design.md#23-events-two-detection-policies
+[s5-3]: ../design.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
+[s5-4]: ../design.md#54-artificial-loops-and-the-escape-hatch
+[s6-2]: ../design.md#62-aggregation-explicit-summing-junctions
+[s7-1]: ../design.md#71-continuous-state-structured-immutable-flat-backing
+[s7-2]: ../design.md#72-numeric-genericity-eltype
+[s8-2]: ../design.md#82-the-declaration-inventory
+[s8-5]: ../design.md#85-assembly-declaration-type-based-class-by-declaration-shape
+[s9-7]: ../design.md#97-the-compiled-executor
+[sA]: ../design.md#appendix-a-taught-contracts-the-author-facing-index

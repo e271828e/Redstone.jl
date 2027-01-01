@@ -4,7 +4,7 @@
 that ended at the stage interfaces of [§5.2][s5-2], and how other causal frameworks
 resolve the same overlap between derivatives and outputs. It is history and
 orientation rather than rules. The decisions it narrates are in the log, and
-where this document and `spec.md` disagree, the spec wins.*
+where this document and `design.md` disagree, the design document wins.*
 
 Section 1 gives the four steps of the arc. Section 2 gives the prior art.
 Section 3 gives the measured cost of the alternative the arc rejected.
@@ -63,8 +63,8 @@ and half the wiring ([D-015][d-015]).
 [d-016]: ../log.md#d-016--uniform-component-interfaces-via-h_x-and-per-event-re-decode
 [d-034]: ../log.md#d-034--contract-visibility-declared-fields-are-public
 [d-035]: ../log.md#d-035--stores-and-views-components-read-zero-copy-view-bundles
-[s5-2]: ../spec.md#52-two-stage-outputs-signatures-bundles-and-the-hand-off-laws
-[s5-3]: ../spec.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
-[s5-4]: ../spec.md#54-artificial-loops-and-the-escape-hatch
-[s7-4]: ../spec.md#74-the-computerintegrator-split
-[s8-3]: ../spec.md#83-visibility-the-contract-is-the-interface
+[s5-2]: ../design.md#52-two-stage-outputs-signatures-bundles-and-the-hand-off-laws
+[s5-3]: ../design.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
+[s5-4]: ../design.md#54-artificial-loops-and-the-escape-hatch
+[s7-4]: ../design.md#74-the-computerintegrator-split
+[s8-3]: ../design.md#83-visibility-the-contract-is-the-interface

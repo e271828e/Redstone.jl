@@ -1,15 +1,13 @@
 # The inbound periphery, from the ground up
 
 *A companion explainer, not normative text. The ground truth is
-`spec.md` [§11.3][s11-3] (root inputs, claims, the roster freeze, the harness cell), [§11.4][s11-4] (staging and the drain),
-[§11.7][s11-7] (GUI write path) and decision [D-044][d-044], [D-093][d-093], [D-096][d-096], [D-106][d-106], [D-174][d-174], [D-176][d-176], [D-177][d-177].
-Written
-2026-07-31 after the round-3 write-surface settlement; rewritten 2026-08-01
-for the roster freeze ([D-106][d-106]–[D-107][d-107]) and 2026-08-11 for the surface
-unification ([D-174][d-174]–[D-177][d-177]: the GUI as an ordinary enumerated writer, the
-harness writer as the sole derived surface, uniform sparse trace records,
-declared binding traits). If this document and the spec ever
-disagree, the spec wins.*
+`design.md` [§11.3][s11-3] (root inputs, claims, the roster freeze, the harness cell), [§11.4][s11-4] (staging and the
+drain), [§11.7][s11-7] (GUI write path) and decision [D-044][d-044], [D-093][d-093], [D-096][d-096], [D-106][d-106], [D-174][d-174], [D-176][d-176], [D-177][d-177]. Written
+2026-07-31 after the round-3 write-surface settlement; rewritten 2026-08-01 for the roster freeze
+([D-106][d-106]–[D-107][d-107]) and 2026-08-11 for the surface unification ([D-174][d-174]–[D-177][d-177]: the GUI as an ordinary
+enumerated writer, the harness writer as the sole derived surface, uniform sparse trace records,
+declared binding traits). If this document and the design document ever disagree, the design
+document wins.*
 
 Everything in [§11.3][s11-3]–[§11.4][s11-4] answers one question: **how do things outside the loop
 feed values into a simulation that owns its data exclusively?** FlightCore's
@@ -305,12 +303,12 @@ attached next under the greedy binding (claim computed at that instant:
 [d-546]: ../log.md#d-546--stage-exact-types-alone-at-no-allocation-on-either-writer-and-withdraw-the-peek
 [d-558]: ../log.md#d-558--stage-into-typed-boxes-in-two-batches-that-a-writer-swaps-with-every-writer-one-record
 [d-584]: ../log.md#d-584--key-the-trace-by-the-time-of-the-drain-and-carry-the-last-drain-in-a-checkpoint
-[s11-2]: ../spec.md#112-outbound-snapshot-publication
-[s11-3]: ../spec.md#113-inbound-root-inputs-claims-and-the-frozen-roster
-[s11-4]: ../spec.md#114-inbound-per-device-staging-representation-and-the-drain
-[s11-6]: ../spec.md#116-devices-one-authoring-contract-no-taxonomy
-[s11-7]: ../spec.md#117-the-gui-write-path-port-resolution-and-the-staging-contract
-[s12-2]: ../spec.md#122-loop-scheduling-wait-primitive-yields-thread-budget
-[s12-7]: ../spec.md#127-replay-the-trace-re-drives-the-ordinary-loop
-[s14-4]: ../spec.md#144-applying-a-resolved-condition-and-the-read-selectors
-[s8-6]: ../spec.md#86-paths-wiring-and-faces
+[s11-2]: ../design.md#112-outbound-snapshot-publication
+[s11-3]: ../design.md#113-inbound-root-inputs-claims-and-the-frozen-roster
+[s11-4]: ../design.md#114-inbound-per-device-staging-representation-and-the-drain
+[s11-6]: ../design.md#116-devices-one-authoring-contract-no-taxonomy
+[s11-7]: ../design.md#117-the-gui-write-path-port-resolution-and-the-staging-contract
+[s12-2]: ../design.md#122-loop-scheduling-wait-primitive-yields-thread-budget
+[s12-7]: ../design.md#127-replay-the-trace-re-drives-the-ordinary-loop
+[s14-4]: ../design.md#144-applying-a-resolved-condition-and-the-read-selectors
+[s8-6]: ../design.md#86-paths-wiring-and-faces

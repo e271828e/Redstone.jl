@@ -1,24 +1,24 @@
 # Framework Design Decisions
 
 The decision log for the modeling & simulation framework specified in
-`spec.md`. Each entry records a settled decision and — the reason
+`design.md`. Each entry records a settled decision and — the reason
 this file exists — the alternatives that were considered and rejected, with
 the reasoning that rejected them.
 
 Entries are identified as `D-nnn`. Identifiers are stable and never reused;
-they preserve the row numbers of this log's earlier table form. The spec and
+they preserve the row numbers of this log's earlier table form. The design document and
 its companions cite entries by identifier, as links into this file. Entries
 appear in numeric — that is, chronological — order.
 
 Each entry states its **current** position under a fixed set of fields:
 **Status** (`ratified`, or `superseded → D-nnn` when a later entry replaced
-it), **Position** (the ruling), **Spec** (the sections of `spec.md`
+it), **Position** (the ruling), **Sections** (the sections of `design.md`
 where the decided mechanism lives), **Rationale**, **Rejected** (one item per
 rejected alternative — where a position was revised within a surviving
 decision, the superseded position appears here with the reason it fell), and
 occasionally **Divergence** (explicit contrasts with other tools). The full
 chronological evolution of the design lives in the git history of
-`framework_design.md`, the original document from which the spec and this log
+`framework_design.md`, the original document from which the design document and this log
 were derived.
 
 ## Index
@@ -611,7 +611,7 @@ were derived.
 DAE/SDE/per-step hook. Tier-2 detection is pace-independent ([D-080][d-080]); guard
 conditions are normative — positive = holding, edge semantics ([D-082][d-082]).
 
-**Spec.** [§2][s2], [§2.3][s2-3], [§2.5][s2-5], [§3.2][s3-2]
+**Sections.** [§2][s2], [§2.3][s2-3], [§2.5][s2-5], [§3.2][s3-2]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -626,7 +626,7 @@ conditions are normative — positive = holding, edge semantics ([D-082][d-082])
 
 **Position.** Causal port-based paradigm.
 
-**Spec.** [§2][s2]
+**Sections.** [§2][s2]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -642,7 +642,7 @@ conditions are normative — positive = holding, edge semantics ([D-082][d-082])
 **Position.** Taxonomy: hybrid continuous primitive + periodic discrete +
 assemblies; both mode factorings.
 
-**Spec.** [§3][s3], [§3.1][s3-1]
+**Sections.** [§3][s3], [§3.1][s3-1]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -657,7 +657,7 @@ assemblies; both mode factorings.
 
 **Position.** Immutable value signals in a typed signal table.
 
-**Spec.** [§4.1][s4-1]
+**Sections.** [§4.1][s4-1]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -674,7 +674,7 @@ assemblies; both mode factorings.
 
 **Position.** Reject algebraic loops at build, explicit breaks.
 
-**Spec.** [§5.5][s5-5], [§13.8][s13-8]
+**Sections.** [§5.5][s5-5], [§13.8][s13-8]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -691,7 +691,7 @@ assemblies; both mode factorings.
 **Position.** Strict two-stage structural feedthrough (state decoder `h_x` +
 all-inputs `h_xu`, named per [D-075][d-075]); component split as the refinement.
 
-**Spec.** [§5.2][s5-2], [§5.3][s5-3], [§5.4][s5-4]
+**Sections.** [§5.2][s5-2], [§5.3][s5-3], [§5.4][s5-4]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -721,7 +721,7 @@ through the bundle.
 
 **Position.** Aggregation is by explicit summing junctions ([D-037][d-037]).
 
-**Spec.** [§6.2][s6-2], [§8][s8]
+**Sections.** [§6.2][s6-2], [§8][s8]
 
 **Rationale.** See [D-037][d-037] for the surviving decision.
 
@@ -747,7 +747,7 @@ Annotation (2026-12-14): amended by [D-518][d-518]. A field handle is isbits. Bu
 data travels in no handle, and lives on the instance of each component that
 queries it.
 
-**Spec.** [§4.4][s4-4]
+**Sections.** [§4.4][s4-4]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -775,7 +775,7 @@ queries it.
 **Position.** Structured immutable state over a framework-owned flat
 `Vector{T}`.
 
-**Spec.** [§7.1][s7-1], [§9.7][s9-7]
+**Sections.** [§7.1][s7-1], [§9.7][s9-7]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -790,7 +790,7 @@ queries it.
 
 **Position.** Eltype genericity on the continuous path, three-tier scoping.
 
-**Spec.** [§7.2][s7-2], [§8.2][s8-2]
+**Sections.** [§7.2][s7-2], [§8.2][s8-2]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -813,7 +813,7 @@ optional on the error. Superseded on the verdict clause by [D-245][d-245] — ov
 cluster the loop is real iff a traced cycle survives, which reduces to this
 reading on a simple cycle.
 
-**Spec.** [§5.5][s5-5], [§9.4][s9-4], [§13.8][s13-8]
+**Sections.** [§5.5][s5-5], [§9.4][s9-4], [§13.8][s13-8]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -844,7 +844,7 @@ stand, one cluster to one diagnostic.
 
 **Position.** Immutable `z` in cells + workspace + snapshot idiom.
 
-**Spec.** [§7.3][s7-3], [§8.2][s8-2]
+**Sections.** [§7.3][s7-3], [§8.2][s8-2]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -862,7 +862,7 @@ workspace and the snapshot idiom stand.
 
 **Position.** Scoped allocation invariant, CI-enforced on the hot path.
 
-**Spec.** [§9.8][s9-8]
+**Sections.** [§9.8][s9-8]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -886,7 +886,7 @@ included), and additionally receive state views ([D-035][d-035]); single computa
 site for derivatives and outputs is the *rewarded* idiom, not an impossibility
 claim.
 
-**Spec.** [§5.3][s5-3], [§7.4][s7-4], [§8.7][s8-7]
+**Sections.** [§5.3][s5-3], [§7.4][s7-4], [§8.7][s8-7]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -909,7 +909,7 @@ guards and handlers read the fresh boundary table, with per-event re-decode
 (`handler → project → h_x → h_xu`); `project` is the sole raw-state function
 (schedule-structural).
 
-**Spec.** [§4.2][s4-2], [§5.3][s5-3], [§10.6][s10-6], [§8.3][s8-3], [Appendix D][sD]
+**Sections.** [§4.2][s4-2], [§5.3][s5-3], [§10.6][s10-6], [§8.3][s8-3], [Appendix D][sD]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -943,7 +943,7 @@ arbitrary `h` + on-demand dense output over the last step; one-step methods
 only); in-house fixed-step RK4/Heun as the sole first-cut backends;
 `OrdinaryDiffEq` dropped from dependency to possible future extension adapter.
 
-**Spec.** [§10.1][s10-1], [§10.2][s10-2]
+**Sections.** [§10.1][s10-1], [§10.2][s10-2]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -992,7 +992,7 @@ state (off-manifold like RK stages), projection running at the `t*` boundary
 where [§10.6][s10-6]'s edge checks read it — a projection that undoes the crossing costs
 one extra harmless boundary.
 
-**Spec.** [§2.3][s2-3], [§10.4][s10-4], [§10.6][s10-6]
+**Sections.** [§2.3][s2-3], [§10.4][s10-4], [§10.6][s10-6]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1025,7 +1025,7 @@ scopes for declaration (integer multipliers $K \ge 1$ composing down the tree,
 compiled to absolute divisors); `Δt` arrives as a discrete-bundle field
 ([D-074][d-074]), single source of truth, no stored `Δt`-derived parameters.
 
-**Spec.** [§2][s2], [§3.2][s3-2], [§3.3][s3-3], [§5.2][s5-2], [§6.3][s6-3], [§8.7][s8-7], [§13.5][s13-5]
+**Sections.** [§2][s2], [§3.2][s3-2], [§3.3][s3-3], [§5.2][s5-2], [§6.3][s6-3], [§8.7][s8-7], [§13.5][s13-5]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1071,7 +1071,7 @@ event firing at most once per boundary, with "newly fired" made precise via
 per-event baselines in loop state ([D-082][d-082]); due `g` updates run after
 quiescence, outside the iteration.
 
-**Spec.** [§2.5][s2-5], [§3.1][s3-1], [§5.3][s5-3], [§10.6][s10-6]
+**Sections.** [§2.5][s2-5], [§3.1][s3-1], [§5.3][s5-3], [§10.6][s10-6]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1099,7 +1099,7 @@ debt + re-anchor on excess; `p = ∞` as explicit pacer-off; hybrid
 sleep-then-spin toward `deadline − margin`, with `margin` the single knob (0 =
 pure sleep, ∞ = pure busy-wait = FlightCore).
 
-**Spec.** [§10.7][s10-7], [§12.1][s12-1], [§12.2][s12-2]
+**Sections.** [§10.7][s10-7], [§12.1][s12-1], [§12.2][s12-2]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1127,7 +1127,7 @@ one atomic reference op, GC as reclamation; no user code or unbounded work in
 framework critical sections; control on a separate atomic surface (staging
 cannot un-pause a drainless loop); interactive = batch + devices.
 
-**Spec.** [§2][s2], [§11.1][s11-1], [§12.1][s12-1], [§12.3][s12-3], [§13.4][s13-4]
+**Sections.** [§2][s2], [§11.1][s11-1], [§12.1][s12-1], [§12.3][s12-3], [§13.4][s13-4]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1160,7 +1160,7 @@ latest`; readers acquire-load; wait-free both ways; nothing reachable from a
 published snapshot ever written again; allocate per boundary; log = retained
 snapshot references.
 
-**Spec.** [§10.3][s10-3], [§11.2][s11-2]
+**Sections.** [§10.3][s10-3], [§11.2][s11-2]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1201,7 +1201,7 @@ interception); drain by `atomicswap` in attachment order; conflicts resolved by
 slot exclusivity ([D-044][d-044]); levels-never-deltas doctrine; mappings pure, on the
 device task; device-tagged replayable input trace.
 
-**Spec.** [§11.4][s11-4]
+**Sections.** [§11.4][s11-4]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1237,7 +1237,7 @@ next-boundary) + stage + control capabilities; input-only/output-only as
 degenerate uses; bidirectional peer = one device; GUI an ordinary device
 (main-thread affinity and RMW widgets its only peculiarities).
 
-**Spec.** [§11.6][s11-6]
+**Sections.** [§11.6][s11-6]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1261,7 +1261,7 @@ resolution to root input slots; live vs first-class read-only rendering (with
 its wiring source shown); own-pending-else-snapshot peek; active widgets stage
 on interaction events ([D-047][d-047]).
 
-**Spec.** [§11.7][s11-7]
+**Sections.** [§11.7][s11-7]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1292,7 +1292,7 @@ overshoot); with devices attached every frame yields at least once (explicit
 sizing rule + startup warning; per-device liveness heartbeat in framework
 status.
 
-**Spec.** [§10.7][s10-7], [§12.2][s12-2]
+**Sections.** [§10.7][s10-7], [§12.2][s12-2]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1328,7 +1328,7 @@ Annotation (2026-12-27): amended by [D-575][d-575]. With devices attached the lo
 newest-wins, no queues — outbound coalescing mirrors inbound ZOH;
 shutdown-interruptible via the predicate.
 
-**Spec.** [§12.3][s12-3]
+**Sections.** [§12.3][s12-3]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1353,7 +1353,7 @@ It waits when it finds the lock held.
 
 **Position.** Input trace on by default, cleared at `init!`, plain kill switch.
 
-**Spec.** [§11.2][s11-2], [§11.5][s11-5], [Appendix B][sB]
+**Sections.** [§11.2][s11-2], [§11.5][s11-5], [Appendix B][sB]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1373,7 +1373,7 @@ stopped status → wake framework waits → `unblock!` hook (close-own-socket
 idiom; EOT demoted to wire courtesy) → join with named timeout; device crash =
 `should_close` path; loop failure runs the same protocol from the catch path.
 
-**Spec.** [§12.4][s12-4], [§13.6][s13-6]
+**Sections.** [§12.4][s12-4], [§13.6][s13-6]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1402,7 +1402,7 @@ composition removed its reason to exist); manual events = slot + guard;
 init/trim = stopped-sim services ([§14][s14]); mid-run intervention command = guarded
 addition with shape on record.
 
-**Spec.** [§11.3][s11-3], [§12.5][s12-5], [§14][s14]
+**Sections.** [§11.3][s11-3], [§12.5][s12-5], [§14][s14]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1428,7 +1428,7 @@ methods); schema authority — declarations define, probe evaluation checks
 (build probe with real values + free always-on conformance); convenience macros
 addable a posteriori, never essential.
 
-**Spec.** [§7.2][s7-2], [§8.1][s8-1], [§8.3][s8-3], [§8.4][s8-4]
+**Sections.** [§7.2][s7-2], [§8.1][s8-1], [§8.3][s8-3], [§8.4][s8-4]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1464,7 +1464,7 @@ both tiers, per-activation cell types from the framework leaf walk ([D-079][d-07
 `localize` flag (`true` = Tier 2, default `false` = Tier 1); stage membership
 derived (inputless `h_x` probes first, remainder is stage 2), no stage tags.
 
-**Spec.** [§4.2][s4-2], [§7.1][s7-1], [§8.1][s8-1], [§8.2][s8-2]
+**Sections.** [§4.2][s4-2], [§7.1][s7-1], [§8.1][s8-1], [§8.2][s8-2]
 
 **Rationale.** The inventory is self-classifying by convention: by value
 `init_*`, by type `*_types`, by allocation `workspace` ([D-076][d-076]). Contract
@@ -1513,7 +1513,7 @@ no outputs; intermediates declared via strict `local_types` ([D-055][d-055]) —
 cells, non-connectable, snapshot-visible, presentation-filtered;
 branch-shape-stable returns; undeclared stage-return fields = build error.
 
-**Spec.** [§4.2][s4-2], [§8.3][s8-3]
+**Sections.** [§4.2][s4-2], [§8.3][s8-3]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1545,7 +1545,7 @@ handlers alike — arriving as one named bundle destructured in the signature
 home per datum); selective auto-publication of declared state/mode fields;
 `h_x`/`h_z` = the no-feedthrough stage.
 
-**Spec.** [§5.2][s5-2], [§5.3][s5-3], [§7.1][s7-1]
+**Sections.** [§5.2][s5-2], [§5.3][s5-3], [§7.1][s7-1]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1576,7 +1576,7 @@ aggregate `y` = virtual merge, gathered per call, never stored; custom structs
 are port values — one port, one cell, atomic in wiring; granularity guideline:
 bundle what shares a stage and is consumed together.
 
-**Spec.** [§4.3][s4-3], [§9.7][s9-7]
+**Sections.** [§4.3][s4-3], [§9.7][s9-7]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1603,7 +1603,7 @@ named site-specific — plain components); hierarchical idiom: junctions at
 ownership boundaries, totals exported across generic boundaries; fold order
 author-visible; helper/macro sugar guarded.
 
-**Spec.** [§6.2][s6-2], [§13.7][s13-7]
+**Sections.** [§6.2][s6-2], [§13.7][s13-7]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1649,7 +1649,7 @@ guarded addition) — admissible precisely because the log is derived
 (recomputable by replay), so [D-029][d-029]'s anti-decimation argument does not reach
 it; publication and tracing are unaffected.
 
-**Spec.** [§11.2][s11-2], [§11.5][s11-5]
+**Sections.** [§11.2][s11-2], [§11.5][s11-5]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1683,7 +1683,7 @@ leaf declaration (`init_*`, `workspace`,
 stage/`f`/`g`/`project` method) marks a primitive, and declaring neither family
 is a build error naming both.
 
-**Spec.** [§8.5][s8-5], [§8.8][s8-8]
+**Sections.** [§8.5][s8-5], [§8.8][s8-8]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1706,7 +1706,7 @@ behind the contract.
 **Position.** Slash-string paths, relative to the declaring assembly, one
 canonical form shared by declarations, diagnostics, devices and logs.
 
-**Spec.** [§4.2][s4-2], [§8.6][s8-6]
+**Sections.** [§4.2][s4-2], [§8.6][s8-6]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1732,7 +1732,7 @@ port's face is `u` or `y`, and every endpoint is `path/face` again.
 face types/tiers derived from endpoints (assemblies are tier-neutral —
 derivation is forced); `connections` strictly child-to-child.
 
-**Spec.** [§8.6][s8-6]
+**Sections.** [§8.6][s8-6]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1758,7 +1758,7 @@ from child to child, stand.
 on a continuous child = error; `Δt_base`/`h` fixed only at `Simulation`
 construction.
 
-**Spec.** [§8.7][s8-7]
+**Sections.** [§8.7][s8-7]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1780,7 +1780,7 @@ keys and the error for a key on a continuous child stand.
 except, only)`; root slots = the root's exported input faces; generic holding =
 imposed contract checked per instantiation.
 
-**Spec.** [§6.1][s6-1], [§8.4][s8-4], [§8.5][s8-5], [§8.8][s8-8]
+**Sections.** [§6.1][s6-1], [§8.4][s8-4], [§8.5][s8-5], [§8.8][s8-8]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1809,7 +1809,7 @@ changes — a write to a claimed face is `ClaimedFaceEntry` at staging;
 dead); autonomous opportunistic writing does not exist, so cross-writer races
 structurally cannot arise and drain order stays diagnostic.
 
-**Spec.** [§11.3][s11-3], [§11.4][s11-4], [§11.6][s11-6], [§11.7][s11-7]
+**Sections.** [§11.3][s11-3], [§11.4][s11-4], [§11.6][s11-6], [§11.7][s11-7]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1850,7 +1850,7 @@ conditioning, mappings, edge logic and pokeability:
 - Edge logic is staged counters plus model-state accumulators.
 - Unexported ports are unpokeable.
 
-**Spec.** [§4.3][s4-3], [§11.4][s11-4], [§11.6][s11-6], [§11.7][s11-7], [§12.5][s12-5]
+**Sections.** [§4.3][s4-3], [§11.4][s11-4], [§11.6][s11-6], [§11.7][s11-7], [§12.5][s12-5]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1892,7 +1892,7 @@ tokens; the periphery speaks face names on the *write* side ([D-083][d-083]); `e
 returns pairs like `connections`; `faces(asm, path; prefix, sep, except, only)`
 with dot-prefix *defaults* (convention, not law).
 
-**Spec.** [§8.6][s8-6], [§8.8][s8-8]
+**Sections.** [§8.6][s8-6], [§8.8][s8-8]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1925,7 +1925,7 @@ to initial slot values; engage semantics stay in the FCS (the existing
 `ControlLaws` transition latch — uniform across writers), GUI peek-batch
 demoted to display-sync sugar.
 
-**Spec.** [§11.2][s11-2], [§11.3][s11-3], [§11.5][s11-5], [§11.7][s11-7]
+**Sections.** [§11.2][s11-2], [§11.3][s11-3], [§11.5][s11-5], [§11.7][s11-7]
 
 **Rationale.** No claim-transition policy exists — mid-run claim transitions
 cannot occur under the [D-106][d-106] freeze, liveness is baked once per run, and the
@@ -1959,7 +1959,7 @@ C activation — with deployment binding at `Simulation` construction only.
   topo/cycle.
 - C, activation: per-`T` slot typing + probe chain + layouts.
 
-**Spec.** [§5.1][s5-1], [§6.1][s6-1], [§9.1][s9-1]
+**Sections.** [§5.1][s5-1], [§6.1][s6-1], [§9.1][s9-1]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1979,7 +1979,7 @@ Annotation (2026-10-02): amended by [D-254][d-254]. Deployment binding moved fro
 **Position.** Standalone `build(world) → Build` artifact — inspectable wire
 list/face table/schedule/root slots; `Simulation(world; ...)` wraps it.
 
-**Spec.** [§9.2][s9-2]
+**Sections.** [§9.2][s9-2]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -1995,7 +1995,7 @@ list/face table/schedule/root slots; `Simulation(world; ...)` wraps it.
 **Position.** All user functions — the `h_*` stages, `f`, `g`, guards, handlers
 and `project` — are probed once, at the initial state and nominal `T`.
 
-**Spec.** [§9.3][s9-3]
+**Sections.** [§9.3][s9-3]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2014,7 +2014,7 @@ and `project` — are probed once, at the initial state and nominal `T`.
 missing-method error names face + type; probe values strictly probe-scoped
 (never initial slot values).
 
-**Spec.** [§6.1][s6-1], [§9.3][s9-3]
+**Sections.** [§6.1][s6-1], [§9.3][s9-3]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2048,7 +2048,7 @@ by concrete scalar type; Julia caches the compilation — the buffer clause
 rescinded by [D-135][d-135]: the cache holds immutable artifacts only and lives on the
 `Build`, buffers being single-owner).
 
-**Spec.** [§9.4][s9-4], [§9.5][s9-5]
+**Sections.** [§9.4][s9-4], [§9.5][s9-5]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2073,7 +2073,7 @@ path + stage + field diff + `t`, reproducible by trace replay. Exact match is
 scoped to the nominal activation; parametrized leaves under non-nominal
 activations accept `{T, Float64}` with zero-partial embedding ([D-079][d-079]).
 
-**Spec.** [§2.3][s2-3], [§9.5][s9-5]
+**Sections.** [§2.3][s2-3], [§9.5][s9-5]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2101,7 +2101,7 @@ event's declared policy asks for, and the error names that policy.
 **Position.** Producers determine activation types, consumers accept — consumer
 obligation is genericity, checked by the `Dual` probe.
 
-**Spec.** [§8.2][s8-2]
+**Sections.** [§8.2][s8-2]
 
 **Rationale.** Symmetric `T` on `input_types` is rejected as
 impossible-by-construction: an input's activation-time type depends on the
@@ -2125,7 +2125,7 @@ component-scoped cross-stage cells ≠ workspace; schema authority total
 (supersedes [D-034][d-034]'s observation exception; adds [§8.4][s8-4] walkthrough 5); concrete
 nominal on both tiers, same activation leaf walk as `output_types` ([D-079][d-079]).
 
-**Spec.** [§8.3][s8-3], [§8.4][s8-4]
+**Sections.** [§8.3][s8-3], [§8.4][s8-4]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2162,7 +2162,7 @@ cross-tier coupling always routes through table cells.
 - Tick-triggered continuous handlers are the recorded, unbuilt escape hatch.
 - Boundary-sampling semantics are promoted to taught contract.
 
-**Spec.** [§3.2][s3-2], [§3.3][s3-3], [§3.4][s3-4], [§8.6][s8-6]
+**Sections.** [§3.2][s3-2], [§3.3][s3-3], [§3.4][s3-4], [§8.6][s8-6]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2188,7 +2188,7 @@ full violation list is the pass's natural output); the first user-code
 exception (`exports` bodies, probes) aborts the phase; strata are barriers; no
 cascade suppression within a stratum.
 
-**Spec.** [§13.1][s13-1]
+**Sections.** [§13.1][s13-1]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2218,7 +2218,7 @@ compiler-style rendering.
 - The didactic style is policy.
 - Tests match kind + payload, never message text.
 
-**Spec.** [§13.2][s13-2], [Appendix C][sC]
+**Sections.** [§13.2][s13-2], [Appendix C][sC]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2261,7 +2261,7 @@ boundary phase, one plain store per dispatch.
 - Status goes terminal `stopped`/`errored`, and synchronous runs rethrow after
   the tail.
 
-**Spec.** [§12.6][s12-6], [§9.5][s9-5], [§13.4][s13-4], [§13.6][s13-6], [§14][s14]
+**Sections.** [§12.6][s12-6], [§9.5][s9-5], [§13.4][s13-4], [§13.6][s13-6], [§14][s14]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2299,7 +2299,7 @@ faces at `Simulation` construction (OR-combined, `Build`-validated,
 metadata-recorded, sampled at completed boundaries); exceptions from model code
 always abnormal; no `SimulationTermination` exception type.
 
-**Spec.** [§9.3][s9-3], [§12.4][s12-4], [§12.5][s12-5], [§13.5][s13-5], [§14.4][s14-4]
+**Sections.** [§9.3][s9-3], [§12.4][s12-4], [§12.5][s12-5], [§13.5][s13-5], [§14.4][s14-4]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2350,7 +2350,7 @@ client takes the instance walk); `input_faces`/`output_faces` return
 declaration-ordered face-name strings; the wiring resolver splits a terminal
 path's final segment (slash the only structural separator).
 
-**Spec.** [§13.3][s13-3]
+**Sections.** [§13.3][s13-3]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2392,7 +2392,7 @@ terminal split stand.
   components, demand-driven, arity by type parameter (`Or{N}` — computed
   contracts), stateless-continuous hence tier-transparent.
 
-**Spec.** [§13.7][s13-7]
+**Sections.** [§13.7][s13-7]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2427,7 +2427,7 @@ declared `init_*` defaults; never outputs or workspace; warm restart =
 `capture` reads current stores back as a condition value (capture → tweak →
 apply).
 
-**Spec.** [§8.6][s8-6], [§14.1][s14-1]
+**Sections.** [§8.6][s8-6], [§14.1][s14-1]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2458,7 +2458,7 @@ structure's owner); pre-sweep doctrine: a condition value needing swept outputs
 is caller-computable (trim's `α_filt = α_a` — a decision variable) or an
 equilibrium constraint for the trim service.
 
-**Spec.** [§14.1][s14-1], [§14.2][s14-2]
+**Sections.** [§14.1][s14-1], [§14.2][s14-2]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2484,7 +2484,7 @@ children, own faces; deep `at` only within owned concrete subtrees) — absolute
 paths are compiled derivatives, so [§13.5][s13-5]'s observation-by-path rejection is
 untouched.
 
-**Spec.** [§6.1][s6-1], [§13.5][s13-5], [§14.2][s14-2], [§14.3][s14-3]
+**Sections.** [§6.1][s6-1], [§13.5][s13-5], [§14.2][s14-2], [§14.3][s14-3]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2522,7 +2522,7 @@ per-shape codegen, allocation fine per [§9.8][s9-8]) for one-shot init; compile
 readers as the gather twin (cost reads, linearization gather, `capture`) — one
 primitive family in the `Build`'s client kit.
 
-**Spec.** [§9.5][s9-5], [§9.8][s9-8], [§14.4][s14-4]
+**Sections.** [§9.5][s9-5], [§9.8][s9-8], [§14.4][s14-4]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2561,7 +2561,7 @@ snapshot.
   activation — and only the commit runs boundary zero, a guard firing at commit
   replacing today's hand-written trim asserts.
 
-**Spec.** [§10.6][s10-6], [§14.5][s14-5], [§5.3][s5-3], [§8.6][s8-6]
+**Sections.** [§10.6][s10-6], [§14.5][s14-5], [§5.3][s5-3], [§8.6][s8-6]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2604,7 +2604,7 @@ diagnostic, all-or-nothing — a rejected init leaves the sim untouched.
   with an origin recording both layers; within-layer collisions still error;
   layering is variadic; trim commits `override(baseline, solution)`.
 
-**Spec.** [§14.6][s14-6]
+**Sections.** [§14.6][s14-6]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2646,7 +2646,7 @@ assignment math.
 - Recorded unbuilt: closed-loop trim via $h(z) - z$ scratch residuals, and
   ground static equilibrium as another problem value.
 
-**Spec.** [§14.7][s14-7], [§14.8][s14-8]
+**Sections.** [§14.7][s14-7], [§14.8][s14-8]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2698,7 +2698,7 @@ optimizer deps.
 - The C172 audit is Interpolations tables (prefer cubic knots), saturation
   rank-deficiency (LM-tolerated, reported), gear zero airborne.
 
-**Spec.** [§14.8][s14-8]
+**Sections.** [§14.8][s14-8]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2744,7 +2744,7 @@ unifies the services as condition-algebra clients.
   composition (concatenated decisions, merged trees, stacked residuals).
 - A `product()` helper is recorded for the [§13.7][s13-7] library, unbuilt.
 
-**Spec.** [§14.9][s14-9]
+**Sections.** [§14.9][s14-9]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2786,7 +2786,7 @@ compiled to offsets, relocatable via `at`.
 - Guidance: surfaces select minimal-coordinate mechanizations, the `{NED}` rig
   practice, now stated.
 
-**Spec.** [§7.1][s7-1], [§7.2][s7-2], [§14.10][s14-10]
+**Sections.** [§7.1][s7-1], [§7.2][s7-2], [§14.10][s14-10]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2822,7 +2822,7 @@ declaration-by-initial-value upheld ([§8.2][s8-2]); sampled-data Dual activatio
 recorded unbuilt ([§14.10][s14-10]); [§13.7][s13-7]'s `SumJunction` dispatches on its
 unparametrized type constructor.
 
-**Spec.** [§8.2][s8-2], [§13.7][s13-7], [§14][s14], [§14.9][s14-9], [§14.10][s14-10]
+**Sections.** [§8.2][s8-2], [§13.7][s13-7], [§14][s14], [§14.9][s14-9], [§14.10][s14-10]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -2863,7 +2863,7 @@ Annotation (2026-11-26): `sketch_io.jl` and `condition_demo.jl` are removed.
 args)` — one NamedTuple bundle of zero-copy views, destructured by name in the
 signature; `project(comp, x)` alone stays positional.
 
-**Spec.** [§5.2][s5-2], [§7.3][s7-3], [§8.2][s8-2], [§11.4][s11-4], [§13.2][s13-2]
+**Sections.** [§5.2][s5-2], [§7.3][s7-3], [§8.2][s8-2], [§11.4][s11-4], [§13.2][s13-2]
 
 **Rationale.** The bundle law (a field exists iff the store or tier fact
 exists: undeclared stores absent, never `nothing`-filled; `t` everywhere, `Δt`
@@ -2902,7 +2902,7 @@ with products `y_x`/`y_xu`/`y_z`/`y_zu` — the hybrid-systems flow/jump pair
 (Goebel–Sanfelice–Teel) joined to the control/estimation `y = h(x, u)`
 convention.
 
-**Spec.** [§5.3][s5-3], [§8.1][s8-1]
+**Sections.** [§5.3][s5-3], [§8.1][s8-1]
 
 **Rationale.** Bare `h` = step size only (double booking retired); suffix = the
 *dependence class* (state-only vs state-plus-input — `y = h(x)` vs `y = h(x,
@@ -2962,7 +2962,7 @@ allocation. `local_types` is deleted ([D-165][d-165], [D-194][d-194]).
 / `workspace(::C)` (discrete) — the method *is* the allocator, called per
 activation and per scratch-store set.
 
-**Spec.** [§7.3][s7-3], [§8.1][s8-1], [§8.2][s8-2], [§9.1][s9-1], [§9.3][s9-3], [§14.8][s14-8]
+**Sections.** [§7.3][s7-3], [§8.1][s8-1], [§8.2][s8-2], [§9.1][s9-1], [§9.3][s9-3], [§14.8][s14-8]
 
 **Rationale.** Sizes from the instance, eltypes from the activation; `undef`
 construction the recommended idiom; availability on both tiers (continuous
@@ -3008,7 +3008,7 @@ stand.
 <: entry` at nominal faces — one uniform rule, exact equality the concrete
 degenerate.
 
-**Spec.** [§4.4][s4-4], [§6.1][s6-1], [§8.2][s8-2], [§9.1][s9-1]
+**Sections.** [§4.4][s4-4], [§6.1][s6-1], [§8.2][s8-2], [§9.1][s9-1]
 
 **Rationale.** Abstract entries = structural substitutability ([§4.4][s4-4] field
 handles), never needed for eltype genericity (an eltype-generic producer's
@@ -3042,7 +3042,7 @@ leaves, reference-typed fields and non-type (value) parameters pin, with the
 companion obligation that a Tier-1 type be constructible at the walked type —
 enforced by construction at the `Dual` probe.
 
-**Spec.** [§7.1][s7-1], [§7.2][s7-2], [§8.2][s8-2], [§8.5][s8-5], [§9.4][s9-4], [§9.5][s9-5], [§14.10][s14-10]
+**Sections.** [§7.1][s7-1], [§7.2][s7-2], [§8.2][s8-2], [§8.5][s8-5], [§9.4][s9-4], [§9.5][s9-5], [§14.10][s14-10]
 
 **Rationale.** The type derived from `init_x` walks like a continuous
 producer's ([§7.1][s7-1]'s all-real-leaves rule checked in Stratum A, didactic
@@ -3087,7 +3087,7 @@ value with no constructor ([D-507][d-507]) and asks nothing of its type.
 identically in every execution mode, its sweep cost absorbed as [§10.7][s10-7] pacer debt
 like any other expensive frame.
 
-**Spec.** [§2.3][s2-3], [§10.4][s10-4], [§10.7][s10-7]
+**Sections.** [§2.3][s2-3], [§10.4][s10-4], [§10.7][s10-7]
 
 **Rationale.** Events are rare by nature.
 
@@ -3106,7 +3106,7 @@ like any other expensive frame.
 scheduling unit (input drain, pacer deadlines, tick eligibility); boundaries =
 published consistency points (grid, `t*`, boundary zero).
 
-**Spec.** [§10.1][s10-1], [§10.4][s10-4], [§10.6][s10-6], [§12.3][s12-3]
+**Sections.** [§10.1][s10-1], [§10.4][s10-4], [§10.6][s10-6], [§12.3][s12-3]
 
 **Rationale.** At `t*` the full [§10.6][s10-6] iteration runs with once-per-event scoped
 per boundary, snapshot published, [§12.3][s12-3] boundary counter incremented, `stop_on`
@@ -3147,7 +3147,7 @@ on not-holding → holding edges against a per-event baseline held in loop state
 bookkeeping, not model memory: not in `z`, not captured, reconstructed on warm
 restart).
 
-**Spec.** [§2.3][s2-3], [§10.4][s10-4], [§10.6][s10-6], [§14.5][s14-5]
+**Sections.** [§2.3][s2-3], [§10.4][s10-4], [§10.6][s10-6], [§14.5][s14-5]
 
 **Rationale.** Boundary-zero baseline = nothing-holds (authored guard-true
 conditions fire at `t₀`, [§14.5][s14-5] derived); opposite direction = second event with
@@ -3187,7 +3187,7 @@ root contract (faces, claims, exclusivity — service by definition), reads see
 the whole table (inspection observation, the log/GUI/replay clients; local
 cells accessible — presentation filters are defaults, not walls).
 
-**Spec.** [§11.2][s11-2], [§13.3][s13-3], [§13.5][s13-5], [§14.4][s14-4]
+**Sections.** [§11.2][s11-2], [§13.3][s13-3], [§13.5][s13-5], [§14.4][s14-4]
 
 **Rationale.** Attach validation against the `Build` makes structural drift
 loud; two-sided guidance — deep path = inspection (zero promises, right for
@@ -3220,7 +3220,7 @@ models carry many observation-oriented ports no wire consumes ([§11.2][s11-2] b
 exactly that), and [D-083][d-083]'s path-bound readers attach post-build, so "unused" is
 undecidable at build.
 
-**Spec.** [§6.1][s6-1], [§6.2][s6-2], [§11.2][s11-2], [§11.7][s11-7], [§13.2][s13-2], [§13.5][s13-5], [Appendix C][sC]
+**Sections.** [§6.1][s6-1], [§6.2][s6-2], [§11.2][s11-2], [§11.7][s11-7], [§13.2][s13-2], [§13.5][s13-5], [Appendix C][sC]
 
 **Rationale.** Such a warning fires on every honest port and poisons the sole
 warning stream ([§11.7][s11-7]'s anti-diagnostic lesson); the hazard it would guard (a
@@ -3243,7 +3243,7 @@ all-component elements unpack as children (`"field/1"`/`"field/key"` path
 segments, declaration-order layout); containers are transparent grouping — no
 contract, no `connections`, no rate scope.
 
-**Spec.** [§6.1][s6-1], [§8.5][s8-5], [§8.6][s8-6], [§8.7][s8-7], [§8.8][s8-8], [§14.9][s14-9]
+**Sections.** [§6.1][s6-1], [§8.5][s8-5], [§8.6][s8-6], [§8.7][s8-7], [§8.8][s8-8], [§14.9][s14-9]
 
 **Rationale.** Elements are the *parent's* children, wired/exported/rated by
 element name; parametric rosters (`Formation{NT <: NamedTuple}`) compose per
@@ -3274,7 +3274,7 @@ activation into a concretely-typed entry tuple over statically typed storage,
 walked by compile-time unrolling — [§9.8][s9-8]/[§9.5][s9-5]/[§5.1][s5-1] are reachable only under
 full specialization.
 
-**Spec.** [§5.1][s5-1], [§9.5][s9-5], [§9.7][s9-7], [§9.8][s9-8]
+**Sections.** [§5.1][s5-1], [§9.5][s9-5], [§9.7][s9-7], [§9.8][s9-8]
 
 **Rationale.** Phase bodies as the semantically forced outer decomposition
 (order-free `h_x`/`f`/`g` blocks, topo-ordered `h_xu` block, event callables —
@@ -3312,7 +3312,7 @@ by the [D-106][d-106] freeze: the roster (entries, claims, order) is a plain imm
 value the loop reads once at `run!` — no republication, no per-frame
 acquire-load, no sequence numbers (attachment order = the roster's own order).
 
-**Spec.** [§11.3][s11-3]
+**Sections.** [§11.3][s11-3]
 
 **Rationale.** The roster post-dates the build and `attach!` validates against
 the `Build` artifact; trace device tags are stable ids, never roster indices —
@@ -3338,7 +3338,7 @@ ids read across runs, where the roster does change.
 zero) → running → stopped/errored; `init!` mandatory before `run!`/`step!` (its
 absence a distinct diagnostic from `UninitializedSlots`).
 
-**Spec.** [§12.4][s12-4], [§12.6][s12-6]
+**Sections.** [§12.4][s12-4], [§12.6][s12-6]
 
 **Rationale.** Deviceless `run!` synchronous on the calling task; `step!(sim;
 frames)` = synchronous partial advance through ordinary frames, bit-identical
@@ -3374,7 +3374,7 @@ per-compensator gain bundles (gain trajectories observable in log/trace/replay,
 dependency visible to the feedthrough graph, linearization holds unseeded gains
 constant).
 
-**Spec.** [§5.3][s5-3], [Appendix A][sA]
+**Sections.** [§5.3][s5-3], [Appendix A][sA]
 
 **Rationale.** One-shot design-time gains = construction-time parameters or
 stopped-sim service outputs; commanded resets are same-tick inputs consumed in
@@ -3402,7 +3402,7 @@ ordinary loop from the trace; [§5.3][s5-3].
 [§9.5][s9-5]): `(; x, m)`, a key present iff the store exists AND the handler updates
 it — a pure FSM returns `(; m = …)`, a reset map `(; x = …)`.
 
-**Spec.** [§3.1][s3-1], [§5.2][s5-2], [§9.5][s9-5]
+**Sections.** [§3.1][s3-1], [§5.2][s5-2], [§9.5][s9-5]
 
 **Rationale.** Checks per key: `x` present ⇒ complete against the state field
 set, `m` present ⇒ names-subset, unknown key ⇒ did-you-mean against `{x, m}`
@@ -3422,7 +3422,7 @@ in both directions.
 at `run!` ([§13.5][s13-5], [§12.6][s12-6]): the `run!` argument binds that run only, nothing on
 the `Simulation` mutates.
 
-**Spec.** [§12.6][s12-6], [§13.5][s13-5]
+**Sections.** [§12.6][s12-6], [§13.5][s13-5]
 
 **Rationale.** Effective values recorded in run metadata, `stop_on` face
 validation identical at both binding sites.
@@ -3442,7 +3442,7 @@ validation identical at both binding sites.
 name, payload fields, owning section, severity (five values, incl. `service`
 for post-build validation against the `Build`; six since [D-159][d-159]).
 
-**Spec.** [Appendix C][sC]
+**Sections.** [Appendix C][sC]
 
 **Rationale.** [D-058][d-058]'s missing deliverable and the acceptance-test contract —
 adding a kind is a decision-log entry.
@@ -3467,7 +3467,7 @@ acquisition per run — FlightCore's create-a-new-socket-each-`init!` in
 network.jl the precedent; `attach!` never spawns — one semantics, register,
 [D-106][d-106]).
 
-**Spec.** [§11.1][s11-1], [§11.6][s11-6], [§12.2][s12-2], [§12.3][s12-3], [§12.4][s12-4], [§12.6][s12-6], [§13.4][s13-4]
+**Sections.** [§11.1][s11-1], [§11.6][s11-6], [§12.2][s12-2], [§12.3][s12-3], [§12.4][s12-4], [§12.6][s12-6], [§13.4][s13-4]
 
 **Rationale.** [§12.4][s12-4] joins all tasks at every stop with `shutdown!` releasing
 OS resources; what persists across `stopped → init! → run!` is the roster entry
@@ -3520,7 +3520,7 @@ survives the stop, and `run!` leaves its device out while it lives.
 **Position.** State leaf vocabulary closed ([§7.1][s7-1]): `init_x` leaves are plain
 real scalars and `SArray`s at the common eltype — no domain wrapper types.
 
-**Spec.** [§3.1][s3-1], [§7.1][s7-1], [§8.2][s8-2], [§10.4][s10-4], [§14.3][s14-3]
+**Sections.** [§3.1][s3-1], [§7.1][s7-1], [§8.2][s8-2], [§10.4][s10-4], [§14.3][s14-3]
 
 **Rationale.** Views therefore materialize by ordinary invariant-free
 construction (bit-faithful round trip, no constructor bypass, no
@@ -3572,7 +3572,7 @@ alternative turned on. The Position stands on the rest of the Rationale.
 keeps six short common nouns out of the namespace user declarations share with
 domain code, and restores the `local_types` ↔ `get_local` pairing.
 
-**Spec.** [§11.2][s11-2], [§14.4][s14-4]
+**Sections.** [§11.2][s11-2], [§14.4][s14-4]
 
 **Rationale.** `get_face` gives [§11.2][s11-2]'s integration reads their spelling
 (previously recommended but unspellable); validation = three policies: the
@@ -3615,7 +3615,7 @@ the frame top (the explicit hand of code beats a widget interaction; sequencing
 within one writer, not cross-device policy), so the mutation doctrine
 (staging and control, nothing else) and replay bit-identity hold.
 
-**Spec.** [§11.2][s11-2], [§11.3][s11-3], [§12.6][s12-6]
+**Sections.** [§11.2][s11-2], [§11.3][s11-3], [§12.6][s12-6]
 
 **Rationale.** `latest(sim)` = the current published snapshot, the same
 immutable value device handles read; `step!` gains the duration spelling
@@ -3650,7 +3650,7 @@ plain convention; the stated reason is objectless once surfaces are disjoint
 `DeviceCrash` (device id, exception as `cause`, the `should_abort`
 disposition), both warning (runtime).
 
-**Spec.** [§12.4][s12-4], [§13.2][s13-2], [§13.4][s13-4], [Appendix C][sC]
+**Sections.** [§12.4][s12-4], [§13.2][s13-2], [§13.4][s13-4], [Appendix C][sC]
 
 **Rationale.** [§12.4][s12-4]'s committed abandoned-join warning and device-crash log
 join [§13.2][s13-2]'s closed inventory per [D-092][d-092]'s rule; two kinds, not one, because the
@@ -3679,7 +3679,7 @@ before any client policy — table selectors
 store selectors (`get_state`/`get_deriv`) only against live stores, which only
 stopped-sim service evaluations, `capture` and post-run inspection ever hold.
 
-**Spec.** [§14.4][s14-4]
+**Sections.** [§14.4][s14-4]
 
 **Rationale.** A snapshot-bound reader naming a store selector is an
 attach-time `ReadBindingUnresolved` (new `reason` payload field), didactic
@@ -3720,7 +3720,7 @@ selector, `get_mode`, which resolves only against live stores.
 concrete probe scalar: `const ProbeDual = ForwardDiff.Dual{ProbeTag, Float64,
 1}`, so the pin reads `build(world; activations = (Float64, ProbeDual))`.
 
-**Spec.** [§9.4][s9-4], [§14.10][s14-10]
+**Sections.** [§9.4][s9-4], [§14.10][s14-10]
 
 **Rationale.** Activations are keyed by concrete scalar types ([D-052][d-052]) and a
 bare `Dual` `UnionAll` cannot key one, be walked to, or answer `zero(T)`; the
@@ -3750,7 +3750,7 @@ cells only, disjoint from `u`'s foreign set), so same-component successors see
 refreshed own ports (handler returns latch per-event) while foreign transitions
 arrive only through the next round's re-sweep.
 
-**Spec.** [§5.3][s5-3], [§10.6][s10-6], [§11.2][s11-2], [§13.4][s13-4]
+**Sections.** [§5.3][s5-3], [§10.6][s10-6], [§11.2][s11-2], [§13.4][s13-4]
 
 **Rationale.** Immutable cell values make early reference-loading a zero-copy,
 zero-allocation capture ([§11.2][s11-2]'s publication trick applied within a boundary);
@@ -3784,7 +3784,7 @@ header, and the frame-top drain fed by the recording's batches keyed by frame
 ordinal (exact: the frame sequence is itself deterministic), applied verbatim
 with no surface re-check (the write-surface rule ran at recording time).
 
-**Spec.** [§2.5][s2-5], [§11.1][s11-1], [§12.7][s12-7], [§14.5][s14-5]
+**Sections.** [§2.5][s2-5], [§11.1][s11-1], [§12.7][s12-7], [§14.5][s14-5]
 
 **Rationale.** The header captures the resolved stores + slots after `apply!`
 and BEFORE the boundary-zero sequence — [§14.5][s14-5]'s end-of-sequence capture
@@ -3846,7 +3846,7 @@ owning its own wait structure, composed from handle primitives),
 `shutdown!(dev)` (guaranteed via the wrapper's `finally`) and optional
 `unblock!(dev)`.
 
-**Spec.** [§11.1][s11-1], [§11.6][s11-6], [§12.4][s12-4], [Appendix A][sA]
+**Sections.** [§11.1][s11-1], [§11.6][s11-6], [§12.4][s12-4], [Appendix A][sA]
 
 **Rationale.** The wrapper is try/catch/finally with `DeviceCrash` on catch and
 claims-release/detach on every exit; `should_close` dissolves into the loop
@@ -3886,7 +3886,7 @@ by method presence at attach (the [§8.5][s8-5] declaration-shape idiom; `hasmet
 public stable API at a service point, not [D-074][d-074]'s internal-reflection seam),
 neither side = attach error.
 
-**Spec.** [§11.4][s11-4], [§11.6][s11-6], [§8.5][s8-5], [§14.4][s14-4]
+**Sections.** [§11.4][s11-4], [§11.6][s11-6], [§8.5][s8-5], [§14.4][s14-4]
 
 **Rationale.** No datum-shape contract exists — the datum travels only between
 `loop` and `map_input`, same author; binding is an `attach!` argument, never a
@@ -3927,7 +3927,7 @@ normalization (name → position, convert, fill `nothing`) so authors return
 sparse face ⇒ value pairs and the name-shaped dynamism is confined to one
 framework conversion on the device task.
 
-**Spec.** [§11.2][s11-2], [§11.4][s11-4]
+**Sections.** [§11.2][s11-2], [§11.4][s11-4]
 
 **Rationale.** The interactive writer gets the same treatment under the [D-106][d-106]
 freeze — positional shape over the unclaimed set, recompiled at each
@@ -3979,7 +3979,7 @@ is tolerated in the loop body (catch, stage nothing, `report(handle,
 MalformedDatum(cause))`, continue; rate-limited per device — the `maxlog = 25`
 successor), any other exception propagates to the wrapper as `DeviceCrash`.
 
-**Spec.** [§11.4][s11-4], [§11.6][s11-6], [§13.2][s13-2], [§13.4][s13-4]
+**Sections.** [§11.4][s11-4], [§11.6][s11-6], [§13.2][s13-2], [§13.4][s13-4]
 
 **Rationale.** Classification is the author's, as FlightCore's
 `InputMappingError` docstring already assigned it; `report(handle, …)` is
@@ -4019,7 +4019,7 @@ face set into per-writer surfaces plus the interactive remainder are static,
 inspectable facts of each run; attach has one semantics (register; tasks appear
 at `run!`, [D-093][d-093]).
 
-**Spec.** [§11.3][s11-3], [§11.4][s11-4], [§11.6][s11-6], [§12.3][s12-3], [§12.5][s12-5], [§12.7][s12-7]
+**Sections.** [§11.3][s11-3], [§11.4][s11-4], [§11.6][s11-6], [§12.3][s12-3], [§12.5][s12-5], [§12.7][s12-7]
 
 **Rationale.** All write-surface checks move to staging and the drain is pure
 application, fully compilable against the frozen roster (specialization an
@@ -4073,7 +4073,7 @@ interactive-active frames, inside the [§9.8][s9-8] retention carve-out the log 
 occupies — so trace size tracks information, not surface width, preserving
 [D-029][d-029]'s two-orders-below-the-log budget at every world scale.
 
-**Spec.** [§9.8][s9-8], [§11.5][s11-5], [§12.7][s12-7]
+**Sections.** [§9.8][s9-8], [§11.5][s11-5], [§12.7][s12-7]
 
 **Rationale.** The header carries each writer's face-name → position schema
 (positional records are meaningless without it and replay does not reconstruct
@@ -4111,7 +4111,7 @@ follows each service's inputs — `capture` requires `initialized`/`stopped`
 inherits `capture`'s precondition with the defaulted operating point and
 `init!`'s with an explicit `about`.
 
-**Spec.** [§11.3][s11-3], [§12.6][s12-6], [§12.7][s12-7], [§13.6][s13-6], [§14][s14]
+**Sections.** [§11.3][s11-3], [§12.6][s12-6], [§12.7][s12-7], [§13.6][s13-6], [§14][s14]
 
 **Rationale.** `errored` is terminal for all four ([D-059][d-059]) — a captured
 condition is indistinguishable from a healthy one once produced, so
@@ -4150,7 +4150,7 @@ a three-part check at attach — identity (`AlreadyAttached`; rebinding =
 `CallerTaskConflict`), claims (`ClaimConflict`, now always between distinct
 devices).
 
-**Spec.** [§11.1][s11-1], [§11.3][s11-3], [§11.6][s11-6], [§12.4][s12-4], [§12.6][s12-6], [Appendix B][sB]
+**Sections.** [§11.1][s11-1], [§11.3][s11-3], [§11.6][s11-6], [§12.4][s12-4], [§12.6][s12-6], [Appendix B][sB]
 
 **Rationale.** Calling-task affinity is a device-contract trait (default
 `false`, the shipped GUI's CImGui constraint made declarable), task topology is
@@ -4196,7 +4196,7 @@ init-service `t0` argument (`trim!(sim, problem; baseline, t0 = 0.0, backend)`)
 `0.0` matching `init!` (one rule for both entry points), resume-at-time spelled
 explicitly via `capture`'s returned `t` passed as `t0`.
 
-**Spec.** [§12.6][s12-6], [§14.5][s14-5], [§14.6][s14-6], [§14.8][s14-8], [Appendix B][sB]
+**Sections.** [§12.6][s12-6], [§14.5][s14-5], [§14.6][s14-6], [§14.8][s14-8], [Appendix B][sB]
 
 **Rationale.** The commit's side effects stated where the reader looks ([§14.8][s14-8]):
 an `init!` in every respect — boundary zero, [§14.6][s14-6] pre-write totality,
@@ -4228,7 +4228,7 @@ buffer wholesale at both [§7.1][s7-1] schedule positions and a mode-dependent
 projection first executes its second branch at run time (the branch-dependent
 hole the always-on check exists to close).
 
-**Spec.** [§7.1][s7-1], [§9.5][s9-5], [§13.4][s13-4], [Appendix C][sC]
+**Sections.** [§7.1][s7-1], [§9.5][s9-5], [§13.4][s13-4], [Appendix C][sC]
 
 **Rationale.** `ConformanceFailure`'s payload field renamed `stage` →
 `function` (its values are function kinds — [§13.4][s13-4]'s cursor vocabulary;
@@ -4251,7 +4251,7 @@ enumerates four declaration families — stage names, the `init_*` family,
 `workspace` arity, and (when declared) `events`, a continuous-tier marker since
 the event system is continuous-side only.
 
-**Spec.** [§3.2][s3-2], [§5.2][s5-2], [§5.3][s5-3], [§8.2][s8-2], [Appendix C][sC]
+**Sections.** [§3.2][s3-2], [§5.2][s5-2], [§5.3][s5-3], [§8.2][s8-2], [Appendix C][sC]
 
 **Rationale.** The kind is widened and renamed `StageOnWrongTier` →
 `DeclarationOnWrongTier` (payload: the offending declaration — a stage name or
@@ -4298,7 +4298,7 @@ honest:
   `declaration_error`, and `UnknownFaceSelection` gains a reason field (unknown
   names / both selectors given).
 
-**Spec.** [§8.4][s8-4], [§8.8][s8-8], [§9.2][s9-2], [§14.2][s14-2], [§14.8][s14-8], [Appendix C][sC]
+**Sections.** [§8.4][s8-4], [§8.8][s8-8], [§9.2][s9-2], [§14.2][s14-2], [§14.8][s14-8], [Appendix C][sC]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -4326,7 +4326,7 @@ under the lock, so `counter > last_seen` implies `latest` holds at least that
 boundary; waking onto a newer snapshot than the increment that woke the waiter
 is expected — newest-wins.
 
-**Spec.** [§10.4][s10-4], [§12.3][s12-3], [§13.4][s13-4]
+**Sections.** [§10.4][s10-4], [§12.3][s12-3], [§13.4][s13-4]
 
 **Rationale.** Recorded only through the rejections below.
 
@@ -4364,7 +4364,7 @@ because [D-077][d-077]'s allocator reads only the instance and the scalar, deriv
 nothing from layouts — no Stratum C dependence created, nothing moves between
 strata ([D-048][d-048]).
 
-**Spec.** [§9.1][s9-1], [§9.3][s9-3], [§9.4][s9-4]
+**Sections.** [§9.1][s9-1], [§9.3][s9-3], [§9.4][s9-4]
 
 **Rationale.** [§9.4][s9-4]'s activation-time allocator invocation clarified as a
 re-invocation, not an introduction.
@@ -4393,7 +4393,7 @@ loop runs, so the in-loop argument types come by construction; CI is
 warm-then-assert at per-body granularity (a documented tolerance loosens
 exactly one assertion).
 
-**Spec.** [§9.7][s9-7], [§9.8][s9-8], [Appendix B][sB]
+**Sections.** [§9.7][s9-7], [§9.8][s9-8], [Appendix B][sB]
 
 **Rationale.** [§9.8][s9-8]'s tiers completed: guards and `project` (unconditional per
 boundary/frame) join the exactly-zero tier, handlers (episodic, only on firing)
@@ -4434,7 +4434,7 @@ f, g, project, connections, exports, rates` — normative authoring surface
 stated in [§8.1][s8-1], with qualified definition (`Redstone.f(…) = …`, the `Base.show`
 idiom) the recorded alternative for the extension-only periphery.
 
-**Spec.** [§8.1][s8-1], [§8.4][s8-4], [Appendix C][sC]
+**Sections.** [§8.1][s8-1], [§8.4][s8-4], [Appendix C][sC]
 
 **Rationale.** `StoreWithoutUpdate`/`KindUnreadable` gain a shadowing check
 (parent module defines a same-named function `!==` the framework's → the
@@ -4474,7 +4474,7 @@ framework-invisible, as `condition` already holds it). Returned names are the
 report's equation names; the service packs residuals and tolerances by field
 order (the decisions rule, [D-069][d-069]).
 
-**Spec.** [§14.7][s14-7], [§14.8][s14-8], [§14.9][s14-9], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§14.7][s14-7], [§14.8][s14-8], [§14.9][s14-9], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** Shape/key-set checks at the setup guess evaluation join
 `TrimProblemInvalid`, discharging [D-113][d-113]'s pre-staged clause. A worked
@@ -4504,7 +4504,7 @@ the guess and the bounds do.
 **Position.** `Simulation(build::Build; …)` becomes a second constructor entry
 point, with `Simulation(world; …)` defined as `Simulation(build(world); …)`.
 
-**Spec.** [§9.2][s9-2], [Appendix B][sB]
+**Sections.** [§9.2][s9-2], [Appendix B][sB]
 
 **Rationale.** The inspected artifact — CI-checked, acceptance-tested,
 route-printed — is the one deployed; computed `exports` bodies are
@@ -4533,7 +4533,7 @@ concrete remainder exported via `faces(rig, child; except)` — zero new
 machinery, the substitutability contract read as "the rig chooses its
 substitute explicitly, as ordinary inspectable code."
 
-**Spec.** [§4.4][s4-4], [§8.2][s8-2], [§13.7][s13-7], [Appendix C][sC]
+**Sections.** [§4.4][s4-4], [§8.2][s8-2], [§13.7][s13-7], [Appendix C][sC]
 
 **Rationale.** `AbstractAtRoot` gains the remedy hint (wire a concrete
 producer; in a rig, a stub child).
@@ -4559,7 +4559,7 @@ rejection's slot-typing rule is a root input since [D-206][d-206].
 inbound register, mutated per frame, outside the table's publish-once
 discipline).
 
-**Spec.** [§2.3][s2-3], [§4.1][s4-1], [§5.2][s5-2], [§7.1][s7-1], [§7.3][s7-3], [§10.4][s10-4], [§10.5][s10-5], [§11.4][s11-4], [§11.7][s11-7], [§13.6][s13-6], [§14.3][s14-3],
+**Sections.** [§2.3][s2-3], [§4.1][s4-1], [§5.2][s5-2], [§7.1][s7-1], [§7.3][s7-3], [§10.4][s10-4], [§10.5][s10-5], [§11.4][s11-4], [§11.7][s11-7], [§13.6][s13-6], [§14.3][s14-3],
 [Appendix A][sA], [Appendix B][sB]
 
 **Rationale.** [§13.6][s13-6]'s integration intermediates are renamed framework-owned
@@ -4601,7 +4601,7 @@ and **batch run → unattended run**; linearization **surface → taps**;
 **recording registers → recorders** and the [§12.6][s12-6] **harness register → harness
 cell**, reserving *register* for the idiom/mode sense.
 
-**Spec.** [§11.3][s11-3], [§11.6][s11-6], [§12.6][s12-6], [§8.2][s8-2], [§14][s14], [§14.5][s14-5]
+**Sections.** [§11.3][s11-3], [§11.6][s11-6], [§12.6][s12-6], [§8.2][s8-2], [§14][s14], [§14.5][s14-5]
 
 **Rationale.** Event detection: Tier 1/2 → boundary-detected/localized is
 descriptive, matching the `localize` flag (`Tier2GuardPredicate` →
@@ -4653,7 +4653,7 @@ with "not to be confused with" clauses on genuine near-collisions
 (class/tier/kind, predicate/condition, prior/baseline, cell/staging cell/store,
 batch/collect, register/recorders, frame/boundary).
 
-**Spec.** [§3][s3], [§11.1][s11-1], [§11.3][s11-3]–[§11.6][s11-6], [§8.1][s8-1], [§8.2][s8-2], [§8.6][s8-6], [§9.1][s9-1], [§13.7][s13-7], [§3.4][s3-4],
+**Sections.** [§3][s3], [§11.1][s11-1], [§11.3][s11-3]–[§11.6][s11-6], [§8.1][s8-1], [§8.2][s8-2], [§8.6][s8-6], [§9.1][s9-1], [§13.7][s13-7], [§3.4][s3-4],
 [Appendix D][sD]
 
 **Rationale.** [§11.1][s11-1] gains the **frame** anchor — one loop iteration (drain,
@@ -4683,7 +4683,7 @@ diagnostic-name half).
 `get_slot`/`get_face` against the root face lists; the two-selector alternation
 was a pre-[D-095][d-095] straggler, not policy.
 
-**Spec.** [§14.4][s14-4], [§14.7][s14-7], [§14.8][s14-8]
+**Sections.** [§14.4][s14-4], [§14.7][s14-7], [§14.8][s14-8]
 
 **Rationale.** [§14.4][s14-4]'s source axis is restated as *table sources* (a boundary
 snapshot, or the scratch tables a service evaluation instantiates, [§14.8][s14-8]) vs.
@@ -4714,7 +4714,7 @@ seam binds the curated face contract. This amends [D-095][d-095]: the four-selec
 was inherited from [D-083][d-083] and predates `get_face`'s spelling ([D-095][d-095]), so this is
 completion, not reversal.
 
-**Spec.** [§5.3][s5-3], [§6.1][s6-1], [§14.4][s14-4], [§14.7][s14-7], [§14.9][s14-9]
+**Sections.** [§5.3][s5-3], [§6.1][s6-1], [§14.4][s14-4], [§14.7][s14-7], [§14.9][s14-9]
 
 **Rationale.** Companion idiom recorded beside [§14.7][s14-7]'s `reads` bullet: a
 derivative a service must read across a contract boundary is published as an
@@ -4761,7 +4761,7 @@ outlive the build is `get_output` with the empty path. The admission stands.
 saturated-bounds list, and a non-empty set raises `TrimCommitEvents`, severity
 `warning (service)`.
 
-**Spec.** [§14.5][s14-5], [§14.8][s14-8], [§14.10][s14-10], [Appendix C][sC]
+**Sections.** [§14.5][s14-5], [§14.8][s14-8], [§14.10][s14-10], [Appendix C][sC]
 
 **Rationale.** A commit-fired handler moves the committed stores off the
 reported solution — which `capture`-defaulted `linearize` ([§14.10][s14-10]) then reads —
@@ -4795,7 +4795,7 @@ deployment change moves the times at which frame-ordinal batches apply
 argument); the termination pair recorded but never constraining (overrides bind
 at replay as at `run!`, [D-091][d-091]).
 
-**Spec.** [§11.5][s11-5], [§12.7][s12-7], [§13.5][s13-5], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§11.5][s11-5], [§12.7][s12-7], [§13.5][s13-5], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** Defined as the artifact "run metadata" already named three times
 without a home ([§13.5][s13-5] ×2, [Appendix B][sB]; [D-091][d-091]'s obligation, now discharged).
@@ -4853,7 +4853,7 @@ failing frame, localized boundaries included ("trace boundary index" deleted:
 the trace is frame-indexed, the pointer is a boundary index, the merged phrase
 named a nonexistent object).
 
-**Spec.** [§10.4][s10-4], [§12.3][s12-3], [§12.6][s12-6], [§12.7][s12-7], [§13.4][s13-4], [Appendix C][sC]
+**Sections.** [§10.4][s10-4], [§12.3][s12-3], [§12.6][s12-6], [§12.7][s12-7], [§13.4][s13-4], [Appendix C][sC]
 
 **Rationale.** The boundary counter stays the reporting index ([§10.4][s10-4]'s
 counter/frame-ordinal separation intact).
@@ -4882,7 +4882,7 @@ structure, face names are contract; the write side speaks contract exclusively
 contract wherever meaning must outlive the build: integration bindings
 ([§11.2][s11-2]'s `get_face`, [D-095][d-095]) and service reads ([§14.4][s14-4], [D-125][d-125]).
 
-**Spec.** [§11.2][s11-2], [§11.3][s11-3], [§8.6][s8-6], [§14.4][s14-4], [Appendix D][sD]
+**Sections.** [§11.2][s11-2], [§11.3][s11-3], [§8.6][s8-6], [§14.4][s14-4], [Appendix D][sD]
 
 **Rationale.** Swept: [§8.6][s8-6]'s rule sentence, [§11.3][s11-3]'s parenthetical, [§11.2][s11-2]'s
 subheading (now "snapshot bindings") and the glossary face entry — all four
@@ -4914,7 +4914,7 @@ substitutability, drift still loud at attach (`ReadBindingUnresolved`); which
 of the three a client falls under is internal, never user-facing API
 ([§14.4][s14-4]'s `apply!` precedent). This amends [D-061][d-061].
 
-**Spec.** [§11.2][s11-2], [§13.3][s13-3], [§14.2][s14-2], [§14.4][s14-4], [§14.9][s14-9]
+**Sections.** [§11.2][s11-2], [§13.3][s13-3], [§14.2][s14-2], [§14.4][s14-4], [§14.9][s14-9]
 
 **Rationale.** Not [D-061][d-061]'s rejected instance-only walk: the declared-type walk
 stays the primitive's semantics and stays enforcing where promises depend on
@@ -4950,7 +4950,7 @@ citation retarget, one lifecycle count, and the walkthroughs' self-references;
 no settled decision changes, only text brought into line with decisions already
 recorded.
 
-**Spec.** [§5.3][s5-3], [§6.2][s6-2], [§7][s7], [§7.1][s7-1], [§9.8][s9-8], [§11.4][s11-4], [§11.7][s11-7], [§12][s12], [§12.6][s12-6], [§9.5][s9-5], [§13.4][s13-4],
+**Sections.** [§5.3][s5-3], [§6.2][s6-2], [§7][s7], [§7.1][s7-1], [§9.8][s9-8], [§11.4][s11-4], [§11.7][s11-7], [§12][s12], [§12.6][s12-6], [§9.5][s9-5], [§13.4][s13-4],
 [§14][s14], [§14.6][s14-6], [Appendix B][sB], [§D.3][sD-3], [§D.6][sD-6], [§D.8][sD-8]
 
 **Rationale.** `pending.md`'s GUI panel entry lists orphan display among the settled
@@ -5003,7 +5003,7 @@ publishes the final snapshot, takes the ordinary graceful tail and ends
 `stopped` — boundary-consistent, serviceable by the [§14][s14] services, resumable by
 the next `run!`.
 
-**Spec.** [§10.7][s10-7], [§11.6][s11-6], [§12.4][s12-4](1), [§12.4][s12-4](3), [§12.4][s12-4](5), [§13.4][s13-4], [§13.5][s13-5], [§14][s14], [§14.8][s14-8],
+**Sections.** [§10.7][s10-7], [§11.6][s11-6], [§12.4][s12-4](1), [§12.4][s12-4](3), [§12.4][s12-4](5), [§13.4][s13-4], [§13.5][s13-5], [§14][s14], [§14.8][s14-8],
 [Appendix C][sC]
 
 **Rationale.** **Boundary masking is normative**, not an implementation hint:
@@ -5113,7 +5113,7 @@ the run ends at the first grid boundary whose time reaches or exceeds `t_end` �
 whole frames only, overshooting by up to `h`, with the termination record
 carrying the actual final `t` ([§13.5][s13-5]). This amends [D-127][d-127].
 
-**Spec.** [§10.4][s10-4], [§10.5][s10-5], [§10.7][s10-7], [§11.5][s11-5], [§12.2][s12-2], [§12.4][s12-4], [§12.4][s12-4](5), [§12.6][s12-6],
+**Sections.** [§10.4][s10-4], [§10.5][s10-5], [§10.7][s10-7], [§11.5][s11-5], [§12.2][s12-2], [§12.4][s12-4], [§12.4][s12-4](5), [§12.6][s12-6],
 [§12.7][s12-7], [§9.2][s9-2], [§13.2][s13-2], [§13.5][s13-5], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** Semantic constants: `event_budget`'s default 8 covers a
@@ -5206,7 +5206,7 @@ an optional marker method on the *binding* — the write-surface class is a
 binding fact, not a device fact — probed at attach exactly like the other sides
 ([§11.6][s11-6]'s method-presence idiom).
 
-**Spec.** [§11.2][s11-2], [§11.3][s11-3], [§11.4][s11-4], [§11.6][s11-6], [§11.7][s11-7], [§12.3][s12-3], Appendices B/C/D
+**Sections.** [§11.2][s11-2], [§11.3][s11-3], [§11.4][s11-4], [§11.6][s11-6], [§11.7][s11-7], [§12.3][s12-3], Appendices B/C/D
 
 **Rationale.** Completes [D-044][d-044]'s partition. `interactive` defined ⇒ derived
 write side: no claims staked, and [§11.4][s11-4]'s positional staging shape compiled over
@@ -5281,7 +5281,7 @@ compiled artifacts** — layouts, compiled plans, the validated flag — keyed b
 concrete scalar type and living on the **`Build`**, since an activation is a
 pure function of the build and the scalar ([§9.4][s9-4]'s own words).
 
-**Spec.** [§9.8][s9-8], [§11.1][s11-1], [§9.2][s9-2], [§9.4][s9-4], [§14.8][s14-8]
+**Sections.** [§9.8][s9-8], [§11.1][s11-1], [§9.2][s9-2], [§9.4][s9-4], [§14.8][s14-8]
 
 **Rationale.** **Every buffer set has exactly one owner**: the `Simulation`
 owns its nominal activation's buffers, materialized from the cached layouts at
@@ -5336,7 +5336,7 @@ ownership argument as [§11.4][s11-4]'s staging cells (no lock, no arbitration, 
 primitive), holding a **bounded ring of 16 diagnostic values plus per-kind
 suppressed counts** and an atomic heartbeat timestamp.
 
-**Spec.** [§9.8][s9-8], [§10.7][s10-7], [§11.2][s11-2], [§11.6][s11-6], [§11.8][s11-8], [§12.2][s12-2], [§12.4][s12-4], [§13.2][s13-2], [§13.5][s13-5], Appendices C/D
+**Sections.** [§9.8][s9-8], [§10.7][s10-7], [§11.2][s11-2], [§11.6][s11-6], [§11.8][s11-8], [§12.2][s12-2], [§12.4][s12-4], [§13.2][s13-2], [§13.5][s13-5], Appendices C/D
 
 **Rationale.** The bound **is** the rate limit — an emission past capacity
 within a frame is not stored and its kind's count increments, earliest-in-frame
@@ -5420,7 +5420,7 @@ value of each kind it lacks.
 number of retained snapshot references, a new `Simulation` keyword beside
 `log`/`log_every`.
 
-**Spec.** [§4.1][s4-1], [§4.4][s4-4], [§9.8][s9-8], [§10.7][s10-7], [§11.2][s11-2], [§11.5][s11-5], [§11.8][s11-8], [§12.4][s12-4], [§12.7][s12-7], [§13.5][s13-5],
+**Sections.** [§4.1][s4-1], [§4.4][s4-4], [§9.8][s9-8], [§10.7][s10-7], [§11.2][s11-2], [§11.5][s11-5], [§11.8][s11-8], [§12.4][s12-4], [§12.7][s12-7], [§13.5][s13-5],
 Appendices B/D
 
 **Rationale.** **A count, not a memory budget**: snapshots are immutable object
@@ -5517,7 +5517,7 @@ calling task, pre-spawn — with **each call in its own bracket**: on a throw th
 framework calls `shutdown!(dev)` on the failing device right there, reports
 `DeviceCrash` by name and marks it dead, no task being spawned.
 
-**Spec.** [§11.1][s11-1], [§11.3][s11-3], [§11.6][s11-6], [§11.8][s11-8], [§12.2][s12-2], [§12.4][s12-4], [§13.5][s13-5], [§14][s14], [§14.6][s14-6], Appendices
+**Sections.** [§11.1][s11-1], [§11.3][s11-3], [§11.6][s11-6], [§11.8][s11-8], [§12.2][s12-2], [§12.4][s12-4], [§13.5][s13-5], [§14][s14], [§14.6][s14-6], Appendices
 A/B/C/D
 
 **Rationale.** Release is therefore **unconditional**, which is what makes
@@ -5625,7 +5625,7 @@ Annotation (2026-12-14): amended by [D-518][d-518]. Bulk data travels in no hand
 so the obligation does not reach it. A script that queries the data receives
 the object from the function that builds the component tree.
 
-**Spec.** [§4.4][s4-4], [§5.3][s5-3], [§8.2][s8-2], [§14.1][s14-1], [§14.2][s14-2], [§14.7][s14-7], [§14.9][s14-9], Appendices A/D
+**Sections.** [§4.4][s4-4], [§5.3][s5-3], [§8.2][s8-2], [§14.1][s14-1], [§14.2][s14-2], [§14.7][s14-7], [§14.9][s14-9], Appendices A/D
 
 **Rationale.** Bulk-data components owe only that the query math be *reachable*
 as a plain function; building a handle outside a build may then cost a resource
@@ -5716,7 +5716,7 @@ on values the caller already holds.
 **Position.** [§5.4][s5-4]'s escape hatch becomes a **three-rung remedy ladder** for
 artificial loops; [§8.3][s8-3] and [§4.3][s4-3] are unchanged.
 
-**Spec.** [§4.3][s4-3], [§5.4][s5-4], [§8.3][s8-3], [§13.8][s13-8]
+**Sections.** [§4.3][s4-3], [§5.4][s5-4], [§8.3][s8-3], [§13.8][s13-8]
 
 **Rationale.** (i) The **two-stage split** dissolves most of the class —
 the `VehicleDynamics` instance of `flight_case_studies.md` is the canonical dissolution. (ii)
@@ -5797,7 +5797,7 @@ implemented internally as an ordinary guard/handler event (the [Appendix A][sA]
 contract's worked instance). The gear wires `strut.wow → frc.reset` (the
 touchdown edge).
 
-**Spec.** [§2.3][s2-3], [§2.5][s2-5], [§3.1][s3-1], [§3.3][s3-3], [§3.4][s3-4], [§10.6][s10-6], [§8.5][s8-5], [§13.7][s13-7], [§5.3][s5-3], [Appendix A][sA]
+**Sections.** [§2.3][s2-3], [§2.5][s2-5], [§3.1][s3-1], [§3.3][s3-3], [§3.4][s3-4], [§10.6][s10-6], [§8.5][s8-5], [§13.7][s13-7], [§5.3][s5-3], [Appendix A][sA]
 
 **Rationale.** The reason is semantic, not stylistic: only the discrete tier's
 update stage is already a jump map (a reset there is merely another value for
@@ -5896,7 +5896,7 @@ user-controlled data enters — the constructors of parameter and instance
 values, which run pre-build, where asserts are perfectly legitimate — never in
 a constructor invoked inside a stage on probe-fed data.
 
-**Spec.** [§9.3][s9-3], [§13.1][s13-1], [§13.4][s13-4], [§13.5][s13-5], [Appendix A][sA]
+**Sections.** [§9.3][s9-3], [§13.1][s13-1], [§13.4][s13-4], [§13.5][s13-5], [Appendix A][sA]
 
 **Rationale.** [§13.1][s13-1], [§13.4][s13-4] and [§13.5][s13-5] are otherwise unchanged by this finding.
 Three patterns in shipped `landinggear.jl`, all walked by the dry run, get
@@ -5969,7 +5969,7 @@ Tier: stateless continuous, so [§13.7][s13-7]'s existing tier-transparency argu
 stateless `h_xu` recomputes every sweep, so fed ZOH-held signals its output
 changes only at ticks) already covers discrete consumers — no discrete variant.
 
-**Spec.** [§6.1][s6-1], [§6.2][s6-2], [§11.3][s11-3], [§13.7][s13-7], [Appendix D][sD]
+**Sections.** [§6.1][s6-1], [§6.2][s6-2], [§11.3][s11-3], [§13.7][s13-7], [Appendix D][sD]
 
 **Rationale.** [D-037][d-037]'s retirement and [§6.1][s6-1]'s ban are preserved, not reopened,
 by this decision. The gap the dry run walked: `Vehicle{NoVehicleSystems}`
@@ -6046,7 +6046,7 @@ declarations, mitigated by being framework-facing rather than daily authoring
 surface) and `workspace` (a declaration whose bare noun reads as an accessor —
 borderline, every rename candidate clunkier, lean keep).
 
-**Spec.** [§11.6][s11-6], [§8.1][s8-1], [§8.6][s8-6], [§8.8][s8-8], [§9.1][s9-1], [§13.3][s13-3], [§13.7][s13-7], [§14.4][s14-4], Appendix
+**Sections.** [§11.6][s11-6], [§8.1][s8-1], [§8.6][s8-6], [§8.8][s8-8], [§9.1][s9-1], [§13.3][s13-3], [§13.7][s13-7], [§14.4][s14-4], Appendix
 B (swept)
 
 **Rationale.** Two ambiguity axes motivated it: the helper wore the declaration
@@ -6099,7 +6099,7 @@ their share of it (`connections` maps the list into wires; each `passthrough`
 call takes its `except` set from a small `fed_faces(feeds, child)` projection),
 [§8.5][s8-5]'s blessing of declaration bodies as ordinary code doing the work.
 
-**Spec.** [§8.4][s8-4], [§8.5][s8-5], [§8.8][s8-8], [§14.6][s14-6]
+**Sections.** [§8.4][s8-4], [§8.5][s8-5], [§8.8][s8-8], [§14.6][s14-6]
 
 **Rationale.** [D-043][d-043] is reaffirmed, not reopened, by this finding, which closes
 the round-4 dry-run report. The drift is caught loudly — the design working —
@@ -6167,7 +6167,7 @@ selectors, store selectors, path selectors, [§14.10][s14-10]'s tap selectors, "
 selectors"); only the binding method renames, and `reads(b)` still returns
 [§14.4][s14-4] selectors.
 
-**Spec.** [§8.1][s8-1], [§11.3][s11-3], [§11.6][s11-6], [§14.4][s14-4], [§14.7][s14-7], [§14.10][s14-10], [Appendix B][sB], [Appendix C][sC],
+**Sections.** [§8.1][s8-1], [§11.3][s11-3], [§11.6][s11-6], [§14.4][s14-4], [§14.7][s14-7], [§14.10][s14-10], [Appendix B][sB], [Appendix C][sC],
 [Appendix D][sD] (swept)
 
 **Rationale.** This is the first application of [D-144][d-144]'s four-class
@@ -6240,7 +6240,7 @@ previous frame's due set — and everything at boundary zero, which is [§14.5][
 existing rule (`t₀` is a grid point of every divisor, and no earlier tick
 exists for a ZOH to hold) rather than a new one.
 
-**Spec.** [§5.3][s5-3], [§10.3][s10-3], [§10.4][s10-4], [§10.5][s10-5], [§10.6][s10-6], [§9.7][s9-7], [§13.5][s13-5], [§14.5][s14-5], [Appendix D][sD]
+**Sections.** [§5.3][s5-3], [§10.3][s10-3], [§10.4][s10-4], [§10.5][s10-5], [§10.6][s10-6], [§9.7][s9-7], [§13.5][s13-5], [§14.5][s14-5], [Appendix D][sD]
 
 **Rationale.** The split also recovers an implicit commitment: [§9.7][s9-7]'s
 recompilation-granularity sentence — editing a discrete component invalidates
@@ -6297,7 +6297,7 @@ the `Float64 → Dual` zero-partial embedding, whose "held at the operating poin
 *is* zero partials" justification thereby sits exactly and only on the leaves
 where it is true.
 
-**Spec.** [§9.5][s9-5], [§14.3][s14-3], [§14.4][s14-4], [§14.7][s14-7], [§14.10][s14-10]
+**Sections.** [§9.5][s9-5], [§14.3][s14-3], [§14.4][s14-4], [§14.7][s14-7], [§14.10][s14-10]
 
 **Rationale.** A round-5 kernel dry-run finding (finding 2; [§14.10][s14-10] unchanged),
 reaffirming [D-066][d-066]'s resolution-time bake with its selection rule refined. Leaf
@@ -6360,7 +6360,7 @@ a complete world over virgin stores — `init!`, trim setup, trim commit** — o
 class, one mechanism, one `UninitializedSlots` kind, collected and
 declaration-ordered; the governing principle replaces the enumeration.
 
-**Spec.** [§11.3][s11-3], [§9.3][s9-3], [§14.6][s14-6], [§14.8][s14-8], [Appendix B][sB], [§D.8][sD-8]
+**Sections.** [§11.3][s11-3], [§9.3][s9-3], [§14.6][s14-6], [§14.8][s14-8], [Appendix B][sB], [§D.8][sD-8]
 
 **Rationale.** A round-5 kernel dry-run finding (finding 4; [§11.3][s11-3], [§9.3][s9-3],
 [Appendix B][sB] and [§D.8][sD-8] swept), amending [D-068][d-068]'s two-site placement. Coverage is a
@@ -6411,7 +6411,7 @@ solve). That verdict, and nothing else, gates the commit and fills
 diagnostic data alongside the iteration/evaluation counts, authoritative over
 nothing.
 
-**Spec.** [§14.7][s14-7], [§14.8][s14-8], [Appendix B][sB]
+**Sections.** [§14.7][s14-7], [§14.8][s14-8], [Appendix B][sB]
 
 **Rationale.** A round-5 kernel dry-run finding (finding 6), extending — not
 amending — [D-069][d-069]'s service-side squaring. **The tolerance translation into each
@@ -6462,7 +6462,7 @@ compile-time permutation of an already-typed value that SROA folds away exactly
 where the existing test folds — so [§9.5][s9-5] keeps one whole-type `isa` (never
 per-field checks) and [§9.8][s9-8]'s canary verifies the fold empirically.
 
-**Spec.** [§9.5][s9-5], [§9.8][s9-8], [§14.7][s14-7], [§14.8][s14-8], Appendices B/C/D (as touched)
+**Sections.** [§9.5][s9-5], [§9.8][s9-8], [§14.7][s14-7], [§14.8][s14-8], Appendices B/C/D (as touched)
 
 **Rationale.** A round-5 kernel dry-run finding (findings 7 and 8): [D-053][d-053]'s
 fold economics preserved, [D-118][d-118]'s setup placement kept and its key-set check
@@ -6506,7 +6506,7 @@ the framework rewriting the firing component's auto-published cells from the
 just-latched state stores, so a later handler of the same component reads `y`
 coherent with the live `x`/`m`.
 
-**Spec.** [§5.3][s5-3], [§10.6][s10-6]
+**Sections.** [§5.3][s5-3], [§10.6][s10-6]
 
 **Rationale.** A round-5 kernel dry-run finding (finding 5), amending [D-016][d-016].
 Auto-published cells belong to no stage ([§9.5][s9-5]), so [D-016][d-016]'s stages-only
@@ -6533,7 +6533,7 @@ boundary) when a round observes fired ∧ re-armed ∧ holding — the genuine
 intra-boundary falling-then-rising edge, never the blessed sticky case
 (fired-and-keeps-holding warns nothing).
 
-**Spec.** [§10.6][s10-6], [§11.7][s11-7], [§11.8][s11-8], [Appendix C][sC]
+**Sections.** [§10.6][s10-6], [§11.7][s11-7], [§11.8][s11-8], [Appendix C][sC]
 
 **Rationale.** A round-5 kernel dry-run finding (finding 9), completing [D-082][d-082]'s
 prior rule. **A deferred event's quiescence prior is recorded not-holding**
@@ -6578,7 +6578,7 @@ a blocked event is re-decided next round against the post-transition sweep
 (fire-on-falsified-premise gone), and cross-component handler order is
 unobservable with no delivering mechanism (nothing writes mid-round).
 
-**Spec.** [§3.1][s3-1], [§5.3][s5-3], [§10.4][s10-4], [§10.6][s10-6]
+**Sections.** [§3.1][s3-1], [§5.3][s5-3], [§10.4][s10-4], [§10.6][s10-6]
 
 **Rationale.** A round-5 kernel dry-run finding (finding 10), resolved by
 redesign after re-examining the within-round visibility rule it implements —
@@ -6628,7 +6628,7 @@ residuals violate the box test raises the new service warning
 `TrimCommitResiduals` ([Appendix C][sC]: offending residual names, committed values,
 tolerances) — flag-when-it-occurs applied to the moved point.
 
-**Spec.** [§14.5][s14-5], [§14.8][s14-8], [Appendix C][sC]
+**Sections.** [§14.5][s14-5], [§14.8][s14-8], [Appendix C][sC]
 
 **Rationale.** A round-5 kernel dry-run finding (finding 11), upholding
 [D-149][d-149]/[D-150][d-150].
@@ -6662,7 +6662,7 @@ removal of the dummy-`[0.0]` tax structurally. Empty phase bodies:
 compiled to no-ops whose `@ballocated` assertions pass vacuously — consumers
 iterate uniformly.
 
-**Spec.** [§10.1][s10-1], [§10.2][s10-2], [§9.7][s9-7], [§14.8][s14-8]
+**Sections.** [§10.1][s10-1], [§10.2][s10-2], [§9.7][s9-7], [§14.8][s14-8]
 
 **Rationale.** A round-5 kernel dry-run finding (finding 12).
 
@@ -6693,7 +6693,7 @@ the next boundary is the same detection with identical component attribution,
 and `ẋ` buffers are integrator scratch, not boundary-consistent ([D-098][d-098]'s
 source axis).
 
-**Spec.** [§8.4][s8-4], [§9.5][s9-5], [§13.4][s13-4]
+**Sections.** [§8.4][s8-4], [§9.5][s9-5], [§13.4][s13-4]
 
 **Rationale.** A round-5 kernel dry-run finding (finding 13).
 
@@ -6724,7 +6724,7 @@ launder foreign solver vocabularies back into per-backend meaning);
 `n_evaluations`/`n_iterations` diagnostic counts; the name `solve` rides the exported-name
 audit like all API spellings.
 
-**Spec.** [§14.8][s14-8]
+**Sections.** [§14.8][s14-8]
 
 **Rationale.** A round-5 kernel dry-run finding (finding 14), making [D-118][d-118]'s
 one-implementation-target real and upholding [D-150][d-150]/[D-151][d-151].
@@ -6749,7 +6749,7 @@ collection, unlimited because each kind fires at most once per call, payload
 drawn from the report the call returns; [§13.2][s13-2]'s two-stream partition stands — a
 service warning is not a stream but a synchronous per-call annotation.
 
-**Spec.** [§13.2][s13-2], [Appendix C][sC]
+**Sections.** [§13.2][s13-2], [Appendix C][sC]
 
 **Rationale.** A round-5 landing-audit finding (finding 1), completing
 [D-126][d-126]/[D-155][d-155] and superseding [D-092][d-092]'s five-value count to six.
@@ -6777,7 +6777,7 @@ runtime warnings into the device's diagnostic cell ([§11.6][s11-6], [§11.8][s1
 actions carry the bang, beside its already-banged contract neighbours `stage!`
 and `mark_dead!`.
 
-**Spec.** [§11.6][s11-6], [§11.8][s11-8]
+**Sections.** [§11.6][s11-6], [§11.8][s11-8]
 
 **Rationale.** A round-5 vocabulary finding (finding 2.1), per [D-144][d-144]'s class
 (3).
@@ -6823,7 +6823,7 @@ flattened by [§7.1][s7-1]'s leaf walk into one contiguous buffer per element ty
 build-time offsets carried in entry fields, the port type in the address
 token's parameter** ([§9.7][s9-7] amended).
 
-**Spec.** [§7.1][s7-1], [§9.7][s9-7]
+**Sections.** [§7.1][s7-1], [§9.7][s9-7]
 
 **Rationale.** Kernel prototype increment 1 — the parked f.3 cell-store
 representation bench (`design/prototypes/cellstore_bench`, 2026-08-08; Apple Silicon,
@@ -6867,7 +6867,7 @@ evaluator, a hand-rolled per-component check, today's FlightCore path in `migrat
 comparison) does not, and along a dependency chain the last-ulp difference
 accumulates.
 
-**Spec.** [§6.2][s6-2], [§9.8][s9-8]
+**Sections.** [§6.2][s6-2], [§9.8][s9-8]
 
 **Rationale.** Increment-1 observation promoted to doctrine; measured in
 `design/prototypes/cellstore_bench`'s `check.jl`, same class as the main line's
@@ -6892,7 +6892,7 @@ run reproduces itself bit-for-bit.
 error; the authoring rule is that declarations live at module top level. An
 increment-2 finding, extending [§8.1][s8-1].
 
-**Spec.** [§8.1][s8-1]
+**Sections.** [§8.1][s8-1]
 
 **Rationale.** **Declarations written in a local scope silently do not exist**
 — inside a `let`, a function body or a `@testset`, `h_x(::MyComp, (; x)) = …`
@@ -6931,7 +6931,7 @@ law (stages are discovered by method existence, membership is a partition of
 declared ports that may be empty) — a stage producing neither ports nor `w` is
 a dead-stage build error (`DeadStage`).
 
-**Spec.** [§5.2][s5-2], [§5.4][s5-4], [§9.8][s9-8], [§11.2][s11-2], [§8.3][s8-3], [§9.5][s9-5], [§9.7][s9-7], [§13.2][s13-2], [§14.4][s14-4]
+**Sections.** [§5.2][s5-2], [§5.4][s5-4], [§9.8][s9-8], [§11.2][s11-2], [§8.3][s8-3], [§9.5][s9-5], [§9.7][s9-7], [§13.2][s13-2], [§14.4][s14-4]
 
 **Rationale.** `w` carries the component's private intermediates: an
 `isbits`-leaf NamedTuple, never a table cell.
@@ -7030,7 +7030,7 @@ shape, [§8.5][s8-5]), so the whole-signature forgotten-`T` variant — the nast
 member of the class in the [D-033][d-033] world, where the plain form *was* the tier
 marker — is extinct by construction.
 
-**Spec.** [§7.1][s7-1], [§7.3][s7-3], [§8.1][s8-1], [§8.2][s8-2], [§8.5][s8-5], [§9.4][s9-4], [§9.5][s9-5], [§14.10][s14-10], [Appendix D][sD]
+**Sections.** [§7.1][s7-1], [§7.3][s7-3], [§8.1][s8-1], [§8.2][s8-2], [§8.5][s8-5], [§9.4][s9-4], [§9.5][s9-5], [§14.10][s14-10], [Appendix D][sD]
 
 **Rationale.** Semantics are **literal**: cell types per activation = the
 declaration evaluated at that activation's `T`; the output-side leaf walk is
@@ -7135,7 +7135,7 @@ failure moves from a `MethodError` inside user math at the `Dual` probe to a
 named wiring error at build), `Int`/`Bool` and abstract reference-typed entries
 (field handles) as today.
 
-**Spec.** [§6.1][s6-1], [§8.2][s8-2], [§8.5][s8-5], [§13][s13], [§14.10][s14-10], [Appendix D][sD]
+**Sections.** [§6.1][s6-1], [§8.2][s8-2], [§8.5][s8-5], [§13][s13], [§14.10][s14-10], [Appendix D][sD]
 
 **Rationale.** Entries remain face bounds, not cell types: the nominal bound
 check is now "the producer's declaration evaluated at `Float64` <: the entry
@@ -7207,7 +7207,7 @@ a tolerance difference is not a type conflict, `SVector{3,T}` and
 cells **pin at every activation if any consumer entry pins** and follow the
 activation scalar only when every consumer tolerates.
 
-**Spec.** [§6.1][s6-1], [§8.2][s8-2], [§14.10][s14-10]
+**Sections.** [§6.1][s6-1], [§8.2][s8-2], [§14.10][s14-10]
 
 **Rationale.** Mixed tolerance is a legitimate configuration rather than a
 mistake — one command consumed by a promoting aerodynamics leaf and by an
@@ -7253,7 +7253,7 @@ stage 2 already holds `x`/`m`/`z` directly, so carrying it in the hand-down
 would be `fused_evaluation_lineage.md` step 4's rejected identity transport relocated from the table
 into a bundle.
 
-**Spec.** [§5.2][s5-2], [§5.3][s5-3], [§9.3][s9-3], [§13.2][s13-2], [§13.8][s13-8], [Appendix B][sB], [Appendix D][sD]
+**Sections.** [§5.2][s5-2], [§5.3][s5-3], [§9.3][s9-3], [§13.2][s13-2], [§13.8][s13-8], [Appendix B][sB], [Appendix D][sD]
 
 **Rationale.** It is also what [§9.3][s9-3] already sources (the stage-1 *probe's
 return*), so the clause records existing machinery rather than changing it;
@@ -7297,7 +7297,7 @@ boundary declarations; one invariant spans all three: every pair's arrow points
 the way the signal flows, left = producer or entry point, right = consumer,
 every right side fed exactly once.
 
-**Spec.** [§3.3][s3-3], [§6.1][s6-1], [§6.2][s6-2], [§11.3][s11-3], [§8.1][s8-1], [§8.2][s8-2], [§8.5][s8-5], [§8.6][s8-6], [§8.8][s8-8], [§9][s9], [§13.3][s13-3]
+**Sections.** [§3.3][s3-3], [§6.1][s6-1], [§6.2][s6-2], [§11.3][s11-3], [§8.1][s8-1], [§8.2][s8-2], [§8.5][s8-5], [§8.6][s8-6], [§8.8][s8-8], [§9][s9], [§13.3][s13-3]
 (swept)
 
 **Rationale.** Supersedes [D-041][d-041]'s single-method shape; [D-039][d-039]'s marker role
@@ -7338,7 +7338,7 @@ marker role stand.
 
 **Position.** `passthrough` → **`input_passthrough`**.
 
-**Spec.** [§8.1][s8-1], [§8.8][s8-8]
+**Sections.** [§8.1][s8-1], [§8.8][s8-8]
 
 **Rationale.** Annotates [D-144][d-144]: its "stays accurate if the output-direction
 addition lands" clause assumed a direction *keyword* on one helper; after
@@ -7374,7 +7374,7 @@ faces across nesting levels may alias one port; wiring and the periphery
 address a child's faces without knowing whether it is primitive or composite
 ([§6.1][s6-1]'s generic seam requires the kind-blindness).
 
-**Spec.** [§3.3][s3-3], [§4.3][s4-3], [§6.1][s6-1], [§11.2][s11-2], [§8.2][s8-2], [§8.3][s8-3], [§8.6][s8-6]
+**Sections.** [§3.3][s3-3], [§4.3][s4-3], [§6.1][s6-1], [§11.2][s11-2], [§8.2][s8-2], [§8.3][s8-3], [§8.6][s8-6]
 
 **Rationale.** Wording fixes: [§3.3][s3-3] "exported ports" → boundary faces; [§8.2][s8-2] "a
 primitive root has no faces" → no root slots (its faces are its own port
@@ -7403,7 +7403,7 @@ g(z,u,t)` → `x⁺ = g(x,u,t)`; `f`/`g` stay distinct (flow and jump maps); `m`
 and `Δt` keep their tier-scoped meanings; the per-function closed bundle-name
 sets become per-function-per-tier.
 
-**Spec.** [§3.2][s3-2], [§5.2][s5-2], [§5.3][s5-3], [§7.3][s7-3], [§8.2][s8-2], [§8.7][s8-7], [§9.3][s9-3], [§9.5][s9-5], [§13.7][s13-7], [§14.1][s14-1],
+**Sections.** [§3.2][s3-2], [§5.2][s5-2], [§5.3][s5-3], [§7.3][s7-3], [§8.2][s8-2], [§8.7][s8-7], [§9.3][s9-3], [§9.5][s9-5], [§13.7][s13-7], [§14.1][s14-1],
 [§5.3][s5-3], [§3.4][s3-4], [§8.6][s8-6], [Appendix C][sC] (all companions swept), [Appendix D][sD]
 
 **Rationale.** [D-056][d-056] untouched and central — it is what makes the fusion
@@ -7462,7 +7462,7 @@ satisfied for the complement, disjoint from every rostered claim by
 construction), roster-entry storage, staging-shape/shim/merge/scatter
 compilation, drain, trace and detach-releases-claims.
 
-**Spec.** [§11.3][s11-3], [§11.4][s11-4], [§11.6][s11-6], [§11.7][s11-7]
+**Sections.** [§11.3][s11-3], [§11.4][s11-4], [§11.6][s11-6], [§11.7][s11-7]
 
 **Rationale.** A second greedy attach finds an empty complement and stakes an
 **empty claim** — legal, [§11.6][s11-6]'s honest may-write-nothing degenerate — plus the
@@ -7516,7 +7516,7 @@ shutdown tail, so it is taken on the error path too. A persistent GUI session
 is spelled manual `attach!`, and against a manually attached GUI the flag does
 nothing and detaches nothing.
 
-**Spec.** [§11.6][s11-6], [§12.4][s12-4], [§12.6][s12-6], [Appendix B][sB]
+**Sections.** [§11.6][s11-6], [§12.4][s12-4], [§12.6][s12-6], [Appendix B][sB]
 
 **Rationale.** Motivation: under [D-174][d-174]'s computed claims a persisted greedy
 claim is a **stale-claim trap** — the everything-claim staked on run 1 survives
@@ -7547,7 +7547,7 @@ schemas, so nothing that reads a completed run is affected).
 consumer-facing record format, no per-entry format flag, and replay one
 inverse-conversion path.
 
-**Spec.** [§9.8][s9-8], [§11.5][s11-5], [§12.7][s12-7], [Appendix D][sD]
+**Sections.** [§9.8][s9-8], [§11.5][s11-5], [§12.7][s12-7], [Appendix D][sD]
 
 **Rationale.** Costs recorded where they are paid: ~2× trace size on the dense
 component (two small values per touched face where the tuple held one, the
@@ -7590,7 +7590,7 @@ single-inheritance slot being vacant (no domain hierarchies compete for it) and
 a binding's sidedness being its **public contract**, not the [§8.3][s8-3]-hidden
 implementation class a component's tier is.
 
-**Spec.** [§11.3][s11-3], [§11.6][s11-6], [§8.1][s8-1], [§8.3][s8-3], [§8.5][s8-5], Appendices A/B/C, glossary [§D.6][sD-6]
+**Sections.** [§11.3][s11-3], [§11.6][s11-6], [§8.1][s8-1], [§8.3][s8-3], [§8.5][s8-5], Appendices A/B/C, glossary [§D.6][sD-6]
 
 **Rationale.** Binding sides are **declared by Bool traits** with framework
 defaults on the root — `is_input`/`is_output` false, `is_greedy` false, the
@@ -7658,7 +7658,7 @@ is `required = true`.
 idiom — no spec change ([D-177][d-177]'s clarity-supertype argument explicitly does
 *not* transfer).
 
-**Spec.** [§8.1][s8-1], [§8.5][s8-5]
+**Sections.** [§8.1][s8-1], [§8.5][s8-5]
 
 **Rationale.** Tier supertypes `ContinuousComponent`/`DiscreteComponent` stay
 rejected, because the single-inheritance slot of a concrete leaf is owned by
@@ -7703,7 +7703,7 @@ boilerplate-on-every-leaf outcome [D-039][d-039], [D-173][d-173] and this row al
 loses the `localize` keyword: de-localization = casting the guard to its
 predicate (`σ ≥ 0`, the [§2.3][s2-3] definition, semantics-preserving by construction).
 
-**Spec.** [§2.3][s2-3], [§10.4][s10-4], [§8.2][s8-2], [§9.3][s9-3], [§9.5][s9-5]
+**Sections.** [§2.3][s2-3], [§10.4][s10-4], [§8.2][s8-2], [§9.3][s9-3], [§9.5][s9-5]
 
 **Rationale.** The localized-`Bool` combination becomes unrepresentable and
 `LocalizedGuardForm` retires, `GuardForm` remaining the sole guard diagnostic;
@@ -7735,7 +7735,7 @@ type, the cast to the predicate and the rest stand.
 **Position.** Per-event `direction` (`:upward`/`:downward`/`:both`) is recorded
 as a guarded addition, unbuilt.
 
-**Spec.** [§2.3][s2-3]
+**Sections.** [§2.3][s2-3]
 
 **Rationale.** `:downward` is pure sign-flip sugar (desugars to the negated
 predicate); `:both` (fire on any predicate change) costs little machinery —
@@ -7763,7 +7763,7 @@ validated/recorded/replay-compared with its siblings), eligibility =
 intra-boundary not-holding → holding edge on a last-observed sample initialized
 from the prior.
 
-**Spec.** [§10.4][s10-4], [§10.6][s10-6]
+**Sections.** [§10.4][s10-4], [§10.6][s10-6]
 
 **Rationale.** Priors are always honest quiescent samples (manufactured-prior
 exception, re-arm flag and `EventDeferred` retired; registers = prior +
@@ -7806,7 +7806,7 @@ stepper-retained for the interpolant) and sweeps once under post-drain `u`,
 sourcing the previously-unsourced left bracket value for the value-based
 root-finders and discriminating the edge's cause.
 
-**Spec.** [§10.4][s10-4], [§10.6][s10-6]
+**Sections.** [§10.4][s10-4], [§10.6][s10-6]
 
 **Rationale.** Only `u` can differ from the prior's context (`m`/cells/`t`
 boundary-stable, sweeps deterministic): σ₀ not-holding ⇒ trajectory-caused, pay
@@ -7840,7 +7840,7 @@ own risk, its rules stated as contract only (at call entry, contents are
 unspecified beyond structure the allocator established; scratch is garbage
 until written this call; no information carried between calls).
 
-**Spec.** [§7.3][s7-3]
+**Sections.** [§7.3][s7-3]
 
 **Rationale.** `undef` allocation stays the recommended idiom and becomes the
 sole visible marker of meaningless contents; `PoisonSkip` retired; `debug`
@@ -7868,7 +7868,7 @@ field contributes path-named children via [§8.5][s8-5]'s container-children rul
 whose `child_connections`/`input_connections`/`output_connections` return
 instance fields — every ad-hoc topology a value of one type, defined once.
 
-**Spec.** [§8.5][s8-5], [§13.7][s13-7]
+**Sections.** [§8.5][s8-5], [§13.7][s13-7]
 
 **Rationale.** Stratum C specialization, the compiled executor, wiring
 validation, did-you-mean and two-producer checks all run against the instance
@@ -7927,7 +7927,7 @@ construction; float arguments throw a teaching error naming the exact spelling)
 defaulting to `Relative(1)`, validation Stratum A's with path attribution and
 the constructors plain data carriers.
 
-**Spec.** [§6.3][s6-3], [§8.7][s8-7], [§9.1][s9-1], [§9.7][s9-7], [§10.5][s10-5], [§13.1][s13-1], [§14.5][s14-5], [§14.8][s14-8]
+**Sections.** [§6.3][s6-3], [§8.7][s8-7], [§9.1][s9-1], [§9.7][s9-7], [§10.5][s10-5], [§13.1][s13-1], [§14.5][s14-5], [§14.8][s14-8]
 
 **Rationale.** Composition: multipliers multiplicative, phases affine (`D =
 K·Dₛ`, `Φ = Φₛ + φ·Dₛ`), preserving the canonical residue `0 ≤ Φ < D` with no
@@ -8007,7 +8007,7 @@ outpace its scope), the fastest-member convention counts relative members only,
 and anchored-vs-relative phase relationships are deployment-emergent, the
 printable bound schedule the way to audit them.
 
-**Spec.** [§6.3][s6-3], [§8.7][s8-7], [§9.1][s9-1], [§9.2][s9-2], [Appendix B][sB]
+**Sections.** [§6.3][s6-3], [§8.7][s8-7], [§9.1][s9-1], [§9.2][s9-2], [Appendix B][sB]
 
 **Rationale.** The doctrinal line sharpened rather than dropped: an absolute
 declaration inside a library type is legitimate when the rate is **a fact about
@@ -8073,7 +8073,7 @@ the gate is pure modulo arithmetic (the pattern repeats with `lcm(Dᵢ)` base
 ticks — one hyperperiod is the complete truth, not a sample), guarded against
 absurd hyperperiods.
 
-**Spec.** [§8.7][s8-7], [§9.2][s9-2], Appendices B/C
+**Sections.** [§8.7][s8-7], [§9.2][s9-2], Appendices B/C
 
 **Rationale.** The refusal path's suggestion message and the derivation path's
 info line share one substrate: coarsest admissible `Δt_base`, the admissible
@@ -8140,7 +8140,7 @@ the derivation path raises no warning.
 rewritten from the seven-argument positional form to the keyword spelling
 [§14.7][s14-7]'s worked example already uses.
 
-**Spec.** [§14.7][s14-7], [§14.9][s14-9]
+**Sections.** [§14.7][s14-7], [§14.9][s14-9]
 
 **Rationale.** So the type's own constructor honors the rule [§14.7][s14-7] states for
 decisions and residuals — the names are the pairing, order carries no
@@ -8161,7 +8161,7 @@ the diagnostic is always a constructed value and the first argument is the cell
 address — the device handle inside the task, the roster entry in [§12.4][s12-4]'s
 pre-spawn init bracket, where no handle exists yet.
 
-**Spec.** [§11.6][s11-6], [§11.8][s11-8], [§12.4][s12-4], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§11.6][s11-6], [§11.8][s11-8], [§12.4][s12-4], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** The address supplies the device identity, which is why no call
 passes a device id even though [Appendix C][sC] lists it in both payloads; [D-160][d-160]'s
@@ -8183,7 +8183,7 @@ definition and [Appendix B][sB]'s handle-capability listing stand unchanged.
 **Position.** No `derivative_type` declaration: `Ẋ` has `X`'s shape at the
 activation scalar.
 
-**Spec.** [§7.1][s7-1], [§9.5][s9-5]
+**Sections.** [§7.1][s7-1], [§9.5][s9-5]
 
 **Rationale.** Derived from the closed leaf vocabulary ([D-094][d-094]) and the
 build-time flat layout — derivative completeness is a property of the layout,
@@ -8208,7 +8208,7 @@ guard still holding next round fires on the same unconsumed edge (re-decision
 satisfied, against the post-transition sweep), while one the transition
 falsified records not-holding normally and any later re-rise is a fresh edge.
 
-**Spec.** [§10.6][s10-6]
+**Sections.** [§10.6][s10-6]
 
 **Rationale.** Prior honesty is preserved for free — the quiescent round fires
 nothing, hence blocks nothing, so every sample takes its final update and
@@ -8240,7 +8240,7 @@ surface: the greedy claim wins and the harness surface genuinely goes empty, so
 every `stage!` in such a session is rejected at staging with `ClaimedFaceEntry`
 naming the incumbent — already-specified behavior, not a new diagnostic.
 
-**Spec.** [§11.3][s11-3]
+**Sections.** [§11.3][s11-3]
 
 **Rationale.** The precedence is an *implication* of the claimed-versus-derived
 distinction [§11.3][s11-3] already draws, not a new rule: the greedy claim is a **rostered
@@ -8275,7 +8275,7 @@ heartbeat timestamp ([§11.8][s11-8]'s mechanism untouched); the published per-w
 status gains `task_state`, read by the loop from its own device `Task` handles
 at publication; [§12.2][s12-2]'s "last-staged and last-read wall time" split is dropped.
 
-**Spec.** [§11.8][s11-8], [§12.2][s12-2]
+**Sections.** [§11.8][s11-8], [§12.2][s12-2]
 
 **Rationale.** [§11.8][s11-8] gives each cell a bounded accumulation plus one atomic
 liveness timestamp the device task stores on every loop pass, while [§12.2][s12-2]'s
@@ -8326,7 +8326,7 @@ ordinary declared port, reaching its consumers through the existing views.
 - The workspace and the handler return law are untouched: `ws` is the
   mutable-scratch channel ([§7.3][s7-3]), handlers return stores ([D-090][d-090]).
 
-**Spec.** [§4.2][s4-2], [§4.3][s4-3], [§5.2][s5-2], [§5.3][s5-3], [§5.4][s5-4], [§8.2][s8-2], [§8.3][s8-3], [§9.1][s9-1], [§9.3][s9-3], [§9.5][s9-5], [§9.7][s9-7], [§11.2][s11-2],
+**Sections.** [§4.2][s4-2], [§4.3][s4-3], [§5.2][s5-2], [§5.3][s5-3], [§5.4][s5-4], [§8.2][s8-2], [§8.3][s8-3], [§9.1][s9-1], [§9.3][s9-3], [§9.5][s9-5], [§9.7][s9-7], [§11.2][s11-2],
 [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** `w` served two needs, and each is served better without it.
@@ -8395,8 +8395,8 @@ operator `z⁻¹`.
   `DeclarationOnWrongTier`'s member set — a discrete leaf declaring `h_x`, or
   a continuous one declaring `h_s`, is statically diagnosable again.
 
-**Spec.** [§3.2][s3-2], [§5.2][s5-2], [§5.3][s5-3], [§7.3][s7-3], [§8.2][s8-2], [§8.7][s8-7], [§9.3][s9-3], [§9.5][s9-5], [§12.5][s12-5], [§13.2][s13-2], [§13.7][s13-7], [§14.1][s14-1], [§3.4][s3-4], [§8.6][s8-6],
-[Appendix A][sA], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD] (all companions swept)
+**Sections.** [§3.2][s3-2], [§5.2][s5-2], [§5.3][s5-3], [§7.3][s7-3], [§8.2][s8-2], [§8.7][s8-7], [§9.3][s9-3], [§9.5][s9-5], [§12.5][s12-5], [§13.2][s13-2], [§13.7][s13-7], [§14.1][s14-1], [§3.4][s3-4],
+[§8.6][s8-6], [Appendix A][sA], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD] (all companions swept)
 
 **Rationale.** [D-173][d-173] correctly retired `z` but recycled the continuous letter,
 erasing a real distinction: the discrete state is a different object — no
@@ -8445,7 +8445,7 @@ with its member of `DeclarationOnWrongTier`, and gives `y_state` and
 `sweep_1` and `sweep_hxu` → `sweep_2`; arities, entry sets and the roster's
 other members (`rhs`, `ticks`) are untouched.
 
-**Spec.** [§9.7][s9-7], [Appendix B][sB], [Appendix D][sD]
+**Sections.** [§9.7][s9-7], [Appendix B][sB], [Appendix D][sD]
 
 **Rationale.** Post-[D-195][d-195] the `hx`/`hxu` spellings read as
 continuous-tier-only, but each sweep is a genuinely tier-mixed body — one
@@ -8470,7 +8470,7 @@ tap-resolution error carrying the offending entry and its tier. Trim's
 map extension, when built, adds a distinct `s`-tap list rather than
 widening the `x` list.
 
-**Spec.** [§14.10][s14-10]
+**Sections.** [§14.10][s14-10]
 
 **Rationale.** The frozen-discrete doctrine ([§14.10][s14-10]) already fixes the
 semantics: a discrete leaf is frozen with zero partials in the one seeded
@@ -8502,7 +8502,7 @@ trajectory-determining, hence outside the trace header's deployment block and
 invisible to replay ([§12.4][s12-4](5), [§11.5][s11-5], [§12.7][s12-7], [Appendix B][sB]). This amends [D-133][d-133]:
 its semantic/operational split and its other three fixed constants stand.
 
-**Spec.** [§12.4][s12-4], [Appendix B][sB]
+**Sections.** [§12.4][s12-4], [Appendix B][sB]
 
 **Rationale.** [D-133][d-133]'s disposition for the semantic constants — budgets and
 tolerances are deployment, not implementation — reaches the join cap once a
@@ -8549,7 +8549,7 @@ forgiveness and heartbeat staleness stay fixed constants with no user knob.
 ride through the compiled gather in declaration order, and they key the
 NamedTuple `map_output` receives ([§11.2][s11-2], [§11.6][s11-6]).
 
-**Spec.** [§11.2][s11-2], [§11.6][s11-6]
+**Sections.** [§11.2][s11-2], [§11.6][s11-6]
 
 **Rationale.** [§11.6][s11-6] fixed what `map_output` receives — a labeled NamedTuple —
 without fixing where the labels come from, and the gather cannot be compiled
@@ -8575,7 +8575,7 @@ change under substitution.
 
 **Position.** [§11.8][s11-8]'s cell roster has three writer classes: one cell per rostered device, one for the harness writer, one for the loop itself. The harness writer's staging diagnostics — `ClaimedFaceEntry`, `EntryTypeMismatch`, and the no-such-face `OutOfClaimEntry` ([§11.4][s11-4]) — are written into its cell on whichever task stages; its record rides the published status with no heartbeat and no `task_state`. This amends [D-136][d-136]: its mechanism, bound and drain stand, and the writer enumeration gains the harness writer.
 
-**Spec.** [§11.3][s11-3], [§11.4][s11-4], [§11.8][s11-8], [Appendix D][sD]
+**Sections.** [§11.3][s11-3], [§11.4][s11-4], [§11.8][s11-8], [Appendix D][sD]
 
 **Rationale.** The enumeration followed the writer list — device tasks and the loop — but the harness is a third writer: `ClaimedFaceEntry` is harness-only by definition ([Appendix C][sC]), and a harness `stage!` runs on whatever task calls it — the calling task, a script, the GUI — which is neither a device task nor the loop. Without a cell of its own, those diagnostics have no home with the channel's bound and drain, and would fall back to an unbounded synchronous stream invisible to every status reader. The single-writer ownership argument relaxes for this one cell exactly as it already does for the harness staging cell: several tasks may stage concurrently, and the same CAS append arbitrates — no lock, no new primitive. Attribution is unchanged: the cell supplies the writer identity, and the status discriminates a staging rejection from a loop degradation by record.
 
@@ -8600,7 +8600,7 @@ retry a compare-and-swap. The diagnostic cell's append stands.
 
 **Position.** The terminal snapshot's diagnostic account is complete up to its own frame top, and diagnostics arising after it are presented, never published: the loop sweeps every cell once more at the run's end — so nothing leaks into the next run's account — and emits the residue through the standard logging backend, with `DeviceJoinTimeout`, which arises in tail step (5) by construction, emitted the same way ([§12.4][s12-4], [§11.8][s11-8]). This amends [D-136][d-136]'s completeness claim by one window: complete means complete to the final frame top.
 
-**Spec.** [§11.8][s11-8], [§12.4][s12-4], [§13.2][s13-2], [Appendix C][sC]
+**Sections.** [§11.8][s11-8], [§12.4][s12-4], [§13.2][s13-2], [Appendix C][sC]
 
 **Rationale.** The tail's ordering is normative — the final snapshot is published before the sticky status precisely so consumers can flush the true final state — so a join timeout postdates the run's last publishable value by construction, and a cell entry written after the final frame-top drain has no later drain to fold it. The window cannot be closed, only disposed of honestly: the run's-end sweep guarantees a bounded, attributed presentation and a clean next run, while every published status stays exactly what [§11.8][s11-8] promises — delta plus totals as of that boundary.
 
@@ -8625,7 +8625,7 @@ policy, `stage!`-side normalization, staging-sited diagnostics and
 schema-in-roster-entry all stand; only the batch's carrier changes, from the
 `Union{Nothing,T}` positional tuple to values-plus-mask.
 
-**Spec.** [§11.4][s11-4], [§11.5][s11-5]
+**Sections.** [§11.4][s11-4], [§11.5][s11-5]
 
 **Rationale.** The union carrier falsifies [§11.4][s11-4]'s own drain guarantee. Its
 per-element unions are isbits, but the batch *type* is not concrete: tuple
@@ -8695,7 +8695,7 @@ still never published. The bundled rulings:
   source of a boundary where two hold is the first in that order.
 - `init!` clears the record with the trajectory ([§12.6][s12-6]).
 
-**Spec.** [§11.8][s11-8], [§12.1][s12-1], [§12.4][s12-4], [§12.6][s12-6], [§13.2][s13-2], [§13.5][s13-5], [§13.6][s13-6], [Appendix C][sC]
+**Sections.** [§11.8][s11-8], [§12.1][s12-1], [§12.4][s12-4], [§12.6][s12-6], [§13.2][s13-2], [§13.5][s13-5], [§13.6][s13-6], [Appendix C][sC]
 
 **Rationale.** [D-201][d-201] disposed of the tail window's diagnostics through
 presentation because the termination record did not yet exist as machinery;
@@ -8785,7 +8785,7 @@ nodes is `combine` (`combine(nodes...)`, node type `Combined`), no longer
 log keeps its day's vocabulary ([D-064][d-064], [D-065][d-065]) — and the mixed-argument error
 methods and `ConditionNodeMisuse` stay.
 
-**Spec.** [§14.2][s14-2], [§14.6][s14-6], [§14.9][s14-9], [Appendix B][sB]
+**Sections.** [§14.2][s14-2], [§14.6][s14-6], [§14.9][s14-9], [Appendix B][sB]
 
 **Rationale.** `Base.merge`'s documented contract is last-writer-wins — the
 exact semantics [D-065][d-065] rejects for condition composition — so the shared name
@@ -8821,7 +8821,7 @@ probe's synthesized values (the `t₀` snapshot is the authored world, fully
 evaluated); the ruling amends the boundary-zero consequence recorded in
 [D-185][d-185], whose gate composition and residue invariant stand.
 
-**Spec.** [§6.3][s6-3], [§14.5][s14-5], [§14.8][s14-8]
+**Sections.** [§6.3][s6-3], [§14.5][s14-5], [§14.8][s14-8]
 
 **Rationale.** The probe-seed residue was mechanism economy, not a modeling
 claim: [D-185][d-185]'s gate at index 0, "implemented by nothing", left non-due output
@@ -8872,7 +8872,7 @@ rename rule — forward, never the log. Four API spellings follow:
 - the diagnostic kind `UninitializedSlots` → `UninitializedInputs`;
 - the diagnostic kind `RootSlotTypeConflict` → `RootInputTypeConflict`.
 
-**Spec.** [§4.1][s4-1], [§11.3][s11-3], [§14.2][s14-2], [§14.4][s14-4], [§14.6][s14-6], [Appendix C][sC]
+**Sections.** [§4.1][s4-1], [§11.3][s11-3], [§14.2][s14-2], [§14.4][s14-4], [§14.6][s14-6], [Appendix C][sC]
 
 **Rationale.** "Slot" was opaque coinage: it demanded a recall step on every
 read, where "root input" decodes itself — and under [D-208][d-208] the definition
@@ -8914,7 +8914,7 @@ included) and one of its faces. Supersedes [D-009][d-009]. The bundled rulings:
 - Deep structural paths survive on the read side — inspection, logging,
   the face routes — untouched.
 
-**Spec.** [§6.1][s6-1], [§8.6][s8-6], [§8.8][s8-8], [§9.2][s9-2], [§13.3][s13-3], [§14.2][s14-2], [§14.3][s14-3]
+**Sections.** [§6.1][s6-1], [§8.6][s8-6], [§8.8][s8-8], [§9.2][s9-2], [§13.3][s13-3], [§14.2][s14-2], [§14.3][s14-3]
 
 **Rationale.** The deep-path privilege made the face graph structurally
 partial: a root claim could cross intermediate boundaries without acquiring
@@ -8970,7 +8970,7 @@ inputs are the root's input faces uniformly. The bundled rulings:
   still cannot be built bare, and the component test rig ([§13.7][s13-7]) keeps its
   stubbing role, losing only its gate status.
 
-**Spec.** [§6.1][s6-1], [§8.2][s8-2], [§8.6][s8-6], [§9.1][s9-1], [§9.3][s9-3], [§11.3][s11-3], [§13.7][s13-7]
+**Sections.** [§6.1][s6-1], [§8.2][s8-2], [§8.6][s8-6], [§9.1][s9-1], [§9.3][s9-3], [§11.3][s11-3], [§13.7][s13-7]
 
 **Rationale.** The refusal existed because no rule made a primitive root's
 unfed inputs root inputs; the uniform doctrine supplies one with no new
@@ -8991,7 +8991,7 @@ built helper (annotating [D-171][d-171]): the sibling of `input_passthrough`,
 splatted into `output_connections`, reading `output_faces(child)` with the
 same `prefix`/`sep`/`except`/`only` surface.
 
-**Spec.** [§8.8][s8-8], [Appendix B][sB]
+**Sections.** [§8.8][s8-8], [Appendix B][sB]
 
 **Rationale.** [D-171][d-171] kept it guarded for want of a demonstrated consumer.
 [D-207][d-207] supplies one: with deep sourcing removed, every level re-exports the
@@ -9016,7 +9016,7 @@ consequence [D-207][d-207] and [D-208][d-208] left implicit. The bundled rulings
 - An `input_connections` entry routes to at least one internal endpoint:
   the empty tuple is a declaration error.
 
-**Spec.** [§8.2][s8-2], [§8.6][s8-6]
+**Sections.** [§8.2][s8-2], [§8.6][s8-6]
 
 **Rationale.** [D-208][d-208] made a primitive root's two contract declarations share
 the periphery's face namespace for the first time, and the prototype's
@@ -9064,7 +9064,7 @@ their children directly — `"ctl/out" => "plant/u"`, `(ctl = Relative(2),)`,
 zero-new-declaration-rules framing; undeclared containers keep their key
 segment exactly as before, [D-207][d-207]'s one-level reading unchanged.
 
-**Spec.** [§6.1][s6-1], [§8.5][s8-5], [§8.6][s8-6], [§8.7][s8-7]
+**Sections.** [§6.1][s6-1], [§8.5][s8-5], [§8.6][s8-6], [§8.7][s8-7]
 
 **Rationale.** [§8.5][s8-5] already rules containers "transparent grouping, not
 assemblies" — transparent in structure and contract, yet opaque in naming:
@@ -9119,7 +9119,7 @@ diagnostic that blames the wrong child. An empty field reserves nothing: it
 reaches no children, its value cannot be told from empty inert parameter data,
 and the judgment is per-instantiation, like every wiring judgment.
 
-**Spec.** [§8.5][s8-5]
+**Sections.** [§8.5][s8-5]
 
 **Rationale.** Surfaced by increment 20's cold review: [D-211][d-211]'s collision check
 compares the names children actually bear, and the shadow collides with none of
@@ -9163,7 +9163,7 @@ Annotation (2026-11-26): amended by [D-481][d-481]. `init!` on a model at a
 non-nominal scalar establishes its frozen cells the same way, from a nominal
 scratch that takes the model's authored state.
 
-**Spec.** [§14.8][s14-8]
+**Sections.** [§14.8][s14-8]
 
 **Rationale.** Surfaced while briefing the prototype's trim increment: the prototype
 seeds every cell of a fresh store set from the build probe, and at a `Dual`
@@ -9208,7 +9208,7 @@ stage an occurrence surfaces in — `build`, `service`, `runtime` — with its
 placement notes) and **policy** (how it is reported — `collected`, `fail-fast`,
 `logged`, `rate-limited`). A kind raised at more than one stage lists each.
 
-**Spec.** [§13.2][s13-2], [Appendix C][sC]
+**Sections.** [§13.2][s13-2], [Appendix C][sC]
 
 **Rationale.** Surfaced while briefing the prototype's diagnostic-carrier
 increment: [§13.2][s13-2] says severity is a payload field from which the column derives,
@@ -9262,7 +9262,7 @@ dual-stage kinds are fail-fast at both stages.
 - Internal invariant checks are not diagnostics: they raise a distinct
   `InternalInvariant` exception outside the kind set.
 
-**Spec.** [§8.2][s8-2], [§8.5][s8-5], [§11.3][s11-3], [§13.2][s13-2], [Appendix C][sC]
+**Sections.** [§8.2][s8-2], [§8.5][s8-5], [§11.3][s11-3], [§13.2][s13-2], [Appendix C][sC]
 
 **Rationale.** Surfaced by the site inventory for the prototype increment
 retiring its string stand-in: 31 of its 144 refusal sites matched no [Appendix C][sC]
@@ -9317,7 +9317,7 @@ C's first test, and the table moves where the sites showed it wrong.
   A selector carried as its rendered spelling is licensed — [§13.2][s13-2]'s rule is
   against instances and model types, and a spelling is a string.
 
-**Spec.** [§11.3][s11-3], [§11.6][s11-6], [§13.2][s13-2], [Appendix C][sC]
+**Sections.** [§11.3][s11-3], [§11.6][s11-6], [§13.2][s13-2], [Appendix C][sC]
 
 **Rationale.** The payload and policy columns were untested design claims
 until a site had to construct each value. Three findings needed the table to
@@ -9384,7 +9384,7 @@ short.
 - The header records the `t_end`/`stop_on` pair bound at construction. A run's
   effective bound is reported by its termination record when it fires.
 
-**Spec.** [§11.5][s11-5], [§12.7][s12-7], [§13.5][s13-5], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§11.5][s11-5], [§12.7][s12-7], [§13.5][s13-5], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** Positional records are meaningless without a schema, and the
 header outlives a run: `attach!` and `detach!` are legal at every stopped
@@ -9454,7 +9454,7 @@ second substitution) is driven by that mode.
   the records exhausted, and stays `:replay` otherwise. `init!` and a fresh
   `replay!` reset it with the trajectory.
 
-**Spec.** [§11.5][s11-5], [§12.6][s12-6], [§12.7][s12-7], [§13.4][s13-4], [§13.5][s13-5]
+**Sections.** [§11.5][s11-5], [§12.6][s12-6], [§12.7][s12-7], [§13.4][s13-4], [§13.5][s13-5]
 
 **Rationale.** [§13.4][s13-4] promises that after `replay!(sim2, trc; to_boundary = k)`
 a `step!` re-executes frame k+1 on its recorded inputs. The promise needs the
@@ -9512,7 +9512,7 @@ replay to a chosen time, inspect the halt, then continue live from it.
   remainder, touching nothing else. It is a stopped-sim operation, legal only
   on an `initialized` simulation in `:replay`; an already live one refuses.
 
-**Spec.** [§12.6][s12-6], [§12.7][s12-7], [Appendix B][sB]
+**Sections.** [§12.6][s12-6], [§12.7][s12-7], [Appendix B][sB]
 
 **Rationale.** The workflow is the interactive rewrite: interrupt at t = 110,
 replay to t = 100, fly the last ten seconds again. [D-218][d-218] flips the mode to
@@ -9571,7 +9571,7 @@ mathematical symbols.
   included. No aliases and no deprecation shims: there are no external users,
   and a half-renamed surface is the ambiguity this entry removes.
 
-**Spec.** [§2.3][s2-3], [§3.2][s3-2], [§4.3][s4-3], [§4.4][s4-4], [§5.2][s5-2], [§5.3][s5-3], [§5.4][s5-4], [§6.2][s6-2], [§7.1][s7-1],
+**Sections.** [§2.3][s2-3], [§3.2][s3-2], [§4.3][s4-3], [§4.4][s4-4], [§5.2][s5-2], [§5.3][s5-3], [§5.4][s5-4], [§6.2][s6-2], [§7.1][s7-1],
 [§9.8][s9-8], [§8.1][s8-1], [§8.2][s8-2], [§8.5][s8-5], [§9.3][s9-3], [§9.4][s9-4], [§9.5][s9-5], [§9.7][s9-7], [§10.4][s10-4], [§10.5][s10-5], [§10.6][s10-6], [§12.5][s12-5],
 [§13.4][s13-4], [§13.5][s13-5], [§13.6][s13-6], [§13.7][s13-7], [§14.5][s14-5], [§14.7][s14-7], [§14.8][s14-8], [§14.10][s14-10], [§3.4][s3-4], [§8.6][s8-6],
 [Appendix A][sA], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
@@ -9676,7 +9676,7 @@ the ordinary carrier holding one diagnostic. The catch site unwraps it, and the
 - Deferred, registered in the pending list: parametrizing `StepError` on its
   cause's type, so a species is assertable as `StepError{Kind}`.
 
-**Spec.** [§9.5][s9-5], [§13.2][s13-2], [§13.4][s13-4], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§9.5][s9-5], [§13.2][s13-2], [§13.4][s13-4], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** [§13.4][s13-4] said a conformance failure "is thrown as its typed
 diagnostic" and "is a species of `StepError`" without saying how the catch site
@@ -9715,7 +9715,7 @@ aliases and no deprecation shims, on [D-220][d-220]'s ground.
 - The rename sweeps the spec, its companions, the code and the tests; the log
   keeps its vocabulary.
 
-**Spec.** [§13.2][s13-2], [§13.4][s13-4], [§14.1][s14-1], [§14.8][s14-8], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§13.2][s13-2], [§13.4][s13-4], [§14.1][s14-1], [§14.8][s14-8], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** The name claimed a tier while the job spanned three sites: the
 stratum barrier, a stopped-sim service's refusal, and a runtime check inside
@@ -9756,7 +9756,7 @@ termination record, nothing published, `init!` and `replay!` legal again.
 - An interrupt inside boundary zero moves the lifecycle to `built` and
   propagates raw; a service has no stop path.
 
-**Spec.** [§12.6][s12-6], [§13.4][s13-4], [§14.8][s14-8]
+**Sections.** [§12.6][s12-6], [§13.4][s13-4], [§14.8][s14-8]
 
 **Rationale.** Boundary zero runs the loop's user-code surfaces with the cursor
 maintained through them, so the frame naming the failing component and
@@ -9812,7 +9812,7 @@ throw inside an evaluation of the search leaves the simulation as it was. A
 throw inside the evaluation of the committed state leaves the commit in
 place and the simulation `initialized`.
 
-**Spec.** [§14.8][s14-8]
+**Sections.** [§14.8][s14-8]
 
 **Rationale.** A commit-fired handler that moves the stores is a modeling
 event the report carries as `TrimCommitEvents`; a handler that throws is
@@ -9848,7 +9848,7 @@ executor is call-local and dies with the frame, so nothing leaks.
   constructor with a `MethodError` inside the catch and leaves unframed.
   Accepted, not handled.
 
-**Spec.** [§13.2][s13-2], [§13.4][s13-4], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§13.2][s13-2], [§13.4][s13-4], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** [D-222][d-222] put the kind in the build carrier's parameter so a test
 asserts policy and kind as `@test_throws DiagnosticError{Kind}`, and [D-221][d-221]
@@ -9894,7 +9894,7 @@ nothing.
 - The authoring family stays unexported under [D-117][d-117] whatever the audit
   decides for the operator half.
 
-**Spec.** [§8.1][s8-1], [§8.2][s8-2], [§9.4][s9-4], [Appendix B][sB], [Appendix D][sD]
+**Sections.** [§8.1][s8-1], [§8.2][s8-2], [§9.4][s9-4], [Appendix B][sB], [Appendix D][sD]
 
 **Rationale.** The 2026-09-04 conformance audit read "exported" at three sites
 as an obligation the module does not meet, `names(Redstone)` being
@@ -9950,7 +9950,7 @@ materializes against the flat state buffer. The name reaches every surface
 that records the choice: the trace header's deployment block, the replay
 comparison and the `DeploymentInvalid` parameter.
 
-**Spec.** [§9.2][s9-2], [§10.2][s10-2], [§11.5][s11-5], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§9.2][s9-2], [§10.2][s10-2], [§11.5][s11-5], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** The code took `method = RK4` and [Appendix B][sB] spelled
 `algorithm = RK4()`, with no ruling behind either. The two spellings differ
@@ -9993,7 +9993,7 @@ step the method's own parameter.
 and never its writer. The writer is the identity of the cell it was written
 to, and the published status record's `who` and the tail residue carry it.
 
-**Spec.** [§11.8][s11-8], [§12.4][s12-4], [Appendix C][sC]
+**Sections.** [§11.8][s11-8], [§12.4][s12-4], [Appendix C][sC]
 
 **Rationale.** [§11.8][s11-8] gives every writer its own cell: one per rostered
 device, one for the harness writer, one for the loop. A device reports
@@ -10039,7 +10039,7 @@ the next stratum. What that rule yields, pass by pass:
 - Outside the strata the unit is the call. Deployment validation ([§9.2][s9-2]) runs
   every check whose premise holds and throws once.
 
-**Spec.** [§9.1][s9-1], [§9.2][s9-2], [§13.1][s13-1], [Appendix C][sC]
+**Sections.** [§9.1][s9-1], [§9.2][s9-2], [§13.1][s13-1], [Appendix C][sC]
 
 **Rationale.** [§13.1][s13-1] fixed that declarative passes collect and strata are
 barriers, and left unsaid what a pass does with a violation inside itself
@@ -10093,7 +10093,7 @@ counts one, grid or `t*`, and a new trajectory restarts it. The [§12.3][s12-3] 
 counter is a separate, monotone count that is never reset, its absolute value
 nowhere normative.
 
-**Spec.** [§10.4][s10-4], [§12.3][s12-3], [§12.6][s12-6]
+**Sections.** [§10.4][s10-4], [§12.3][s12-3], [§12.6][s12-6]
 
 **Rationale.** [§12.3][s12-3] carried its counter in the snapshot and glossed it as
 the boundary index, while the log, [§14.5][s14-5] and the field's own comment treat
@@ -10135,7 +10135,7 @@ Annotation (2026-12-14): amended by [D-518][d-518]. A `Symbol` is no longer a st
 value, and signals keep no frozen-reference latitude. Every field of a store
 value is isbits.
 
-**Spec.** [§2.5][s2-5], [§3.2][s3-2], [§7.3][s7-3], [§8.2][s8-2], [§9.1][s9-1], [§13.7][s13-7], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§2.5][s2-5], [§3.2][s3-2], [§7.3][s7-3], [§8.2][s8-2], [§9.1][s9-1], [§13.7][s13-7], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** The three sources disagreed and the code checked nothing:
 [§7.3][s7-3] granted `s` "any immutable value" under the frozen-reference rule, the
@@ -10194,7 +10194,7 @@ and Stratum A is the structure step ([D-259][d-259]).
 states — `built`, `initialized`, `stopped` — is exhaustive. The stopped-sim
 reads stay admitted there: post-mortem inspection is reading.
 
-**Spec.** [§11.3][s11-3], [§13.6][s13-6], [§14][s14], [Appendix B][sB]
+**Sections.** [§11.3][s11-3], [§13.6][s13-6], [§14][s14], [Appendix B][sB]
 
 **Rationale.** The implementation gated the roster operations and the log
 reader behind one check that refused only `running`, and called admitting
@@ -10223,7 +10223,7 @@ the tail already ran its `shutdown!`.
 a value of the deployment's scalar and never `nothing`; this amends [D-203][d-203]'s
 first field.
 
-**Spec.** [§13.5][s13-5]
+**Sections.** [§13.5][s13-5]
 
 **Rationale.** [D-203][d-203] admitted an absent time for "no boundary ever ran", a
 [§13.6][s13-6] failure before boundary zero. No run reaches it. Only the advance
@@ -10248,7 +10248,7 @@ unaffected, there being no absence left to spell.
 field, the spec's prose and equations. The step subscript `tₙ` and the stepper
 seam's state count `N` keep their letters.
 
-**Spec.** [§9.2][s9-2], [§10.5][s10-5], [Appendix B][sB], [Appendix D][sD]
+**Sections.** [§9.2][s9-2], [§10.5][s10-5], [Appendix B][sB], [Appendix D][sD]
 
 **Rationale.** `n` denoted a fixed integer factor while the spec's own
 convention gives lowercase letters to changing indices — the frame
@@ -10287,7 +10287,7 @@ over the cell type and the return type.
   generates a throw of `ConformanceFailure`, a `StepError` species at runtime
   ([§13.4][s13-4]).
 
-**Spec.** [§7.1][s7-1], [§8.2][s8-2], [§9.5][s9-5], [§13.4][s13-4], [Appendix C][sC]
+**Sections.** [§7.1][s7-1], [§8.2][s8-2], [§9.5][s9-5], [§13.4][s13-4], [Appendix C][sC]
 
 **Rationale.** Two facts fix the shape. [D-166][d-166]'s embed-accept makes "types equal
 or refuse" impossible at the write: a `Float64` at a declared-`T` cell under a
@@ -10347,7 +10347,7 @@ declarations at a marker scalar and collected under the stratum's barrier.
   entries must agree at `Float64` (`RootInputTypeConflict`); abstract
   co-consumers are checked by the bound clause.
 
-**Spec.** [§8.2][s8-2], [§9.1][s9-1], [Appendix C][sC]
+**Sections.** [§8.2][s8-2], [§9.1][s9-1], [Appendix C][sC]
 
 **Rationale.** At the nominal activation every lift is the identity and the
 relation is [§6.1][s6-1]'s bound check, `<:` with equality as the concrete case. Under
@@ -10412,7 +10412,7 @@ walk, so one over mutable storage that is itself immutable, as a `SizedVector`
 over a `Vector`, is an opaque leaf. A function type is one opaque leaf
 whatever it captures, isbits or not.
 
-**Spec.** [§4.3][s4-3], [§4.4][s4-4], [§8.2][s8-2], [§9.5][s9-5], [§9.7][s9-7], [§13.7][s13-7], [Appendix C][sC]
+**Sections.** [§4.3][s4-3], [§4.4][s4-4], [§8.2][s8-2], [§9.5][s9-5], [§9.7][s9-7], [§13.7][s13-7], [Appendix C][sC]
 
 **Rationale.** [§4.4][s4-4] already fixes the boundary: a bulk-data model is an
 immutable struct combining isbits parameters with references to data loaded at
@@ -10476,7 +10476,7 @@ when lifting `V`'s `Float64` positions to `T` exactly where `P` has `T`
 yields `P` itself, compared by identity. [D-235][d-235]'s always-on check and the
 concrete arm of [D-236][d-236]'s wire relation both take this form.
 
-**Spec.** [§6.1][s6-1], [§8.2][s8-2], [§9.5][s9-5]
+**Sections.** [§6.1][s6-1], [§8.2][s8-2], [§9.5][s9-5]
 
 **Rationale.** [D-166][d-166] states embed-accept per leaf: a declared-`T` leaf
 accepts the scalar or a `Float64`, every other leaf is exact. The built
@@ -10520,7 +10520,7 @@ reported by the port check's `UndeclaredReturnField` alone.
 `DeclaredNotProduced` belongs to the completeness pass over the complete
 products, which runs only once every port check has passed.
 
-**Spec.** [§8.3][s8-3], [§8.4][s8-4], [§13.1][s13-1], [Appendix C][sC]
+**Sections.** [§8.3][s8-3], [§8.4][s8-4], [§13.1][s13-1], [Appendix C][sC]
 
 **Rationale.** [§8.4][s8-4]'s fifth walkthrough promised the pair: the did-you-mean
 and the unproduced-port error with the product lists in hand. The port check
@@ -10552,7 +10552,7 @@ chain has stopped.
 it assembles the published status, beside the `task_state` it reads off the
 device's `Task` handle. The drain does not touch it.
 
-**Spec.** [§11.8][s11-8], [§12.2][s12-2]
+**Sections.** [§11.8][s11-8], [§12.2][s12-2]
 
 **Rationale.** [§11.8][s11-8] said the loop acquire-loads the heartbeat at the drain
 and, twelve lines on, that it rides in the status beside the task state read
@@ -10577,7 +10577,7 @@ records built at each publication, one small allocation beside the
 snapshot's own. The snapshot type is fixed per model and does not vary with
 the roster size.
 
-**Spec.** [§11.8][s11-8]
+**Sections.** [§11.8][s11-8]
 
 **Rationale.** [§11.8][s11-8] read "zero additional heap allocation on a quiet
 frame", and the implementation honoured it literally for one commit: a
@@ -10636,7 +10636,7 @@ rule 2's word-substitution exception and rule 7's audit. This overturns
 - "Load-bearing" is dropped outright, its plain-intensifier uses replaced by
   ordinary words.
 
-**Spec.** [§8.1][s8-1], [§8.2][s8-2], [§10.5][s10-5], [§11.2][s11-2], [§11.3][s11-3], [§11.5][s11-5], [§12.6][s12-6], [§12.7][s12-7], [§13.2][s13-2], [§13.3][s13-3], [§13.5][s13-5],
+**Sections.** [§8.1][s8-1], [§8.2][s8-2], [§10.5][s10-5], [§11.2][s11-2], [§11.3][s11-3], [§11.5][s11-5], [§12.6][s12-6], [§12.7][s12-7], [§13.2][s13-2], [§13.3][s13-3], [§13.5][s13-5],
 [§14.4][s14-4], [§14.8][s14-8], [§3.4][s3-4], [§8.6][s8-6], [Appendix A][sA], [§D.10][sD-10]
 
 **Rationale.** Four terms failed the cold reader at once. "Register" asked
@@ -10685,7 +10685,7 @@ Julia's `ismutabletype(Symbol)` does not make it a mutable type for [D-237][d-23
 refusal. A `Symbol` surfacing as a root input is refused like a handle, since
 it has no synthesis.
 
-**Spec.** [§4.3][s4-3], [§7.3][s7-3], [Appendix C][sC]
+**Sections.** [§4.3][s4-3], [§7.3][s7-3], [Appendix C][sC]
 
 **Rationale.** [§4.1][s4-1] requires of a port value immutability plus frozen
 references, and [§7.3][s7-3] admits a `Symbol` in a store because it is interned,
@@ -10719,7 +10719,7 @@ handle's refusal covers it.
 handle throw `DeviceContractMismatch` with a `:detached` reason. The read
 primitives stay legal.
 
-**Spec.** [§11.6][s11-6], [Appendix C][sC]
+**Sections.** [§11.6][s11-6], [Appendix C][sC]
 
 **Rationale.** The handle keeps its own staging cell and its own diagnostic
 cell, both compiled at `attach!`, and `detach!` leaves no drain over either.
@@ -10760,7 +10760,7 @@ diagnostic carries what that question rested on.
 - Every dead hop is listed under either verdict.
 - Each member records its tracing mode: global, sampled or structural.
 
-**Spec.** [§5.4][s5-4], [§13.8][s13-8], [Appendix C][sC]
+**Sections.** [§5.4][s5-4], [§13.8][s13-8], [Appendix C][sC]
 
 **Rationale.** [D-012][d-012] states the verdict for a simple cycle: real iff every
 hop survives. A strongly connected component is one cluster of possibly many
@@ -10798,7 +10798,7 @@ binding of any family name distinct from the framework's function throws
 `DeclarationShadowed` alone, naming the module, the foreign names and the
 import line that fixes them. No other kind carries a shadowing note.
 
-**Spec.** [§8.1][s8-1], [Appendix C][sC]
+**Sections.** [§8.1][s8-1], [Appendix C][sC]
 
 **Rationale.** [D-117][d-117] attached the check to `StoreWithoutUpdate` and
 `ClassUnreadable` as a note, and [D-220][d-220] chose distinctive names so that a
@@ -10860,7 +10860,7 @@ tier classifier and the vocabulary checks read the value, and reports a bare
 value as `StoreNotNamedTuple`, collected, carrying the store, the observed
 type and the wrap that fixes it.
 
-**Spec.** [§3.1][s3-1], [§3.2][s3-2], [§7.1][s7-1], [§8.2][s8-2], [§9.1][s9-1], [Appendix C][sC]
+**Sections.** [§3.1][s3-1], [§3.2][s3-2], [§7.1][s7-1], [§8.2][s8-2], [§9.1][s9-1], [Appendix C][sC]
 
 **Rationale.** Nothing checked the form, and every reader of a store value
 assumes a `NamedTuple`: the tier classifier, the two Stratum A field checks,
@@ -10941,7 +10941,7 @@ synthesized inputs as a spelling and the original exception as `cause`.
   matches by the bundle's field names, since the activation's bundle type is
   not in hand there. `UserCodeFraming` stays build-only.
 
-**Spec.** [§9.3][s9-3], [§13.2][s13-2], [§13.4][s13-4], [Appendix C][sC]
+**Sections.** [§9.3][s9-3], [§13.2][s13-2], [§13.4][s13-4], [Appendix C][sC]
 
 **Rationale.** [D-142][d-142]'s totality contract lists the functions that receive a
 bundle, because totality is a claim about inputs. A declaration takes none,
@@ -11001,7 +11001,7 @@ site holds.
 - `StopFaceInvalid`'s binding site is one of three, the constructor, `run!`
   or `replay!`, since a replay binds the run policy as `run!` does ([§12.7][s12-7]).
 
-**Spec.** [§3.2][s3-2], [§8.2][s8-2], [§8.5][s8-5], [§8.6][s8-6], [§9.5][s9-5], [§12.7][s12-7], [§13.5][s13-5], [Appendix C][sC]
+**Sections.** [§3.2][s3-2], [§8.2][s8-2], [§8.5][s8-5], [§8.6][s8-6], [§9.5][s9-5], [§12.7][s12-7], [§13.5][s13-5], [Appendix C][sC]
 
 **Rationale.** [D-216][d-216] kept the payload columns as the design and left the
 prototype's gaps visible under them. Closing those gaps found three columns
@@ -11080,7 +11080,7 @@ status. Logging is presentation, never a home.
   cell, since `attach!` mutates the roster, and surfaces through the status
   record. The log line at return stays as presentation.
 
-**Spec.** [§9.2][s9-2], [§11.6][s11-6], [§11.8][s11-8], [§13.2][s13-2], [Appendix C][sC]
+**Sections.** [§9.2][s9-2], [§11.6][s11-6], [§11.8][s11-8], [§13.2][s13-2], [Appendix C][sC]
 
 **Rationale.** [§13.2][s13-2] placed warnings by where they were raised: the build's
 collection, the runtime's per-writer cells, and a third home for service
@@ -11145,7 +11145,7 @@ per call: `except`, `only`, or a new `select` predicate over face names.
 - The feed-list idiom of [§8.8][s8-8] gets a test transcribing the spec's sketch
   against the real helpers, and no code.
 
-**Spec.** [§8.8][s8-8], [§13.2][s13-2], [§13.7][s13-7], [Appendix C][sC]
+**Sections.** [§8.8][s8-8], [§13.2][s13-2], [§13.7][s13-7], [Appendix C][sC]
 
 **Rationale.** [§8.8][s8-8]'s `except` and `only` were mutually exclusive by rule;
 adding a predicate kept the rule and needed its arm to say "more than one"
@@ -11191,7 +11191,7 @@ carries the component path and the port name; the two stages are the kind's
 own, so the producer column goes with the third class. Supersedes [D-016][d-016]'s
 publication rule, [D-152][d-152]'s successor in [D-154][d-154]'s sequence, and [D-169][d-169].
 
-**Spec.** [§5.2][s5-2], [§5.3][s5-3], [§7.1][s7-1], [§8.3][s8-3], [§9.1][s9-1],
+**Sections.** [§5.2][s5-2], [§5.3][s5-3], [§7.1][s7-1], [§8.3][s8-3], [§9.1][s9-1],
 [§9.3][s9-3], [§10.6][s10-6], [§11.2][s11-2], [§13.2][s13-2], [Appendix B][sB],
 [Appendix C][sC], [Appendix D][sD]
 
@@ -11267,7 +11267,7 @@ Annotation (2026-10-13): the dev-mode note is [§11.2][s11-2]'s.
   fixes both the structure and the `Float64` typing, and no activation step
   runs at `Float64`.
 
-**Spec.** [§9.1][s9-1], [§9.2][s9-2], [§9.3][s9-3], [§9.4][s9-4], [§9.7][s9-7], [§13.3][s13-3], [§13.4][s13-4], [§13.7][s13-7], [§14.3][s14-3], [§14.4][s14-4]
+**Sections.** [§9.1][s9-1], [§9.2][s9-2], [§9.3][s9-3], [§9.4][s9-4], [§9.7][s9-7], [§13.3][s13-3], [§13.4][s13-4], [§13.7][s13-7], [§14.3][s14-3], [§14.4][s14-4]
 
 **Rationale.** A step is well-defined when it consumes one new piece of
 information and fixes everything that piece determines. Stratum A consumes
@@ -11329,7 +11329,7 @@ materializes it.
 - `Simulation(build; kw...)` and `Simulation(root; kw...)` stay as sugar
   composing the deployment constructor.
 
-**Spec.** [§8.7][s8-7], [§9.2][s9-2], [§11.5][s11-5], [§12.7][s12-7], [§13.2][s13-2], [Appendix C][sC]
+**Sections.** [§8.7][s8-7], [§9.2][s9-2], [§11.5][s11-5], [§12.7][s12-7], [§13.2][s13-2], [Appendix C][sC]
 
 **Rationale.** Deployment consumes the grid parameters and fixes everything
 they determine, the bound schedule and the grid diagnostics among them, and
@@ -11424,7 +11424,7 @@ Supersedes [D-091][d-091], [D-217][d-217]'s header-records-the-constructor-pair 
 [D-060][d-060]'s "policy at `Simulation` construction" clause; [D-060][d-060]'s rule that
 termination is state, never an exception, stands.
 
-**Spec.** [§11.5][s11-5], [§12.1][s12-1], [§12.4][s12-4], [§12.6][s12-6], [§12.7][s12-7], [§13.2][s13-2], [§13.5][s13-5], [Appendix C][sC]
+**Sections.** [§11.5][s11-5], [§12.1][s12-1], [§12.4][s12-4], [§12.6][s12-6], [§12.7][s12-7], [§13.2][s13-2], [§13.5][s13-5], [Appendix C][sC]
 
 **Rationale.** The run was spread across the `Simulation`'s fields and the
 control plane. `termination` sat on `Control` beside the stop word, so the
@@ -11517,7 +11517,7 @@ moves to its owner.
   names deployment parameters only; the materialization's keywords validate
   under `ArgumentInvalid`.
 
-**Spec.** [§9.7][s9-7], [§10.4][s10-4], [§11.2][s11-2], [§11.8][s11-8], [§12.1][s12-1], [§12.4][s12-4], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§9.7][s9-7], [§10.4][s10-4], [§11.2][s11-2], [§11.8][s11-8], [§12.1][s12-1], [§12.4][s12-4], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** The `Simulation` had twenty-eight fields because it was the
 only struct standing between a build and a running loop, so every value
@@ -11588,7 +11588,7 @@ methods, with no accessors.
   routing chain at every level, `show(::Structure)` prints the root's routes
   one line per chain, and the `pending.md` bullet is retired.)
 
-**Spec.** [§9.2][s9-2], [§13.7][s13-7]
+**Sections.** [§9.2][s9-2], [§13.7][s13-7]
 
 **Rationale.** [§9.2][s9-2] owes the anchor table, the component table and the
 hyperperiod chart, and [D-187][d-187] gave the chart a guard "against absurd
@@ -11642,7 +11642,7 @@ activity. "Bound schedule" is retired. [§5.1][s5-1] is "The ordering problem",
 Stratum B's heading is "execution order", and the glossary's "sweep" is one
 pass through the execution order.
 
-**Spec.** [§5.1][s5-1], [§5.3][s5-3], [§6.3][s6-3], [§8.7][s8-7], [§9.1][s9-1], [§9.2][s9-2], [§10.5][s10-5], [Appendix D][sD]
+**Sections.** [§5.1][s5-1], [§5.3][s5-3], [§6.3][s6-3], [§8.7][s8-7], [§9.1][s9-1], [§9.2][s9-2], [§10.5][s10-5], [Appendix D][sD]
 
 **Rationale.** One word carried two senses: the topological order Stratum B
 computes and the `(D, Φ, Δt)` table deployment binds. With both becoming
@@ -11688,7 +11688,8 @@ retires "stratum".
   [D-253][d-253]'s fourth bullet is amended in place to the nominal evaluation's
   return.
 
-**Spec.** [§6.1][s6-1], [§8.2][s8-2], [§8.5][s8-5], [§9.1][s9-1], [§9.2][s9-2], [§9.4][s9-4], [§9.6][s9-6], [§13.1][s13-1], [§13.2][s13-2], [§13.3][s13-3], [§13.8][s13-8], [§14.3][s14-3], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§6.1][s6-1], [§8.2][s8-2], [§8.5][s8-5], [§9.1][s9-1], [§9.2][s9-2], [§9.4][s9-4], [§9.6][s9-6], [§13.1][s13-1], [§13.2][s13-2], [§13.3][s13-3], [§13.8][s13-8], [§14.3][s14-3],
+[Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** The strata were named before any step existed as code. Once
 each step had a product ([D-253][d-253]), each letter had become a second name for
@@ -11756,7 +11757,7 @@ and the replay feed" clause and its "rebound on `Run.policy`" clause, and
 "a register the caller can read", is `mode(sim)`, unchanged as an
 observable.
 
-**Spec.** [§11.5][s11-5], [§12.6][s12-6], [§12.7][s12-7], [§13.5][s13-5], [Appendix B][sB]
+**Sections.** [§11.5][s11-5], [§12.6][s12-6], [§12.7][s12-7], [§13.5][s13-5], [Appendix B][sB]
 
 **Rationale.** [D-255][d-255] classed the run's fields by whether the door fixed them
 or the loop advanced them. The policy fit neither. An advance declares it,
@@ -11895,7 +11896,7 @@ stands. The rename of `Dataflow` to `Outputs` supersedes [D-253][d-253]'s clause
 the `Dataflow` name and [D-258][d-258]'s rejection of renaming it: both rested on the
 artifact carrying the graph, and it no longer does.
 
-**Spec.** [§9.1][s9-1], [§9.2][s9-2], [§11.2][s11-2], [§11.3][s11-3], [§11.5][s11-5], [§12.6][s12-6], [§13.4][s13-4], [§13.5][s13-5], [Appendix B][sB]
+**Sections.** [§9.1][s9-1], [§9.2][s9-2], [§11.2][s11-2], [§11.3][s11-3], [§11.5][s11-5], [§12.6][s12-6], [§13.4][s13-4], [§13.5][s13-5], [Appendix B][sB]
 
 **Rationale.** A survey of every struct in `src/` (104 structs, 22
 findings, `design/reports/20260921_data_survey/`) found no field with two
@@ -12019,7 +12020,7 @@ its tolerance raises `TrimCommitChecks`, a logged warning that rides the
 report. Both fields default to empty, and the empty problem runs them as any
 other ([§14.7][s14-7], [§14.8][s14-8], [Appendix C][sC]).
 
-**Spec.** [§14.7][s14-7], [§14.8][s14-8], [Appendix C][sC]
+**Sections.** [§14.7][s14-7], [§14.8][s14-8], [Appendix C][sC]
 
 **Rationale.** [D-139][d-139]'s residual risk. Under elimination the condition math
 pins the velocity magnitude from the EAS target and the density the user's
@@ -12118,7 +12119,7 @@ Annotation (2026-12-14): amended by [D-518][d-518]. No port holds a mutable type
 reference, so the third bullet's rules on a mutable type's parameters and on
 a handle's data references have no client left.
 
-**Spec.** [§3.4][s3-4], [§4.3][s4-3], [§6.1][s6-1], [§6.2][s6-2], [§7.2][s7-2], [§7.3][s7-3], [§8.1][s8-1], [§8.2][s8-2], [§8.3][s8-3], [§8.5][s8-5], [§8.6][s8-6], [§9.1][s9-1],
+**Sections.** [§3.4][s3-4], [§4.3][s4-3], [§6.1][s6-1], [§6.2][s6-2], [§7.2][s7-2], [§7.3][s7-3], [§8.1][s8-1], [§8.2][s8-2], [§8.3][s8-3], [§8.5][s8-5], [§8.6][s8-6], [§9.1][s9-1],
 [§9.4][s9-4], [§9.5][s9-5], [§13.7][s13-7], [§14.10][s14-10], [Appendix A][sA], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** The two-argument form charged every continuous leaf for a
@@ -12265,7 +12266,7 @@ opaque leaf at an unpinned entry of that leaf's type, as the producer's cell.
 The identity rule for an opaque leaf ([D-237][d-237]) governs a store and the
 producer's own conformance check alone, never a wire.
 
-**Spec.** [§6.1][s6-1], [§8.2][s8-2], [§9.5][s9-5], [Appendix C][sC]
+**Sections.** [§6.1][s6-1], [§8.2][s8-2], [§9.5][s9-5], [Appendix C][sC]
 
 **Rationale.** The refusal came from one predicate serving two questions.
 `_accepts` decides both the store's conformance check and the wire relation,
@@ -12332,7 +12333,7 @@ on both tiers. A field that must not follow the scalar is typed concretely in
 its struct (`b::Float64` beside `a::T`), which freezes it for every user of
 the type; a whole leaf is pinned with the marker.
 
-**Spec.** [§8.2][s8-2], [Appendix C][sC]
+**Sections.** [§8.2][s8-2], [Appendix C][sC]
 
 **Rationale.** `retype`'s recursion into type parameters fired the marker's
 arm at any depth, so a nested marker was stripped and acted as the
@@ -12400,7 +12401,7 @@ and linearization keeps its one mechanism.
 - Linearization has the seeded `Dual` pass alone ([§14.10][s14-10]) and no
   perturbation-based fallback.
 
-**Spec.** [§8.2][s8-2], [§13.7][s13-7], [§14.8][s14-8], [§14.10][s14-10]
+**Sections.** [§8.2][s8-2], [§13.7][s13-7], [§14.8][s14-8], [§14.10][s14-10]
 
 **Rationale.** A `Dual` can never become a `Float64` without discarding its
 partials, and [§9.5][s9-5] rules that no lossy cast exists inside the framework. The
@@ -12479,7 +12480,7 @@ defines no bundle field keeps its noun phrase.
 - No aliases and no deprecation shims, on [D-220][d-220]'s terms. The log keeps the
   old spellings under `log_rules.md`'s rule 2.
 
-**Spec.** [§3.4][s3-4], [§4.1][s4-1], [§4.3][s4-3], [§4.4][s4-4], [§5.2][s5-2], [§5.3][s5-3], [§5.4][s5-4], [§6.2][s6-2], [§7.1][s7-1], [§7.2][s7-2], [§7.3][s7-3], [§8.1][s8-1],
+**Sections.** [§3.4][s3-4], [§4.1][s4-1], [§4.3][s4-3], [§4.4][s4-4], [§5.2][s5-2], [§5.3][s5-3], [§5.4][s5-4], [§6.2][s6-2], [§7.1][s7-1], [§7.2][s7-2], [§7.3][s7-3], [§8.1][s8-1],
 [§8.2][s8-2], [§8.3][s8-3], [§8.4][s8-4], [§8.5][s8-5], [§8.6][s8-6], [§8.8][s8-8], [§9.1][s9-1], [§9.3][s9-3], [§9.4][s9-4], [§9.5][s9-5], [§9.7][s9-7], [§9.8][s9-8],
 [§10.5][s10-5], [§10.6][s10-6], [§11.2][s11-2], [§11.3][s11-3], [§12.5][s12-5], [§13.1][s13-1], [§13.3][s13-3], [§13.4][s13-4], [§13.5][s13-5], [§13.7][s13-7], [§13.8][s13-8],
 [§14.3][s14-3], [§14.4][s14-4], [§14.5][s14-5], [§14.7][s14-7], [§14.8][s14-8], [§14.10][s14-10], [Appendix A][sA], [Appendix B][sB],
@@ -12619,7 +12620,7 @@ takes the word the prose uses, and the rule stands.
   `errored`. An interrupt that cuts the handling itself propagates raw,
   [§13.4][s13-4]'s disposition skipped and the record written.
 
-**Spec.** [§11.6][s11-6], [§12.1][s12-1], [§12.4][s12-4], [§13.4][s13-4], [Appendix B][sB]
+**Sections.** [§11.6][s11-6], [§12.1][s12-1], [§12.4][s12-4], [§13.4][s13-4], [Appendix B][sB]
 
 **Rationale.** [§12.1][s12-1] named the pause as a control-plane field and [§12.4][s12-4] built
 the interrupt on masking, but neither spelled the verbs, and the code built
@@ -12750,7 +12751,7 @@ refused by the `Model`'s status.
   `reanchors`, `forgiven`, `waits` and `waited`; `DebtReanchor` carries the
   forgiven debt and the new anchor's `t` and `τ`.
 
-**Spec.** [§10.7][s10-7], [§12.1][s12-1], [§12.6][s12-6], [§12.7][s12-7], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§10.7][s10-7], [§12.1][s12-1], [§12.6][s12-6], [§12.7][s12-7], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** [D-021][d-021] and [D-027][d-027] settled the map, the debt and the primitive,
 and [Appendix B][sB] listed `pace` and `margin` among `run!`'s keywords, but
@@ -12857,7 +12858,7 @@ port view, the device handle and a snapshot, and nothing else.
 - `PortView` holds its cell address in an abstract field, and the table is
   a `Dict`.
 
-**Spec.** [§11.7][s11-7], [Appendix B][sB]
+**Sections.** [§11.7][s11-7], [Appendix B][sB]
 
 **Rationale.** The deferred convention had two owners hiding in one
 sentence. What the drawing context carries and how widgets are drawn
@@ -12979,7 +12980,7 @@ their three siblings carry: `get_input(face[, i])` and `get_face(name[, i])`.
 The family stays closed at five members, and every member addresses a
 component of a vector leaf the same way.
 
-**Spec.** [§14.4][s14-4], [§14.10][s14-10], [Appendix B][sB]
+**Sections.** [§14.4][s14-4], [§14.10][s14-10], [Appendix B][sB]
 
 **Rationale.** A linearization tap is one Jacobian column, so it names one
 scalar ([D-272][d-272]). A vector-typed root input therefore had no tap spelling at
@@ -13029,7 +13030,7 @@ exactly as it is for `get_state`, and the read is the compiled gather's
   of the leaf the tap names, at any depth of the cell, and a seed is one store
   into it. Two taps are one site where they resolve to one slot.
 
-**Spec.** [§14.4][s14-4], [§14.10][s14-10], [Appendix B][sB]
+**Sections.** [§14.4][s14-4], [§14.10][s14-10], [Appendix B][sB]
 
 **Rationale.** The section fixed the semantics, one seeded evaluation over
 a frozen discrete tier with the two no-silent-zeros rejections, and left the
@@ -13132,7 +13133,7 @@ algebra.
   from a chosen instant is an authored condition, which a checkpoint's
   read-only view lets the author copy from.
 
-**Spec.** [§12.6][s12-6], [§14][s14], [§14.1][s14-1], [§14.5][s14-5], [§14.8][s14-8], [§14.9][s14-9], [§14.10][s14-10], [Appendix B][sB]
+**Sections.** [§12.6][s12-6], [§14][s14], [§14.1][s14-1], [§14.5][s14-5], [§14.8][s14-8], [§14.9][s14-9], [§14.10][s14-10], [Appendix B][sB]
 
 **Rationale.** Capture then apply was not the identity on a sampled model.
 An ordinary boundary at `t_k` publishes a discrete component's outputs
@@ -13254,7 +13255,7 @@ is the trace's header, and replay is a restore followed by the feed.
   restores the header and runs no boundary zero, so frame one's record is
   still ahead of it and `step!` re-executes that frame.)
 
-**Spec.** [§10.2][s10-2], [§10.6][s10-6], [§11.5][s11-5], [§12.6][s12-6], [§12.7][s12-7], [§13.4][s13-4], [§14][s14], [§14.8][s14-8], [§14.10][s14-10], [Appendix B][sB]
+**Sections.** [§10.2][s10-2], [§10.6][s10-6], [§11.5][s11-5], [§12.6][s12-6], [§12.7][s12-7], [§13.4][s13-4], [§14][s14], [§14.8][s14-8], [§14.10][s14-10], [Appendix B][sB]
 
 **Rationale.** Once the state past the initial instant is a value of its
 own, restoring it is a copy, and nothing can be one tick ahead: the held
@@ -13332,7 +13333,7 @@ the two builds. The parametric what-if is
 **Position.** [§9.4][s9-4]'s exhaustive mode is `build(root; activations = …)`, and
 the framework ships no separate `check` entry point.
 
-**Spec.** [§9.4][s9-4]
+**Sections.** [§9.4][s9-4]
 
 **Rationale.** The keyword already runs the exhaustive set that the CI
 policy of [D-166][d-166] and [D-263][d-263] asks for. A user's CI test spells the call inside
@@ -13436,7 +13437,7 @@ followed by `.name` and `[k]` or `[k,l]` steps in any order.
   destructures it, in its own stage or through an unbundling component that
   takes the bundle and publishes its fields, a candidate for [§13.7][s13-7]'s library.
 
-**Spec.** [§4.2][s4-2], [§4.3][s4-3], [§14.4][s14-4], [§14.7][s14-7], [§14.10][s14-10], [Appendix B][sB]
+**Sections.** [§4.2][s4-2], [§4.3][s4-3], [§14.4][s14-4], [§14.7][s14-7], [§14.10][s14-10], [Appendix B][sB]
 
 **Rationale.** A bundle port such as `pose = KinPose{T}` is one cell ([D-036][d-036]),
 and the family addressed a port whole or by one index into a vector leaf.
@@ -13532,7 +13533,7 @@ resolvers run.
   on a tap set lifts its three lists.
 - A refusal spells the selector as authored and names the mount.
 
-**Spec.** [§13.3][s13-3], [§14.4][s14-4], [§14.7][s14-7], [§14.9][s14-9], [§14.10][s14-10]
+**Sections.** [§13.3][s13-3], [§14.4][s14-4], [§14.7][s14-7], [§14.9][s14-9], [§14.10][s14-10]
 
 **Rationale.** [D-071][d-071] had the read set reuse the `Scoped` node. `Scoped` is
 a member of the condition-node union with its payload unconstrained, so a
@@ -13580,7 +13581,7 @@ below it. On a condition node it raises `ConditionNodeMisuse`; on a read set
 it raises `ReadSetMisuse`, and the lifts of a `TrimProblem` and a tap set
 reach that refusal through `at` on their read sets.
 
-**Spec.** [§14.2][s14-2], [§14.9][s14-9], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§14.2][s14-2], [§14.9][s14-9], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** An empty prefix names no child. The resolver treats an empty
 path as the level it starts from, because a path selector's empty path names
@@ -13630,7 +13631,7 @@ on that ground or beside it.
 - No aliases and no deprecation shims, on [D-220][d-220]'s terms. The log keeps the
   old spellings under `log_rules.md`'s rule 2.
 
-**Spec.** [§3.3][s3-3], [§3.4][s3-4], [§4.3][s4-3], [§5.2][s5-2], [§5.3][s5-3], [§5.4][s5-4], [§6.1][s6-1], [§6.2][s6-2], [§7.1][s7-1], [§8.1][s8-1],
+**Sections.** [§3.3][s3-3], [§3.4][s3-4], [§4.3][s4-3], [§5.2][s5-2], [§5.3][s5-3], [§5.4][s5-4], [§6.1][s6-1], [§6.2][s6-2], [§7.1][s7-1], [§8.1][s8-1],
 [§8.2][s8-2], [§8.5][s8-5], [§8.6][s8-6], [§8.8][s8-8], [§9.1][s9-1], [§9.2][s9-2], [§9.3][s9-3], [§9.4][s9-4], [§9.5][s9-5], [§9.7][s9-7], [§11.3][s11-3], [§13.1][s13-1],
 [§13.3][s13-3], [§13.4][s13-4], [§13.5][s13-5], [§13.7][s13-7], [§14.1][s14-1], [§14.2][s14-2], [§14.7][s14-7], [§14.8][s14-8], [§14.10][s14-10], [Appendix B][sB],
 [Appendix C][sC], [Appendix D][sD]
@@ -13707,7 +13708,7 @@ rests on [§8.6][s8-6] alone, because its ground in the `u_connections` name is 
 component, with `build(world; activations = (Float64, ProbeDual))`.
 Linearizability is an invariant held by this policy.
 
-**Spec.** [§7.2][s7-2], [§8.2][s8-2], [§9.4][s9-4], [Appendix B][sB]
+**Sections.** [§7.2][s7-2], [§8.2][s8-2], [§9.4][s9-4], [Appendix B][sB]
 
 **Rationale.** Activations are lazy ([D-052][d-052]), so a successful `build` does not
 certify the model linearizable. A pinned `Float64` hidden in a constructor, or
@@ -13730,7 +13731,7 @@ concurrent first requests, as a normative guarantee. The mechanism is
 unspecified, and a guard around insertion suffices, paid at service time and
 never on the hot path.
 
-**Spec.** [§9.2][s9-2], [§9.4][s9-4]
+**Sections.** [§9.2][s9-2], [§9.4][s9-4]
 
 **Rationale.** An activation is a pure function of the build and the scalar,
 so the worst benign race is duplicated work. The lock under which [D-253][d-253] merges
@@ -13757,7 +13758,7 @@ cached.
   dictionary, and may back any number of deployments and `Simulation`s
   concurrently.
 
-**Spec.** [§9.2][s9-2], [§9.4][s9-4], [§11.1][s11-1], [§14.8][s14-8], [§14.10][s14-10]
+**Sections.** [§9.2][s9-2], [§9.4][s9-4], [§11.1][s11-1], [§14.8][s14-8], [§14.10][s14-10]
 
 **Rationale.** [§14.8][s14-8]'s per-invocation rule for `trim!` is the general one.
 [D-070][d-070] forced it: iterating on shared buffers aliases the sim's authoritative
@@ -13809,7 +13810,7 @@ arithmetic.
   declaring scope and key. Per component, one multiply-add gives the bound
   `(D, Φ, Δt)`.
 
-**Spec.** [§6.3][s6-3], [§8.7][s8-7], [§9.1][s9-1], [§9.2][s9-2], [Appendix B][sB]
+**Sections.** [§6.3][s6-3], [§8.7][s8-7], [§9.1][s9-1], [§9.2][s9-2], [Appendix B][sB]
 
 **Rationale.** All but the explicit request are recorded in [D-186][d-186]'s
 Rationale. The fold and the tables: final divisors for anchored entries do
@@ -13869,7 +13870,7 @@ drives it, measured against what is declared.
   simple-fraction-of-its-period offset test is authoring guidance and never
   the engine's.
 
-**Spec.** [§9.2][s9-2]
+**Sections.** [§9.2][s9-2]
 
 **Rationale.** Joint responsibility is the honest answer, so every factor
 above 1 is listed (as recorded in [D-187][d-187]). Demand is relational: `τ = T/10`
@@ -13908,7 +13909,7 @@ forbids in stage code have homes outside it.
 - A self-consistency assert is a regression test, and its home is the test
   suite.
 
-**Spec.** [§5.2][s5-2], [§9.3][s9-3], [Appendix C][sC]
+**Sections.** [§5.2][s5-2], [§9.3][s9-3], [Appendix C][sC]
 
 **Rationale.** [D-036][d-036] rules that stage returns are `NamedTuple`s. That the
 probe is where any other return fails has no prior entry; [§9.3][s9-3] states it.
@@ -13970,7 +13971,7 @@ conformance check holds it to its word at every activation.
   and strips inside the stage.
 - Stripping mid-expression at an unpinned leaf remains legal.
 
-**Spec.** [§8.2][s8-2], [§9.5][s9-5], [§14.10][s14-10]
+**Sections.** [§8.2][s8-2], [§9.5][s9-5], [§14.10][s14-10]
 
 **Rationale.** [D-238][d-238]'s relation lifts a `Float64` position only where the
 declaration has `T`, so every other leaf is exact (as recorded in [D-238][d-238]),
@@ -14017,7 +14018,7 @@ struct-valued port by its constructor, and reports no branch.
   constructor, and a missing one fails loudly with both types named.
 - The conformance failure payload omits the source branch.
 
-**Spec.** [§5.2][s5-2], [§9.5][s9-5]
+**Sections.** [§5.2][s5-2], [§9.5][s9-5]
 
 **Rationale.** Checks per key: `x` present ⇒ complete against the state
 field set, `m` present ⇒ names-subset, unknown key ⇒ did-you-mean against
@@ -14067,7 +14068,7 @@ options it opens stay uncommitted.
 - Publication is not a phase body. Invoking phase bodies in isolation leaves
   the buffers valid but off-trajectory, and continuing takes `init!`.
 
-**Spec.** [§5.3][s5-3], [§6.3][s6-3], [§9.7][s9-7], [§9.8][s9-8]
+**Sections.** [§5.3][s5-3], [§6.3][s6-3], [§9.7][s9-7], [§9.8][s9-8]
 
 **Rationale.** The phase bodies are the semantically forced outer
 decomposition, and their seams cost nothing; views rebuild per call, hoisting
@@ -14135,7 +14136,7 @@ vector whose type names none of them. The other parts stand.
   generic machinery into the package image, and a component package's
   workload bakes its own types.
 
-**Spec.** [§9.7][s9-7]
+**Sections.** [§9.7][s9-7]
 
 **Rationale.** Each rule removes a cost measured at `2556df4` by
 `design/reports/20261001_compile_cost_reeval/report.md` (the report below), on
@@ -14258,7 +14259,7 @@ on.
   at `t*`, staged inputs are not drained, and the publication is not
   separately paced. The trace stays frame-indexed.
 
-**Spec.** [§10.4][s10-4]
+**Sections.** [§10.4][s10-4]
 
 **Rationale.** Each bullet restates what an existing entry recorded outside
 its Position. Exact detection for a guard over `u` and `m`, and the gate
@@ -14316,7 +14317,7 @@ and why the `σ ≥ 0` convention stands.
 - `Δt` cannot arrive through an `h` argument alone, because the discretized
   laws live in the feedthrough stage.
 
-**Spec.** [§6.3][s6-3], [§8.7][s8-7]
+**Sections.** [§6.3][s6-3], [§8.7][s8-7]
 
 **Rationale.** Each bullet restates what an existing entry recorded outside
 its Position. Composition, the gate, boundary zero's due set, `K = 1`,
@@ -14352,7 +14353,7 @@ recorded in [D-019][d-019]'s Rejected list.
 - Event/tick fixed-point iteration is structurally unnecessary, because a
   tick's `s⁺` is invisible until the next tick decode.
 
-**Spec.** [§5.3][s5-3], [§10.6][s10-6], [§14.5][s14-5]
+**Sections.** [§5.3][s5-3], [§10.6][s10-6], [§14.5][s14-5]
 
 **Rationale.** Each bullet restates what an existing entry recorded outside
 its Position. The registers were recorded in [D-181][d-181]'s Rationale, and the
@@ -14374,7 +14375,7 @@ Annotation (2026-12-27): amended by [D-583][d-583]. The warning comes once per e
 acquire-load the published snapshot, therefore observe the signal table only
 at boundaries.
 
-**Spec.** [§10.3][s10-3], [§11.2][s11-2]
+**Sections.** [§10.3][s10-3], [§11.2][s11-2]
 
 **Rationale.** The rule was recorded only as [D-023][d-023]'s rejection of mid-step
 publication, whose reason pointed back at [§10.3][s10-3], together with [D-023][d-023]'s
@@ -14400,7 +14401,7 @@ Position, where readers acquire-load a snapshot allocated per boundary.
 - A live switch to `pace = Inf` is a pace change like any other. It
   re-anchors and forgives the debt, and the forgiven debt is counted.
 
-**Spec.** [§10.7][s10-7], [§12.4][s12-4], [§13.4][s13-4]
+**Sections.** [§10.7][s10-7], [§12.4][s12-4], [§13.4][s13-4]
 
 **Rationale.** Each bullet restates what an existing entry recorded outside
 its Position. The unmask points were recorded in [D-132][d-132]'s Rationale, and the
@@ -14433,7 +14434,7 @@ recorded in [D-269][d-269]'s annotation of 2026-09-27.
   `m_init` and `s_init` pin wholesale. `Pinned` has no place in a store,
   because [§7.1][s7-1] admits no pinned state leaf.
 
-**Spec.** [§6.1][s6-1], [§7.2][s7-2], [§8.2][s8-2], [§14.10][s14-10]
+**Sections.** [§6.1][s6-1], [§7.2][s7-2], [§8.2][s8-2], [§14.10][s14-10]
 
 **Rationale.** Each bullet restates what an existing entry recorded outside a
 live Position. The clause's tier scope, the obligation's scope and the
@@ -14465,7 +14466,7 @@ rulings beyond the walk of `x_init`.
   the face alone. The author's next move, promoting that leaf or routing the
   tap around it, depends on knowing which leaf froze the root input.
 
-**Spec.** [§4.4][s4-4], [§8.2][s8-2], [§14.10][s14-10]
+**Sections.** [§4.4][s4-4], [§8.2][s8-2], [§14.10][s14-10]
 
 **Rationale.** Each bullet restates what an existing entry recorded outside
 its Position. Abstract entries, the record-and-check doctrine and the tight
@@ -14502,7 +14503,7 @@ state are fixed here.
 - Publicity is never implicit. A leaf's port and an assembly's face are
   public only by declaration.
 
-**Spec.** [§5.2][s5-2], [§8.1][s8-1], [§8.2][s8-2], [§8.3][s8-3], [§8.6][s8-6], [§14.10][s14-10]
+**Sections.** [§5.2][s5-2], [§8.1][s8-1], [§8.2][s8-2], [§8.3][s8-3], [§8.6][s8-6], [§14.10][s14-10]
 
 **Rationale.** Each bullet restates what an existing entry recorded outside
 its Position. Contracts by type, with the workspace's exemption, were
@@ -14533,7 +14534,7 @@ Rejected lists.
 - The two-notation rule separates structure from contract, never read from
   write.
 
-**Spec.** [§8.5][s8-5], [§8.6][s8-6]
+**Sections.** [§8.5][s8-5], [§8.6][s8-6]
 
 **Rationale.** Each bullet restates what an existing entry recorded outside
 its Position. The container edges were recorded in [D-085][d-085]'s Rationale. The
@@ -14571,7 +14572,7 @@ rule its Position states.
   face there collides with [§4.3][s4-3]'s write-side granularity and forfeits
   partial scripting.
 
-**Spec.** [§8.7][s8-7], [§8.8][s8-8]
+**Sections.** [§8.7][s8-7], [§8.8][s8-8]
 
 **Rationale.** Each bullet restates what an existing entry recorded outside
 its Position. The type-intrinsic ratio was recorded in [D-042][d-042]'s Rejected
@@ -14593,7 +14594,7 @@ bare element name, set by the `rates = (;)` keyword and returned by
 not on a path segment, so it survives the name-transparent `children`
 container: `(children = Relative(2),)` declares one rate for every element.
 
-**Spec.** [§8.5][s8-5], [§8.7][s8-7]
+**Sections.** [§8.5][s8-5], [§8.7][s8-7]
 
 **Rationale.** [D-211][d-211]'s Position already spells a `Group`'s rate entry
 `(ctl = Relative(2),)`, and [§8.5][s8-5] says a `Group`'s wiring and rate
@@ -14625,7 +14626,7 @@ returns".
 - `exports` stays retired; `u_connections` and `y_connections` name the
   pairs each returns.
 
-**Spec.** [§8.1][s8-1]
+**Sections.** [§8.1][s8-1]
 
 **Rationale.** [D-146][d-146]'s Rationale read the axis the other way: it renamed
 `faces`/`selectors` because they "were content-named where the spec's own
@@ -14659,7 +14660,7 @@ continuous state, the flat `x` vector and the `ẋ` vectors the integrator
 fills, so an `x` store is a range of the buffer. Stores are not cells
 ([D-121][d-121]).
 
-**Spec.** [§4.1][s4-1], [§7.3][s7-3], [Appendix D][sD]
+**Sections.** [§4.1][s4-1], [§7.3][s7-3], [Appendix D][sD]
 
 **Rationale.** [§4.1][s4-1] and [§7.3][s7-3] reserved the word for the `s` and `m` registers,
 reading [D-121][d-121]'s "`z`/`m` live in *stores*" as exclusive. The log used it for
@@ -14703,7 +14704,7 @@ declarations they feed.
 - No aliases and no deprecation shims, on [D-220][d-220]'s terms. The log keeps the
   old spellings under `log_rules.md`'s rule 2.
 
-**Spec.** [§3.3][s3-3], [§4.3][s4-3], [§6.1][s6-1], [§6.2][s6-2], [§8.1][s8-1], [§8.2][s8-2], [§8.5][s8-5], [§8.6][s8-6], [§8.8][s8-8], [§9.1][s9-1], [§11.3][s11-3],
+**Sections.** [§3.3][s3-3], [§4.3][s4-3], [§6.1][s6-1], [§6.2][s6-2], [§8.1][s8-1], [§8.2][s8-2], [§8.5][s8-5], [§8.6][s8-6], [§8.8][s8-8], [§9.1][s9-1], [§11.3][s11-3],
 [§11.7][s11-7], [§13.1][s13-1], [§13.3][s13-3], [§13.5][s13-5], [§13.7][s13-7], [§14.1][s14-1], [§14.2][s14-2], [Appendix B][sB], [Appendix C][sC],
 [Appendix D][sD]
 
@@ -14773,7 +14774,7 @@ and the rest stand.
   inference would invert the rule that declarations define and probes check,
   and one probe point cannot speak for branch-dependent participation.
 
-**Spec.** [§7.1][s7-1], [§7.3][s7-3], [§8.2][s8-2], [§9.7][s9-7]
+**Sections.** [§7.1][s7-1], [§7.3][s7-3], [§8.2][s8-2], [§9.7][s9-7]
 
 **Rationale.** Each bullet restates what an existing entry recorded outside a
 Position. The flat declaration was recorded in [D-094][d-094]'s annotation of
@@ -14801,7 +14802,7 @@ participation in [D-079][d-079]'s.
   take the exactly-zero budget. Handlers, which are episodic and run only on
   firing, take the ticks' zero-by-idiom budget.
 
-**Spec.** [§9.8][s9-8], [§11.8][s11-8]
+**Sections.** [§9.8][s9-8], [§11.8][s11-8]
 
 **Rationale.** Each bullet restates what an existing entry recorded outside a
 Position. The invariant's scope and the services' tolerance were recorded in
@@ -14825,7 +14826,7 @@ fixed here.
 - Double-buffered mutable discrete state is deferred, for its publication
   races.
 
-**Spec.** [§7.3][s7-3], [§14.1][s14-1]
+**Sections.** [§7.3][s7-3], [§14.1][s14-1]
 
 **Rationale.** Each bullet restates what an existing entry recorded outside a
 Position. The workspace's exclusion from conditions was recorded in [D-077][d-077]'s
@@ -14845,7 +14846,7 @@ argument annotations, no `Float64`-pinned intermediates and no
 `::SomeType{Float64}` return-type annotations. In a lookup, table data is a
 pinned parameter and the query coordinate is walked traffic.
 
-**Spec.** [§7.2][s7-2], [§8.2][s8-2], [§14.8][s14-8]
+**Sections.** [§7.2][s7-2], [§8.2][s8-2], [§14.8][s14-8]
 
 **Rationale.** A `Float64` pin in authored math breaks the continuous path's
 genericity over `T <: Real` ([D-011][d-011]). One evaluation sweep at `T = Dual` then
@@ -14872,7 +14873,7 @@ fixed here.
 - A continuous component's `Int`s, enums and `Bool`s belong in its modes.
 - A workspace is not snapshotted and not replayed.
 
-**Spec.** [§3.1][s3-1], [§7.1][s7-1], [§7.3][s7-3]
+**Sections.** [§3.1][s3-1], [§7.1][s7-1], [§7.3][s7-3]
 
 **Rationale.** Continuous state takes only real scalars and `SArray`s
 ([D-094][d-094]), so a discrete-valued field of a continuous component has no leaf
@@ -14891,7 +14892,7 @@ keeps it out of conditions.
 **Position.** Event firings are not recorded, and an event-firing stream is a
 guarded addition, which the design admits but does not build.
 
-**Spec.** [§11.2][s11-2]
+**Sections.** [§11.2][s11-2]
 
 **Rationale.** The log holds boundary snapshots and the trace holds staged
 inputs ([§11.2][s11-2], [§11.5][s11-5]). Neither carries a per-event record, and replay plus
@@ -14923,7 +14924,7 @@ cockpit over the bridge, and `run!` has one task topology.
 - The handle carries no pause ([D-268][d-268]). Whether it gains the control verbs
   for the bridge is ruled with the bridge's design.
 
-**Spec.** [§11.1][s11-1], [§11.3][s11-3], [§11.6][s11-6], [§11.7][s11-7], [§12.1][s12-1], [§12.2][s12-2], [§12.4][s12-4], [§12.6][s12-6], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§11.1][s11-1], [§11.3][s11-3], [§11.6][s11-6], [§11.7][s11-7], [§12.1][s12-1], [§12.2][s12-2], [§12.4][s12-4], [§12.6][s12-6], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** The browser cockpit was the endgame from the start, and it
 subsumes the built-in GUI for every use the design serves. It shows a
@@ -14982,7 +14983,7 @@ whose instance holds the fold.
   [D-263][d-263].
 - Every library block's output port is `out`. The junction's `Σ` falls.
 
-**Spec.** [§8.2][s8-2], [§8.5][s8-5], [§13.5][s13-5], [§13.7][s13-7]
+**Sections.** [§8.2][s8-2], [§8.5][s8-5], [§13.5][s13-5], [§13.7][s13-7]
 
 **Rationale.** A gate exists for its consumer, which wants one consolidated
 `Bool` input instead of several and the operation inside. That is the summing
@@ -15040,7 +15041,7 @@ contract under a count. The aliases follow the parameter.
   to `Real` and `StaticArray` at the type, so a struct `V` is refused at the
   spelling. Its ports are `in` and `out`.
 
-**Spec.** [§13.7][s13-7]
+**Sections.** [§13.7][s13-7]
 
 **Rationale.** The prose already calls `Constant` deliberately pinned, and
 `Pinned{V}` is the spelling of that under [D-263][d-263]. A tolerant consumer accepts
@@ -15123,7 +15124,7 @@ required.
   workspace sub-package or a separate repository is an after-release
   question.
 
-**Spec.** [§13.7][s13-7]
+**Sections.** [§13.7][s13-7]
 
 **Rationale.** Simulink's base library is large because the diagram is its
 expression language, so `2u + 3` needs a Gain and a Bias. Here a stage body
@@ -15181,7 +15182,7 @@ Signatures, entry spellings and semantics are unchanged, and `Group`'s field
 and keyword follow the declaration. No aliases and no deprecation shims, on
 [D-220][d-220]'s terms.
 
-**Spec.** [§3.3][s3-3], [§6.1][s6-1], [§8.2][s8-2], [§8.5][s8-5], [§8.6][s8-6], [§8.8][s8-8], [§11.7][s11-7], [§14.2][s14-2], [Appendix B][sB],
+**Sections.** [§3.3][s3-3], [§6.1][s6-1], [§8.2][s8-2], [§8.5][s8-5], [§8.6][s8-6], [§8.8][s8-8], [§11.7][s11-7], [§14.2][s14-2], [Appendix B][sB],
 [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** [D-303][d-303] accepted the `inner_`/`input_` near-collision as a
@@ -15267,7 +15268,7 @@ rows, computed where it is read.
   fourth case: a second activation after a nominal build adds no
   specialization to the functions that take no scalar.
 
-**Spec.** [§9.1][s9-1], [§9.2][s9-2], [§13.7][s13-7], [Appendix B][sB], [Appendix D][sD]
+**Sections.** [§9.1][s9-1], [§9.2][s9-2], [§13.7][s13-7], [Appendix B][sB], [Appendix D][sD]
 
 **Rationale.** A census of the wiring fields ahead of the inspector's
 descriptor found that three of the five were derived from the other two by
@@ -15407,7 +15408,8 @@ no-faces default; and [D-261][d-261]'s bullet making `StopPolicy` `t_end` and th
 faces with the faces' compiled addresses as the loop's argument. [D-060][d-060]'s rule
 that termination is state, never an exception, stands.
 
-**Spec.** [§4.3][s4-3], [§8.1][s8-1], [§8.2][s8-2], [§10.4][s10-4], [§11.5][s11-5], [§12.4][s12-4], [§12.6][s12-6], [§12.7][s12-7], [§13.5][s13-5], [§13.7][s13-7], [§14.4][s14-4], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§4.3][s4-3], [§8.1][s8-1], [§8.2][s8-2], [§10.4][s10-4], [§11.5][s11-5], [§12.4][s12-4], [§12.6][s12-6], [§12.7][s12-7], [§13.5][s13-5], [§13.7][s13-7], [§14.4][s14-4], [Appendix B][sB],
+[Appendix C][sC]
 
 **Rationale.** A model-detected stop was a `Bool` face re-exported level by
 level to the root and named by the advance's `stop_on`, and the hop per
@@ -15580,7 +15582,7 @@ bullet. The materialization, the buffers and the frame's cell are now the
 `Model`'s, and the two counters the run's. [D-260][d-260]'s clause that the clock
 holds `t₀` stands.
 
-**Spec.** [§9.1][s9-1], [§9.2][s9-2], [§9.4][s9-4], [§11.5][s11-5], [§11.8][s11-8], [§12.1][s12-1], [§12.6][s12-6], [§13.4][s13-4], [§13.5][s13-5], [§14.5][s14-5], [§14.8][s14-8],
+**Sections.** [§9.1][s9-1], [§9.2][s9-2], [§9.4][s9-4], [§11.5][s11-5], [§11.8][s11-8], [§12.1][s12-1], [§12.6][s12-6], [§13.4][s13-4], [§13.5][s13-5], [§14.5][s14-5], [§14.8][s14-8],
 [Appendix C][sC]
 
 **Rationale.** A `Simulation` built at any scalar other than `Float64` ran
@@ -15721,7 +15723,7 @@ the model once, and a claimed model is never shared.
   `:consistent` last. The simulation's `restore!` and `replay!` open the run
   before they call it.
 
-**Spec.** [§9.2][s9-2], [§12.6][s12-6], [§14][s14], [§14.8][s14-8], [Appendix C][sC]
+**Sections.** [§9.2][s9-2], [§12.6][s12-6], [§14][s14], [§14.8][s14-8], [Appendix C][sC]
 
 **Rationale.** The review of the split found that `Simulation(model)`
 accepted a model at any status, and that `lifecycle(sim)` read the model's
@@ -15844,7 +15846,7 @@ compose the model's.
 - The grid arithmetic the model layer reads, `_frame_slack`, `_frames_to`
   and `_frame_at`, lives in `frame.jl` beside `_grid_time`.
 
-**Spec.** [§9.2][s9-2], [§11.5][s11-5], [§12.4][s12-4], [§12.6][s12-6], [§12.7][s12-7], [§14][s14], [§14.5][s14-5], [§14.8][s14-8], [§14.10][s14-10],
+**Sections.** [§9.2][s9-2], [§11.5][s11-5], [§12.4][s12-4], [§12.6][s12-6], [§12.7][s12-7], [§14][s14], [§14.5][s14-5], [§14.8][s14-8], [§14.10][s14-10],
 [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** The checkpoint fused the model's state with the trajectory's
@@ -15930,7 +15932,7 @@ its scalar and refuses every other.
 - The list is explicit. It widens when a consumer of another scalar into which
   `Float64` embeds exactly appears.
 
-**Spec.** [§9.2][s9-2], [§9.5][s9-5], [Appendix C][sC]
+**Sections.** [§9.2][s9-2], [§9.5][s9-5], [Appendix C][sC]
 
 **Rationale.** A `Float64` value embeds exactly into both admitted scalars. At
 `Float64` it is itself, and a `Dual` carries it with zero partials ([§9.5][s9-5],
@@ -15980,7 +15982,7 @@ here.
   nominal build, at the wire, and never silently. The input side fails first
   because an input has a build-time counterparty and an output has none.
 
-**Spec.** [§6.1][s6-1], [§8.2][s8-2], [§8.8][s8-8]
+**Sections.** [§6.1][s6-1], [§8.2][s8-2], [§8.8][s8-8]
 
 **Rationale.** Each bullet restates what an existing entry recorded outside a
 Position. The parallel-routes signal was recorded in [D-207][d-207]'s Rationale, which
@@ -16008,7 +16010,7 @@ state are fixed here.
   properties, decided at the root build. Neither is decidable below the root,
   so neither is validated level by level.
 
-**Spec.** [§6.1][s6-1], [§9.1][s9-1], [§13.7][s13-7]
+**Sections.** [§6.1][s6-1], [§9.1][s9-1], [§13.7][s13-7]
 
 **Rationale.** Each bullet restates what an existing entry recorded outside a
 Position. Auto-bubbling was recorded in [D-043][d-043]'s Rejected list, which says
@@ -16039,7 +16041,7 @@ structure step.
   zero-filled identity noise through every port, the "silently sum nothing"
   hazard in a new coat.
 
-**Spec.** [§6.2][s6-2], [§13.7][s13-7]
+**Sections.** [§6.2][s6-2], [§13.7][s13-7]
 
 **Rationale.** Each bullet restates what an existing entry recorded outside a
 Position. The retired machinery was recorded in [D-037][d-037]'s Rejected list,
@@ -16061,7 +16063,7 @@ against it. The ragged contributors and the identity noise were recorded in
 build error, `UnconnectedInput` at the root build, and no declaration gives
 an input a default value.
 
-**Spec.** [§6.1][s6-1], [§6.2][s6-2]
+**Sections.** [§6.1][s6-1], [§6.2][s6-2]
 
 **Rationale.** The ruling was recorded only by presupposition. [D-143][d-143]'s
 Position calls it [§6.1][s6-1]'s banned default, silent and consumer-declared, and
@@ -16115,7 +16117,7 @@ are fixed here.
 - No component declares its dependencies. There are no per-output dependency
   annotations.
 
-**Spec.** [§5.2][s5-2], [§8.2][s8-2], [§9.5][s9-5], [§13.2][s13-2]
+**Sections.** [§5.2][s5-2], [§8.2][s8-2], [§9.5][s9-5], [§13.2][s13-2]
 
 **Rationale.** Each bullet restates what an existing entry recorded outside
 its Position. The bundle law, the closed name sets and the `FieldError`
@@ -16158,7 +16160,7 @@ exists, as the last bullet has it.
 - The update law does not republish from `s⁺`, so the output stage is the
   only same-tick path.
 
-**Spec.** [§5.3][s5-3], [§8.1][s8-1], [Appendix A][sA]
+**Sections.** [§5.3][s5-3], [§8.1][s8-1], [Appendix A][sA]
 
 **Rationale.** Each bullet restates what an existing entry recorded outside
 its Position. The dependence class and the folded modes were recorded in
@@ -16198,7 +16200,7 @@ here.
 - A continuous face or port declared without a walking leaf traces
   structurally, as a discrete member does.
 
-**Spec.** [§5.4][s5-4], [§5.5][s5-5], [§8.3][s8-3], [§13.8][s13-8]
+**Sections.** [§5.4][s5-4], [§5.5][s5-5], [§8.3][s8-3], [§13.8][s13-8]
 
 **Rationale.** Each bullet restates what an existing entry recorded outside
 its Position. The coarse atomic units were recorded in [D-006][d-006]'s and [D-019][d-019]'s
@@ -16240,7 +16242,7 @@ state, are fixed here.
   a lazy loader. The build does not look inside a handle, so the rule is the
   author's obligation.
 
-**Spec.** [§4.1][s4-1], [§4.4][s4-4], [§7.3][s7-3]
+**Sections.** [§4.1][s4-1], [§4.4][s4-4], [§7.3][s7-3]
 
 **Rationale.** [D-004][d-004] rules immutable value signals and carries the first
 bullet's immutability. The frozen-reference latitude has stood in [§4.1][s4-1] since
@@ -16278,7 +16280,7 @@ builds. The rule therefore binds the author, and no build check backs it.
   Outside a run a stopped-sim service may set it, as a condition does
   ([§14.1][s14-1]).
 
-**Spec.** [§3.1][s3-1], [§10.4][s10-4]
+**Sections.** [§3.1][s3-1], [§10.4][s10-4]
 
 **Rationale.** Both sentences date from the first design checkpoint, and no
 entry ruled them. [D-141][d-141] spells a commanded continuous reset as an event whose
@@ -16314,7 +16316,7 @@ simulation, and a claimed model takes such writes only through its simulation
   guarded addition, unbuilt. It is the write-side counterpart of [D-036][d-036]'s
   field-projection connector.
 
-**Spec.** [§4.3][s4-3]
+**Sections.** [§4.3][s4-3]
 
 **Rationale.** [D-045][d-045]'s Rejected list carries the writers half, which [D-363][d-363]
 restates. A bundled command face kills per-field claiming, liveness and the
@@ -16338,7 +16340,7 @@ read-side connector.
 **Position.** Evaluating the RHS means running the sweep and then the flow
 against the fresh table, never an incremental `x_deriv`-only re-evaluation.
 
-**Spec.** [§5.3][s5-3], [§10.3][s10-3]
+**Sections.** [§5.3][s5-3], [§10.3][s10-3]
 
 **Rationale.** The flow reads the published table ([D-015][d-015]), so `x_deriv` at a
 new state needs the stage functions run at that state first. A held table
@@ -16370,7 +16372,7 @@ that very state.
   operating point, stay legal and are the component author's business.
   [D-005][d-005]'s rejection covers loops among components.
 
-**Spec.** [§5.5][s5-5], [§13.7][s13-7], [§13.8][s13-8]
+**Sections.** [§5.5][s5-5], [§13.7][s13-7], [§13.8][s13-8]
 
 **Rationale.** [§5.5][s5-5] and [§13.7][s13-7] each stated the caveat citing only the other,
 and [D-312][d-312] settles the delay's spelling, not its semantics. The caveat is the
@@ -16405,7 +16407,7 @@ models.
 - A model clean under the CI `T = Dual` sweep is in practice traceable,
   because both tracer modes ride the same `T <: Real` genericity as `Dual`.
 
-**Spec.** [§13.8][s13-8]
+**Sections.** [§13.8][s13-8]
 
 **Rationale.** [D-012][d-012]'s Position names the two modes and nothing of their
 semantics, and [D-245][d-245]'s Rejected list leans on "the sampled miss [§13.8][s13-8]
@@ -16430,7 +16432,7 @@ included.
 the build reads which stages exist from method existence, never by
 evaluating.
 
-**Spec.** [§8.2][s8-2]
+**Sections.** [§8.2][s8-2]
 
 **Rationale.** This restates what a superseded Position recorded. [D-165][d-165]'s
 Position said that stages are discovered by method existence, and [D-194][d-194]
@@ -16458,7 +16460,7 @@ recorded residual for optional features does not reach the output stages.
 - The opposite crossing direction is a second event with the negated
   guard.
 
-**Spec.** [§2.3][s2-3]
+**Sections.** [§2.3][s2-3]
 
 **Rationale.** Each bullet restates what an existing entry recorded
 outside its Position. The time and state events were recorded in [D-220][d-220]'s
@@ -16491,7 +16493,7 @@ fixed here.
   hand-roll the tick scheduler and forfeit the harmonic grid and the
   discrete-bundle `Δt`.
 
-**Spec.** [§3.1][s3-1], [§3.2][s3-2], [§3.4][s3-4], [§8.6][s8-6]
+**Sections.** [§3.1][s3-1], [§3.2][s3-2], [§3.4][s3-4], [§8.6][s8-6]
 
 **Rationale.** Each bullet restates what an existing entry recorded
 outside its Position. The reset maps were recorded in [D-003][d-003]'s Rejected
@@ -16531,7 +16533,7 @@ Annotation (2026-12-14): amended by [D-518][d-518]. The bullet on bulk-data
 components falls with bulk handles, and resource injection is adopted for
 frozen data.
 
-**Spec.** [§4.1][s4-1], [§4.2][s4-2], [§4.3][s4-3], [§4.4][s4-4], [§8.2][s8-2], [§8.3][s8-3]
+**Sections.** [§4.1][s4-1], [§4.2][s4-2], [§4.3][s4-3], [§4.4][s4-4], [§8.2][s8-2], [§8.3][s8-3]
 
 **Rationale.** Each bullet restates what an existing entry recorded
 outside its Position. The freshness was recorded in [D-004][d-004]'s Rejected list,
@@ -16550,7 +16552,7 @@ bulk-data obligation was recorded in [D-139][d-139]'s Rationale.
 handle is isbits. A handle that references bulk data enters the rig through a
 constant source holding it, never as a root input ([§4.4][s4-4], [§14.9][s14-9], [D-237][d-237]).
 
-**Spec.** [§4.4][s4-4], [§8.2][s8-2], [§13.7][s13-7], [§14.1][s14-1], [§14.9][s14-9]
+**Sections.** [§4.4][s4-4], [§8.2][s8-2], [§13.7][s13-7], [§14.1][s14-1], [§14.9][s14-9]
 
 **Rationale.** Root inputs are a run's primary data, the one part of the
 signal table no sweep recomputes. The trace header holds them as values, and
@@ -16600,7 +16602,7 @@ that reads an input fed, directly or through other components, by continuous
 state or by time can cross inside a step, and boundary detection observes
 that crossing at grid resolution ([§2.3][s2-3], [§10.4][s10-4], [D-290][d-290]).
 
-**Spec.** [§2.3][s2-3], [§10.4][s10-4]
+**Sections.** [§2.3][s2-3], [§10.4][s10-4]
 
 **Rationale.** [D-290][d-290]'s first bullet held a guard over `u` and `m` alone to be
 piecewise constant within a frame, because `u` changes only at the frame-top
@@ -16634,7 +16636,7 @@ named non-localized since [D-448][d-448]. The narrowing stands as stated.
 a device with no `loop` method (`DeviceContractMismatch`, [D-216][d-216]). `init!`,
 `shutdown!` and `unblock!` are optional, each with a no-op default.
 
-**Spec.** [§11.6][s11-6], [§12.4][s12-4]
+**Sections.** [§11.6][s11-6], [§12.4][s12-4]
 
 **Rationale.** A device with no OS resources has nothing to acquire or
 release, so a mandatory `init!` or `shutdown!` would only force empty
@@ -16656,7 +16658,7 @@ amends [D-102][d-102]'s contract list.
 First-boundary synchronization is [§12.3][s12-3]'s counter-plus-condition predicate
 wait.
 
-**Spec.** [§11.1][s11-1]
+**Sections.** [§11.1][s11-1]
 
 **Rationale.** This restates a clause of [D-093][d-093]'s Rationale, the one on the
 start gate, which [D-093][d-093]'s Position does not state. That Position rules that
@@ -16688,7 +16690,7 @@ decides nothing new.
   the trace header's deployment block, and replay neither records nor
   compares it.
 
-**Spec.** [§11.2][s11-2]
+**Sections.** [§11.2][s11-2]
 
 **Rationale.** Each bullet restates what [D-137][d-137]'s Rationale recorded outside
 its Position, from "A count, not a memory budget" to the view policy. [D-137][d-137]'s
@@ -16733,7 +16735,7 @@ fewer. The rulings stand.
   which [Appendix C][sC]'s closed kind set licenses.
 - Nothing on a quiet frame scales with diagnostic activity.
 
-**Spec.** [§11.8][s11-8], [§13.2][s13-2]
+**Sections.** [§11.8][s11-8], [§13.2][s13-2]
 
 **Rationale.** Each bullet restates what an existing entry recorded outside
 its Position. The first six were recorded in [D-136][d-136]'s Rationale, and the
@@ -16770,7 +16772,7 @@ the terminal account at the final frame top. The entry decides nothing new.
 - A widget is live iff its port's feed chain terminates in a root input
   inside the GUI's own claim.
 
-**Spec.** [§11.3][s11-3], [§11.4][s11-4], [§11.6][s11-6], [§11.7][s11-7]
+**Sections.** [§11.3][s11-3], [§11.4][s11-4], [§11.6][s11-6], [§11.7][s11-7]
 
 **Rationale.** Each bullet restates what [D-174][d-174]'s Rationale recorded outside
 its Position. The first two restate its first paragraph, the third its
@@ -16804,7 +16806,7 @@ decides nothing new.
   degenerate. The maximal surface still requires the explicit `is_greedy`
   declaration.
 
-**Spec.** [§11.6][s11-6]
+**Sections.** [§11.6][s11-6]
 
 **Rationale.** Each bullet restates what [D-177][d-177]'s Rationale recorded outside
 its Position. The first restates its conformance check, from "a
@@ -16825,7 +16827,7 @@ decides nothing new.
 close only what is open, the same defensiveness the crash path already
 demands. The obligation is taught ([§11.6][s11-6], [Appendix A][sA]).
 
-**Spec.** [§11.6][s11-6], [§12.4][s12-4]
+**Sections.** [§11.6][s11-6], [§12.4][s12-4]
 
 **Rationale.** This restates the taught obligation [D-138][d-138]'s Rationale records
 outside its Position. It follows from the bracket that Position rules. A
@@ -16847,7 +16849,7 @@ decides nothing new.
   interruptible blocking, are taught ([Appendix A][sA]) and diagnosed
   (`DeviceJoinTimeout`, a stale heartbeat), never forced.
 
-**Spec.** [§11.6][s11-6], [§12.4][s12-4]
+**Sections.** [§11.6][s11-6], [§12.4][s12-4]
 
 **Rationale.** Each bullet restates a clause of [D-102][d-102]'s Rationale that its
 Position does not state. [D-030][d-030]'s Position names the predecessor's
@@ -16872,7 +16874,7 @@ Position does not state. [D-030][d-030]'s Position names the predecessor's
 - The drain is fully compilable against the frozen roster. The
   specialization is an implementation freedom, not an obligation.
 
-**Spec.** [§11.3][s11-3], [§11.4][s11-4], [§11.6][s11-6], [§12.2][s12-2], [§12.4][s12-4]
+**Sections.** [§11.3][s11-3], [§11.4][s11-4], [§11.6][s11-6], [§12.2][s12-2], [§12.4][s12-4]
 
 **Rationale.** Each bullet restates a clause of [D-106][d-106]'s Rationale that its
 Position does not state. The first reverses [D-087][d-087]'s zombie-claims rejection,
@@ -16897,7 +16899,7 @@ its affinity check.
   (`AlreadyAttached`, rebinding being `detach!` then `attach!`), then claims
   (`ClaimConflict`, always between distinct devices).
 
-**Spec.** [§11.3][s11-3]
+**Sections.** [§11.3][s11-3]
 
 **Rationale.** This restates the identity and admission halves of [D-109][d-109]'s
 Position. [D-310][d-310] superseded [D-109][d-109], and its Rationale records that these
@@ -16920,7 +16922,7 @@ so admission has two parts. The entry decides nothing new.
 **Position.** The services own root-input initial values. Neither export
 entries nor face declarations carry root-input defaults.
 
-**Spec.** [§11.3][s11-3], [§14.6][s14-6]
+**Sections.** [§11.3][s11-3], [§14.6][s14-6]
 
 **Rationale.** This restates the reasons of two rejections that no Position
 states. [D-047][d-047]'s Rejected list refuses initial values as export-entry
@@ -16944,7 +16946,7 @@ says root input. The entry decides nothing new.
 snapshot. That snapshot is the boundary-zero snapshot under `init!`, and the
 snapshot `restore!` or `replay!` publishes as it builds the run.
 
-**Spec.** [§11.2][s11-2]
+**Sections.** [§11.2][s11-2]
 
 **Rationale.** [D-137][d-137]'s Rationale names the boundary-zero and terminal
 snapshots as the log's endpoints, and [D-368][d-368] restates them. Neither names the
@@ -16964,7 +16966,7 @@ behind them.
 will write, so a device whose write set depends on its data claims its
 binding's whole enumerated set.
 
-**Spec.** [§11.3][s11-3], [§D.6][sD-6]
+**Sections.** [§11.3][s11-3], [§D.6][sD-6]
 
 **Rationale.** [D-044][d-044]'s Position makes a device's claim set enumerated and
 bounded by its binding. It does not say whether the claim bounds what the
@@ -16985,7 +16987,7 @@ the whole attachment. The owner ratified [§11.3][s11-3]'s sentence as written o
 batches it drains, while which frame a write lands in stays wall-clock
 reality.
 
-**Spec.** [§11.4][s11-4]
+**Sections.** [§11.4][s11-4]
 
 **Rationale.** [D-024][d-024]'s Position fixes the drain's mechanics, one
 `atomicswap` per cell in attachment order, and [D-044][d-044]'s exclusivity leaves
@@ -17003,7 +17005,7 @@ rewrite found no entry behind it.
 **Position.** The raw stick levels are a known, accepted loss of the trace,
 so a session cannot be re-run through different conditioning curves.
 
-**Spec.** [§11.4][s11-4]
+**Sections.** [§11.4][s11-4]
 
 **Rationale.** [D-045][d-045]'s Position puts conditioning upstream of the faces, and
 [D-024][d-024]'s makes the trace a record of root-input-level batches. Together they
@@ -17022,7 +17024,7 @@ chapter 11's rewrite found no entry behind it.
 since the same device can be advisory in one deployment and decisive in
 another.
 
-**Spec.** [§11.6][s11-6], [§12.4][s12-4], [§D.6][sD-6]
+**Sections.** [§11.6][s11-6], [§12.4][s12-4], [§D.6][sD-6]
 
 **Rationale.** This restates the reason of a rejection that no Position
 states. [D-138][d-138]'s Rejected list refuses declaring `should_abort` in the device
@@ -17050,7 +17052,7 @@ default. It is still an attachment fact.
   framework never calls them and never checks them, and [Appendix A][sA] teaches
   them.
 
-**Spec.** [§11.6][s11-6], [Appendix A][sA], [§D.6][sD-6]
+**Sections.** [§11.6][s11-6], [Appendix A][sA], [§D.6][sD-6]
 
 **Rationale.** The first bullet is new, ruled by the owner on 2026-10-14.
 [Appendix A][sA] taught it and cited [§11.6][s11-6], which did not state it. One `attach!`
@@ -17097,7 +17099,7 @@ design. Four rulings.
 - The companion `lqr_tracker.md` carries the derivation, the cascade and the
   probe; `pid_anti_windup.md` section 11 carries the axis and the output.
 
-**Spec.** [§13.7][s13-7]
+**Sections.** [§13.7][s13-7]
 
 **Rationale.** The tracker descends from FlightPhysics's `LQR` model, whose
 law transfers unchanged while the mechanisms around it do not: parameters
@@ -17196,7 +17198,7 @@ where [D-383][d-383] named it `saturation`. The hold's input stays `saturation`,
 `DiscreteLimitedIntegrator` keeps publishing its code as `saturation`, since
 it declares no input of that name.
 
-**Spec.** [§8.6][s8-6], [§13.7][s13-7]
+**Sections.** [§8.6][s8-6], [§13.7][s13-7]
 
 **Rationale.** A primitive root's face set is the union of its `u_types` and
 `y_types` keys ([§8.6][s8-6], [D-210][d-210]), so a holding discrete controller declaring the
@@ -17241,7 +17243,7 @@ stage 2 and no store field stands behind it. The name stands.
   the hold alone needs no `Tt`.
 - The keyword `standby` and the parameter `Standby` are retired.
 
-**Spec.** [§13.7][s13-7]
+**Sections.** [§13.7][s13-7]
 
 **Rationale.** The space a controller's integrator lives in has two kinds of
 thing: conditions that arrive from the loop, the path being unable to follow
@@ -17291,7 +17293,7 @@ path, the mode logic and the selected command.
 
 **Position.** No framework task is a thread monopolist.
 
-**Spec.** [§12.2][s12-2]
+**Sections.** [§12.2][s12-2]
 
 **Rationale.** This restates the first ground of [D-027][d-027]'s rejection of a hard
 `nthreads` error, "no framework thread monopolist", which its Position does
@@ -17307,7 +17309,7 @@ a ruling, and [D-027][d-027]'s Rejected list keeps it. The entry decides nothing
 **Position.** An error is reproduced by trace replay, not by resurrecting the
 errored simulation.
 
-**Spec.** [§12.6][s12-6], [§13.6][s13-6]
+**Sections.** [§12.6][s12-6], [§13.6][s13-6]
 
 **Rationale.** This restates the reason in [D-059][d-059]'s Rejected list for refusing
 resumable-after-error simulations, which its Position does not state: the
@@ -17333,7 +17335,7 @@ nothing new.
 - `stopped → init! → run!` is supported, and attachments persist across it
   as roster entries, orthogonal to the run lifecycle.
 
-**Spec.** [§12.6][s12-6]
+**Sections.** [§12.6][s12-6]
 
 **Rationale.** Each bullet restates a clause of [D-088][d-088]'s Rationale that its
 Position does not state. The source's `stop_on` is the stop requests since
@@ -17359,7 +17361,7 @@ Annotation (2026-12-27): amended by [D-580][d-580]. `step!(sim; steps)` counts s
 - A stepping session is deviceless by construction: `attach!` only
   registers, and tasks appear at the next `run!`.
 
-**Spec.** [§12.4][s12-4], [§12.6][s12-6], [§13.4][s13-4]
+**Sections.** [§12.4][s12-4], [§12.6][s12-6], [§13.4][s13-4]
 
 **Rationale.** Each bullet restates a clause of [D-093][d-093]'s Rationale that its
 Position does not state. The source's `should_close` is the loop body's
@@ -17383,7 +17385,7 @@ calls, and a stepping session keeps the roster its door found.
 - An inspection accessor returning the immutable snapshot is not the public
   closure-evaluation API whose cost [§13.5][s13-5] rejects.
 
-**Spec.** [§12.6][s12-6]
+**Sections.** [§12.6][s12-6]
 
 **Rationale.** The first two bullets restate [D-096][d-096]'s Rationale and the third
 a clause of its Rejected list, none of which its Position states. The entry
@@ -17411,7 +17413,7 @@ covers the duration.
   what-if replay, which promises determinism, and reproduction only against
   the identical build.
 
-**Spec.** [§12.7][s12-7]
+**Sections.** [§12.7][s12-7]
 
 **Rationale.** Each bullet restates a clause of [D-101][d-101]'s Rationale that its
 Position does not state, in current terms. The Rationale's header taken
@@ -17437,7 +17439,7 @@ its frame comes, and is then applied as a live one is.
 
 **Position.** The thread budget is never re-checked per attach.
 
-**Spec.** [§12.2][s12-2]
+**Sections.** [§12.2][s12-2]
 
 **Rationale.** This restates a clause of [D-106][d-106]'s Rejected list, which its
 Position does not state: the per-attach thread-budget re-checks fell with
@@ -17457,7 +17459,7 @@ states it. The entry decides nothing new.
 **Position.** A termination the recorded run reached through a stop request
 reproduces itself under replay.
 
-**Spec.** [§12.7][s12-7]
+**Sections.** [§12.7][s12-7]
 
 **Rationale.** This restates a reason in [D-127][d-127]'s Rejected list, which its
 Position does not state. The source's `stop_on` termination is a stop
@@ -17484,7 +17486,7 @@ request's since [D-316][d-316]. The entry decides nothing new.
   the framework flips nothing process-global, and unattended runs rely on
   `t_end` and stop requests.
 
-**Spec.** [§12.4][s12-4]
+**Sections.** [§12.4][s12-4]
 
 **Rationale.** Each bullet restates a clause of [D-132][d-132]'s Rationale that its
 Position does not state. [D-294][d-294]'s Position names the unmask points. The
@@ -17516,7 +17518,7 @@ on Windows opts its process out of a power rule by [D-586][d-586].
 advisory, never a kill trigger, and must tolerate a device legitimately
 parked in a blocking read.
 
-**Spec.** [§12.2][s12-2]
+**Sections.** [§12.2][s12-2]
 
 **Rationale.** This restates a clause of [D-133][d-133]'s Rationale that its Position
 does not state. The Position fixes the 2 s threshold. The other [D-133][d-133]
@@ -17549,7 +17551,7 @@ nothing new.
   started, through the ordinary [§12.4][s12-4] tail, the termination record naming
   the source.
 
-**Spec.** [§12.4][s12-4]
+**Sections.** [§12.4][s12-4]
 
 **Rationale.** Each bullet restates a clause of [D-138][d-138]'s Rationale that its
 Position does not state, read at the run's start as its 2026-10-15
@@ -17576,7 +17578,7 @@ set by default, and the run's source is `DeviceDeparted`.
 
 **Position.** The simulation's run field is never `nothing`.
 
-**Spec.** [§12.6][s12-6]
+**Sections.** [§12.6][s12-6]
 
 **Rationale.** This restates what [D-255][d-255]'s Rationale and Rejected list
 record and its Position does not state. The source's `Control.lifecycle` is
@@ -17601,7 +17603,7 @@ record and its Position does not state. The source's `Control.lifecycle` is
   until the next `init!`, `restore!` or `replay!`.
 - The stop word is cleared at a run's start.
 
-**Spec.** [§12.1][s12-1], [§12.4][s12-4], [§13.4][s13-4]
+**Sections.** [§12.1][s12-1], [§12.4][s12-4], [§13.4][s13-4]
 
 **Rationale.** The first two bullets restate [D-268][d-268]'s annotations of
 2026-09-26, the second as its annotation of 2026-10-15 reads it. The third
@@ -17626,7 +17628,7 @@ throw that cuts a frame is that frame's failure, wrapped and ending the run
 - A long run is seekable: a checkpoint at boundary `k` plus the batches from
   frame `k+1`.
 
-**Spec.** [§12.7][s12-7]
+**Sections.** [§12.7][s12-7]
 
 **Rationale.** Each bullet restates a clause of [D-274][d-274]'s Rationale that its
 Position does not state. Its Position has replay restore the header and run
@@ -17643,7 +17645,7 @@ new.
 real-time deployments is a guarded addition, unbuilt. Until it is built,
 every session uses task-yielding `sleep` ([D-027][d-027]).
 
-**Spec.** [§12.2][s12-2]
+**Sections.** [§12.2][s12-2]
 
 **Rationale.** [D-027][d-027] rejects `systemsleep` because it turns the pacer's wait
 slot into dead time and makes the periphery correct only when every device
@@ -17664,7 +17666,7 @@ terms, and the log's entry did not carry it. The entry decides nothing new.
 **Position.** The thread budget is tight when `Threads.nthreads()` is less
 than the run's roster plus one.
 
-**Spec.** [§12.2][s12-2], [§13.2][s13-2]
+**Sections.** [§12.2][s12-2], [§13.2][s13-2]
 
 **Rationale.** Every rostered device is a task, and the calling task hosts
 the loop ([D-310][d-310]), so a run occupies one task more than its roster. A session
@@ -17685,7 +17687,7 @@ loop is in the interactive pool, which `Threads.nthreads()` leaves out.
 raise, the framework wrapper treats the raise as shutdown and reports no
 `DeviceCrash`.
 
-**Spec.** [§11.6][s11-6], [§12.4][s12-4]
+**Sections.** [§11.6][s11-6], [§12.4][s12-4]
 
 **Rationale.** Closing the device's own resource is how [D-030][d-030]'s tail unblocks
 a blocking call, so the raise that follows is the expected exit. Reporting it
@@ -17710,7 +17712,7 @@ not carry it. The entry decides nothing new.
 **Position.** Each device task's `last_seen` is read off the [§12.3][s12-3] counter
 at spawn, on the calling task, before the task starts.
 
-**Spec.** [§12.3][s12-3], [§12.4][s12-4]
+**Sections.** [§12.3][s12-3], [§12.4][s12-4]
 
 **Rationale.** The counter is never reset ([D-230][d-230]), so a handle that served an
 earlier run holds a `last_seen` behind it. Read at spawn, a task's first
@@ -17740,7 +17742,7 @@ to the simulation as it stands and restores nothing.
   and publishes one snapshot.
 - The entry pass's validation runs under both forms of `replay!`.
 
-**Spec.** [§12.6][s12-6], [§12.7][s12-7]
+**Sections.** [§12.6][s12-6], [§12.7][s12-7]
 
 **Rationale.** [§12.7][s12-7] records what the form serves. One use is the what-if of
 a modified model, `init!` under the authored condition and then the
@@ -17773,7 +17775,7 @@ its refusals as [§12.7][s12-7] and the code state them, and decides nothing new
 - The rename applies forward: the spec, its companions and the code sweep,
   and the log keeps its day's vocabulary ([D-064][d-064], [D-065][d-065], [D-204][d-204]).
 
-**Spec.** [§14.2][s14-2], [§14.6][s14-6], [Appendix B][sB], [Appendix D][sD]
+**Sections.** [§14.2][s14-2], [§14.6][s14-6], [Appendix B][sB], [Appendix D][sD]
 
 **Rationale.** The composed form is what every user writes first, and
 `at("plant", set(x = …))` teaches the algebra by itself, where first, then
@@ -17832,7 +17834,7 @@ use ([§11.2][s11-2], [§13.1][s13-1], [§14.4][s14-4]). The bundled rulings:
 - A read refusal at attach carries the read's label and not the device. The
   `attach!` call names the device and the binding (amends [D-216][d-216]).
 
-**Spec.** [§11.2][s11-2], [§11.6][s11-6], [§13.3][s13-3], [§13.5][s13-5], [§14.4][s14-4], [§14.7][s14-7], [§14.8][s14-8], [§14.10][s14-10], [Appendix C][sC]
+**Sections.** [§11.2][s11-2], [§11.6][s11-6], [§13.3][s13-3], [§13.5][s13-5], [§14.4][s14-4], [§14.7][s14-7], [§14.8][s14-8], [§14.10][s14-10], [Appendix C][sC]
 
 **Rationale.** The family is closed, one address space for every reader of
 the model, and it splits by source and not by client ([§14.4][s14-4]). Attach
@@ -17904,7 +17906,7 @@ boundary ordinals ([§11.2][s11-2], [Appendix B][sB]). The bundled rulings:
 - The names `series` and `Series` are provisional until the export audit
   ([D-226][d-226]).
 
-**Spec.** [§11.2][s11-2], [§13.3][s13-3], [§14.4][s14-4], [Appendix B][sB]
+**Sections.** [§11.2][s11-2], [§13.3][s13-3], [§14.4][s14-4], [Appendix B][sB]
 
 **Rationale.** The log is a vector of snapshots, and a comprehension over
 `port(snapshot, path, name)` extracts a signal. Three things made that less
@@ -17985,7 +17987,7 @@ label set.
 previous snapshot to final and rejoins the ordinary tail. No torn final
 snapshot is published.
 
-**Spec.** [§13.6][s13-6]
+**Sections.** [§13.6][s13-6]
 
 **Rationale.** This restates the ground of [D-030][d-030]'s rejection of a mid-frame
 abort, "torn final snapshot; consumers observe un-swept state", which its
@@ -18005,7 +18007,7 @@ sim task, and no entry carried them. The entry decides nothing new.
 the contract, while inspection observation sees everything, [§6.1][s6-1]'s knowledge
 rule applied to reads.
 
-**Spec.** [§13.5][s13-5], [§14.1][s14-1]
+**Sections.** [§13.5][s13-5], [§14.1][s14-1]
 
 **Rationale.** This restates the ground of [D-060][d-060]'s rejection of observation
 by path, which its Position does not state. [D-083][d-083]'s Position states the
@@ -18028,7 +18030,7 @@ wires to an abstract face ([D-120][d-120]) is typically a `Constant` holding the
 handle, the block's first shipped instance. Bespoke stubs stay ordinary
 components wherever the double must compute something.
 
-**Spec.** [§13.7][s13-7]
+**Sections.** [§13.7][s13-7]
 
 **Rationale.** This restates the rig-stub clause of [D-143][d-143]'s Rationale, which
 its Position does not state. That Position spells the block's other use, the
@@ -18048,7 +18050,7 @@ state nor a walking input, only on instance data and a mode, declares
 blocks. `UnitDelay` stays plain, because the discrete tier pins wholesale
 ([D-263][d-263]).
 
-**Spec.** [§13.7][s13-7]
+**Sections.** [§13.7][s13-7]
 
 **Rationale.** This restates [D-312][d-312]'s annotation of 2026-10-06, which its
 Position does not state. That Position pins `Constant` alone. The
@@ -18066,7 +18068,7 @@ form is the more connectable one. The entry decides nothing new.
 stop-request mechanism. The reason string is what tells a reader which, and
 the framework never will.
 
-**Spec.** [§13.5][s13-5]
+**Sections.** [§13.5][s13-5]
 
 **Rationale.** This restates a clause of [D-316][d-316]'s Rationale, which its
 Position does not state. That Position makes `stop_reason` an optional
@@ -18091,7 +18093,7 @@ Position and is not restated. The entry decides nothing new.
 - A `t_end` that is not a non-negative real is refused as `ArgumentInvalid`,
   reason `:range`, before the ignore list is read.
 
-**Spec.** [§13.5][s13-5], [§14.5][s14-5]
+**Sections.** [§13.5][s13-5], [§14.5][s14-5]
 
 **Rationale.** Both bullets record what the code does and [§13.5][s13-5] states.
 `_advance!` in `src/sim.jl` calls `_stop_hit` on the latest snapshot before
@@ -18132,7 +18134,7 @@ bindings and log extraction. The bundled rulings:
 
 This amends [D-061][d-061], [D-125][d-125] and [D-130][d-130].
 
-**Spec.** [§6.1][s6-1], [§11.2][s11-2], [§13.3][s13-3], [§14.2][s14-2], [§14.4][s14-4], [§14.7][s14-7], [Appendix C][sC]
+**Sections.** [§6.1][s6-1], [§11.2][s11-2], [§13.3][s13-3], [§14.2][s14-2], [§14.4][s14-4], [§14.7][s14-7], [Appendix C][sC]
 
 **Rationale.** The refusal priced a hazard it did not prevent. The hazard
 [D-125][d-125] names is semantic drift under same-path, same-type substitution: a
@@ -18194,7 +18196,7 @@ Annotation (2026-11-30): `get_face` is spelled `get_output_face` since [D-487][d
 **Position.** A `ServiceLifecycle` carries the operation refused, the current
 status and the statuses that admit the operation.
 
-**Spec.** [§14][s14]
+**Sections.** [§14][s14]
 
 **Rationale.** This restates [D-108][d-108]'s Rationale, "one kind `ServiceLifecycle`
 (operation, current status, legal statuses)", which no Position carries.
@@ -18220,7 +18222,7 @@ new mechanism. The handle comes by one of two routes.
 - In a rig where an isbits handle is itself a root-input value ([D-364][d-364]), the
   condition holds the value the `baseline` wrote there.
 
-**Spec.** [§14.1][s14-1]
+**Sections.** [§14.1][s14-1]
 
 **Rationale.** This restates [D-139][d-139]'s Rationale, "[§14.1][s14-1]'s caller-computable
 escape is extended to cover environment queries", with the two routes it
@@ -18240,7 +18242,7 @@ records, promoting the eliminated state coordinates to decision variables, is
 through the user parameter record, and the problem receives the environment
 and never writes it.
 
-**Spec.** [§14.9][s14-9]
+**Sections.** [§14.9][s14-9]
 
 **Rationale.** This restates [D-139][d-139]'s Rationale, "Trim problems never author
 the environment", which no Position carries. The same passage gives the
@@ -18267,7 +18269,7 @@ parsed.
 - The path selectors parse the head as before, a field name being an
   identifier.
 
-**Spec.** [§14.4][s14-4]
+**Sections.** [§14.4][s14-4]
 
 **Rationale.** This restates [D-276][d-276]'s annotations of 2026-09-30 and 2026-10-01
 on its first bullet, which no Position carries. A face name may contain a dot
@@ -18300,7 +18302,7 @@ Annotation (2026-11-30): `get_input` and `get_face` are spelled `get_input_face`
 - A root input read by a discrete consumer is unseedable by tier, and its
   refusal names the tier rather than an entry to promote.
 
-**Spec.** [§14.10][s14-10]
+**Sections.** [§14.10][s14-10]
 
 **Rationale.** Each bullet restates a ruling of [D-272][d-272]'s annotation of
 2026-09-28, which no Position carries. A second seed at a site overwrites the
@@ -18322,7 +18324,7 @@ new.
 **Position.** `linearize` admits `t0` only beside `about`. A `t0` passed
 without `about` is refused as `ArgumentInvalid` rather than silently ignored.
 
-**Spec.** [§14.10][s14-10]
+**Sections.** [§14.10][s14-10]
 
 **Rationale.** This restates the third ruling of [D-272][d-272]'s annotation of
 2026-09-28, which no Position carries. [D-272][d-272]'s fourth bullet and [D-319][d-319] place
@@ -18348,7 +18350,7 @@ language is the service's, per backend family.
   by its tolerance, minimizing $\sum_i (r_i/\mathit{tol}_i)^2$ at
   `stopval = 1`.
 
-**Spec.** [§14.8][s14-8]
+**Sections.** [§14.8][s14-8]
 
 **Rationale.** This restates [D-150][d-150]'s Rationale, "The tolerance translation
 into each backend's stopping language is the service's too, per backend
@@ -18376,7 +18378,7 @@ authority. The entry decides nothing new.
 - A tolerance or check tolerance that is not finite and positive is reason
   `:nonpositive_tolerance`, with the field, the key and the value in hand.
 
-**Spec.** [§14.8][s14-8]
+**Sections.** [§14.8][s14-8]
 
 **Rationale.** No entry records either reason. Both were named in the kind in
 `415ed0b`, `src/trim.jl`'s checks have raised them since `3408028`, and the
@@ -18403,7 +18405,7 @@ reasons as [§14.8][s14-8] and the code state them, and decides nothing new.
 - A prefix string that differs at a node is reason `:prefix`, with the node
   position and both strings.
 
-**Spec.** [§14.4][s14-4]
+**Sections.** [§14.4][s14-4]
 
 **Rationale.** [D-066][d-066]'s Position rules the check, "shape check via tree type +
 literal `===` sweep", and no entry names its kind or reasons. The code raises
@@ -18426,7 +18428,7 @@ exactly `Float64`. Resolution refuses any other seeded address as
   `:unseedable`.
 - A leaf that is not a real scalar is reason `:vector_tap`, as in every list.
 
-**Spec.** [§14.10][s14-10]
+**Sections.** [§14.10][s14-10]
 
 **Rationale.** The code checks the limits in `_check_seedable`
 (`src/linearize.jl`), and the suite cites "[§14.10][s14-10], [D-036][d-036], [D-276][d-276]" for them.
@@ -18450,7 +18452,7 @@ new.
 **Position.** On a `Model`, `init!`, `trim!` and `linearize` with an explicit
 `about` take no status gate. Each is legal at any status of the model.
 
-**Spec.** [§14][s14]
+**Sections.** [§14][s14]
 
 **Rationale.** No Position states it. [D-319][d-319]'s second bullet says it of
 `restore!` alone, and its fifth puts the default `linearize` behind a
@@ -18476,7 +18478,7 @@ flag day.
 - A feedthrough-graph lint, where a frozen output fed by participating inputs
   names the severed coupling.
 
-**Spec.** [§14.10][s14-10]
+**Sections.** [§14.10][s14-10]
 
 **Rationale.** Section 16.10 of the design text at `f990b63` recorded
 declarative non-participation as not built, its vocabulary additive with no
@@ -18504,7 +18506,7 @@ carried it. The entry decides nothing new.
 component feeds, as `ConditionResolution` with reason `:internally_wired` and
 the producer in hand.
 
-**Spec.** [§14.2][s14-2], [§14.9][s14-9]
+**Sections.** [§14.2][s14-2], [§14.9][s14-9]
 
 **Rationale.** Section 16.2 of the design text at `2ee101a`, which settled
 [D-065][d-065], stated the ruling. Resolution "walks the export chain to the root slot
@@ -18529,7 +18531,7 @@ value into the seeded half through [§14.3][s14-3]'s converter, the type's ordin
 refused as `ConditionResolution` with reason `:unconvertible`, its origin the
 checkpoint, every such root input in one throw before the first evaluation.
 
-**Spec.** [§14.3][s14-3], [§14.10][s14-10], [Appendix C][sC]
+**Sections.** [§14.3][s14-3], [§14.10][s14-10], [Appendix C][sC]
 
 **Rationale.** The condition path already converts an authored value to the
 seeded cell's type and refuses one that does not convert ([D-065][d-065], [D-148][d-148]). The
@@ -18578,7 +18580,7 @@ with the clock on a frame top.
   base, run-history dependence breaking the header, is met because the header
   is taken after the overlay settles.
 
-**Spec.** [§11.5][s11-5], [§12.6][s12-6], [§13.4][s13-4], [§14][s14], [§14.1][s14-1], [Appendix B][sB]
+**Sections.** [§11.5][s11-5], [§12.6][s12-6], [§13.4][s13-4], [§14][s14], [§14.1][s14-1], [Appendix B][sB]
 
 **Rationale.** Fly a while, stop, change a few states, continue had no door. A
 condition went only through `init!`, so a user copied a store off the stopped
@@ -18656,7 +18658,7 @@ Annotation (2026-12-27): amended by [D-581][d-581]. `overlay!` is legal wherever
 [§14.5][s14-5] gives the init-service entry points. `linearize(sim, taps; about =
 condition)` places its operating point at `t₀ = 0.0`.
 
-**Spec.** [§14.10][s14-10], [Appendix B][sB]
+**Sections.** [§14.10][s14-10], [Appendix B][sB]
 
 **Rationale.** [D-272][d-272] and [D-420][d-420] place `t0` beside `about` and state no
 default, while [D-110][d-110] gives `init!` and `trim!`'s commit one default for the
@@ -18690,7 +18692,7 @@ policy is collected, scoped to the unit ([§13.2][s13-2]). The units:
 A user-code exception still aborts the phase alone, and so does a return
 that is not a NamedTuple, the premise every other clause reads ([§13.1][s13-1]).
 
-**Spec.** [§13.1][s13-1], [Appendix C][sC]
+**Sections.** [§13.1][s13-1], [Appendix C][sC]
 
 **Rationale.** [D-229][d-229] ruled that a structural failure "throws at once and
 alone" and that the probe chain fails fast. Its argument is that no later
@@ -18761,7 +18763,7 @@ bundled rulings:
   consumes it ([§13.2][s13-2]).
 - The name is provisional until the export audit ([D-226][d-226]).
 
-**Spec.** [§9.2][s9-2], [§13.2][s13-2], [§13.9][s13-9], [Appendix B][sB]
+**Sections.** [§9.2][s9-2], [§13.2][s13-2], [§13.9][s13-9], [Appendix B][sB]
 
 **Rationale.** The inspector's design record (`RedstoneInspector.jl/design/`) settled
 on 2026-09-28 that the core renders descriptors itself, extending [D-257][d-257]'s
@@ -18906,7 +18908,7 @@ declaration that is not a concrete type, and that no earlier row matches, is
 `abstract`. A function type, a concrete type that is not isbits and an
 isbits type with no leaf are `refused`.
 
-**Spec.** [§13.9][s13-9]
+**Sections.** [§13.9][s13-9]
 
 **Rationale.** The prototype of increment 81 met each case in the fixtures
 and the rendering spike met the first and the last on the longitudinal
@@ -19005,7 +19007,7 @@ drawing needs, never as its payload ([§13.2][s13-2], [§13.9][s13-9]). The bund
 - No version bump: the additions join version one's shape while the package
   is unreleased, as [D-433][d-433]'s annotation did for `alias` and `name`.
 
-**Spec.** [§13.2][s13-2], [§13.9][s13-9]
+**Sections.** [§13.2][s13-2], [§13.9][s13-9]
 
 **Rationale.** The grammar record's overlay
 (`RedstoneInspector.jl/design/visual_grammar.md`, answer 8) names what it draws from a
@@ -19081,7 +19083,7 @@ The bundled rulings:
   ruling's, with the one-segment wiring endpoint and the descriptor bump it
   needs ([D-036][d-036], [D-040][d-040], [D-210][d-210], [D-276][d-276]).
 
-**Spec.** [§3.1][s3-1], [§5.2][s5-2], [§7.1][s7-1], [§7.3][s7-3], [§8.2][s8-2], [§9.1][s9-1], [§9.5][s9-5], [§13.5][s13-5], [§13.7][s13-7], [§14.1][s14-1],
+**Sections.** [§3.1][s3-1], [§5.2][s5-2], [§7.1][s7-1], [§7.3][s7-3], [§8.2][s8-2], [§9.1][s9-1], [§9.5][s9-5], [§13.5][s13-5], [§13.7][s13-7], [§14.1][s14-1],
 [§14.3][s14-3], [§14.4][s14-4], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** [D-247][d-247] refused the bare form on three grounds, and two have
@@ -19222,7 +19224,7 @@ component path alone ([§4.3][s4-3], [§5.2][s5-2], [§8.2][s8-2], [§8.6][s8-6]
   spell `StopRequest`, `UnitDelay`, `Constant`, `Freeze` and the `Junction`'s
   output.
 
-**Spec.** [§4.3][s4-3], [§5.2][s5-2], [§6.1][s6-1], [§8.2][s8-2], [§8.6][s8-6], [§8.8][s8-8], [§9.1][s9-1], [§9.3][s9-3], [§9.5][s9-5], [§11.3][s11-3], [§13.3][s13-3],
+**Sections.** [§4.3][s4-3], [§5.2][s5-2], [§6.1][s6-1], [§8.2][s8-2], [§8.6][s8-6], [§8.8][s8-8], [§9.1][s9-1], [§9.3][s9-3], [§9.5][s9-5], [§11.3][s11-3], [§13.3][s13-3],
 [§13.5][s13-5], [§13.7][s13-7], [§13.9][s13-9], [§14.4][s14-4], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** [D-435][d-435] admitted the bare store and left the contracts for a
@@ -19369,7 +19371,7 @@ name sees an ordinary face. The bundled rulings:
   their bare contracts and their stage bodies; only the addresses in the
   inventory and the companions move ([§13.7][s13-7]).
 
-**Spec.** [§4.3][s4-3], [§5.2][s5-2], [§6.1][s6-1], [§8.2][s8-2], [§8.6][s8-6], [§8.8][s8-8], [§9.1][s9-1], [§9.3][s9-3], [§9.5][s9-5], [§11.3][s11-3],
+**Sections.** [§4.3][s4-3], [§5.2][s5-2], [§6.1][s6-1], [§8.2][s8-2], [§8.6][s8-6], [§8.8][s8-8], [§9.1][s9-1], [§9.3][s9-3], [§9.5][s9-5], [§11.3][s11-3],
 [§13.3][s13-3], [§13.5][s13-5], [§13.7][s13-7], [§13.9][s13-9], [§14.2][s14-2], [§14.4][s14-4], [§14.9][s14-9], [Appendix B][sB], [Appendix C][sC],
 [Appendix D][sD]
 
@@ -19490,7 +19492,7 @@ rulings:
   refuses.
 - An assembly face is never bare, and the contracts are [D-437][d-437]'s.
 
-**Spec.** [§3.1][s3-1], [§3.2][s3-2], [§5.2][s5-2], [§7.1][s7-1], [§7.3][s7-3], [§8.2][s8-2], [§9.1][s9-1], [§9.5][s9-5], [§13.7][s13-7], [§14.1][s14-1],
+**Sections.** [§3.1][s3-1], [§3.2][s3-2], [§5.2][s5-2], [§7.1][s7-1], [§7.3][s7-3], [§8.2][s8-2], [§9.1][s9-1], [§9.5][s9-5], [§13.7][s13-7], [§14.1][s14-1],
 [§14.3][s14-3], [§14.4][s14-4], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** [D-435][d-435] made the bare leaf's address the empty name on the
@@ -19547,7 +19549,7 @@ summary entry per field, named by the dotted path `fixed.Kp`, a nested
 as before ([§13.9][s13-9]). Every other inert field keeps [D-432][d-432]'s one entry, an
 empty `NamedTuple` included, so no field goes unlisted.
 
-**Spec.** [§13.9][s13-9]
+**Sections.** [§13.9][s13-9]
 
 **Rationale.** The inspector's detail pane is the one place a reader finds
 a block's parameter values, and a `DiscretePID` keeps its nine gains in
@@ -19590,7 +19592,7 @@ children as the did-you-mean, as the services' path walk does ([§13.3][s13-3],
 - `state` and `modes` return `nothing` at a component with no store of the
   kind.
 
-**Spec.** [§7.3][s7-3], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§7.3][s7-3], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** The docstring audit of 2026-11-04 probed the reads on a bad
 path. `port` threw `KeyError`, `state` and `modes` threw `InternalInvariant`,
@@ -19664,7 +19666,7 @@ of `trim!` and `linearize` are stretches too, with hosts `:trim` and
 `:linearize`, and a throw inside one writes `:built` on its scratch, as a
 door's does on its model.
 
-**Spec.** [§12.4][s12-4], [§12.6][s12-6], [§13.4][s13-4], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§12.4][s12-4], [§12.6][s12-6], [§13.4][s13-4], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** The docstring audit of 2026-11-05 found that an interrupt
 inside RK4's last stage leaves the clock on the frame top, since the stepper
@@ -19762,7 +19764,7 @@ it, the fixed step `h`. The bundled rulings:
   deployment block, the replay comparison, the checkpoint's deployment and
   the `DeploymentInvalid` parameter.
 
-**Spec.** [§9.2][s9-2], [§10.2][s10-2], [§11.5][s11-5], [§12.7][s12-7], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§9.2][s9-2], [§10.2][s10-2], [§11.5][s11-5], [§12.7][s12-7], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** [D-227][d-227] selected by type because no first-cut backend carried a
 parameter, and named the instance form as the extension a parametrized backend
@@ -19830,7 +19832,7 @@ method's step `h`, inside the algorithm value ([D-442][d-442]). The bundled ruli
   `Δt_base`. A step that does not is refused as `DeploymentInvalid` with
   reason `:not_harmonic`, the period it fails named as the parameter.
 
-**Spec.** [§9.2][s9-2], [§10.2][s10-2], [§10.5][s10-5], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§9.2][s9-2], [§10.2][s10-2], [§10.5][s10-5], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** The step and the frame were one object, `tₖ = t₀ + k·h`, and
 the drain, the pacer, the trace, the checkpoints and the tick lattice all
@@ -19896,7 +19898,7 @@ rulings:
   the step sequence the `Float64` model takes, though its discrete tier is
   frozen.
 
-**Spec.** [§2.1][s2-1], [§2.2][s2-2], [§3.2][s3-2], [§9.2][s9-2], [§10.2][s10-2], [§10.5][s10-5], [Appendix C][sC]
+**Sections.** [§2.1][s2-1], [§2.2][s2-2], [§3.2][s3-2], [§9.2][s9-2], [§10.2][s10-2], [§10.5][s10-5], [Appendix C][sC]
 
 **Rationale.** A tick reads the continuous state at its instant, so the
 integrator must land there ([§10.2][s10-2]'s first domain claim). [D-443][d-443] made a
@@ -19960,7 +19962,7 @@ boundary. The bundled rulings:
 - `Δt_base` is refused unless positive and finite, on a premise of its own
   ([D-229][d-229]).
 
-**Spec.** [§2.1][s2-1], [§2.2][s2-2], [§3.2][s3-2], [§6.3][s6-3], [§9.2][s9-2], [§10.1][s10-1], [§10.4][s10-4], [§10.5][s10-5], [§10.6][s10-6], [§12.6][s12-6], [Appendix C][sC]
+**Sections.** [§2.1][s2-1], [§2.2][s2-2], [§3.2][s3-2], [§6.3][s6-3], [§9.2][s9-2], [§10.1][s10-1], [§10.4][s10-4], [§10.5][s10-5], [§10.6][s10-6], [§12.6][s12-6], [Appendix C][sC]
 
 **Rationale.** The frame is the run's exposure to the outside, the base
 ticks are the discrete tier's schedule, and the step is the method's. Tying
@@ -20024,7 +20026,7 @@ tolerance and its budget stay frame quantities. The bundled rulings:
 - `localization_budget` counts the frame's localizations across all its
   steps.
 
-**Spec.** [§2.3][s2-3], [§10.4][s10-4]
+**Sections.** [§2.3][s2-3], [§10.4][s10-4]
 
 **Rationale.** The step varies inside a frame once a due instant splits it,
 and under an adaptive backend it is a controller's proposal. The frame
@@ -20098,7 +20100,7 @@ alone. The bundled rulings:
   input nor the signal table. A hook that writes does so at the frame top and
   reports it.
 
-**Spec.** [§5.3][s5-3], [§10.2][s10-2], [§10.3][s10-3], [Appendix B][sB], [Appendix D][sD]
+**Sections.** [§5.3][s5-3], [§10.2][s10-2], [§10.3][s10-3], [Appendix B][sB], [Appendix D][sD]
 
 **Rationale.** The boundary's last sweep ran at the state, time, modes and
 inputs the next step starts from. Between that sweep and the first stage
@@ -20146,7 +20148,7 @@ non-localized, beside localized for the sign form. The concept does not
 move. The framework checks such a guard for an edge at boundaries only and
 never root-finds it ([D-179][d-179]).
 
-**Spec.** [§2.3][s2-3], [§2.5][s2-5], [§8.2][s8-2], [§10.4][s10-4], [§10.6][s10-6], [§10.7][s10-7], [§12.5][s12-5], [Appendix A][sA],
+**Sections.** [§2.3][s2-3], [§2.5][s2-5], [§8.2][s8-2], [§10.4][s10-4], [§10.6][s10-6], [§10.7][s10-7], [§12.5][s12-5], [Appendix A][sA],
 [Appendix D][sD]
 
 **Rationale.** Both policies detect at boundaries and differ only in
@@ -20191,7 +20193,7 @@ nothing. The bundled rulings:
   inside, and names every component whose due instants fall inside frames.
   No warning is raised when a due instant splits a step.
 
-**Spec.** [§2.1][s2-1], [§2.2][s2-2], [§2.4][s2-4], [§9.2][s9-2], [§10.1][s10-1], [§10.2][s10-2], [§10.4][s10-4], [§10.5][s10-5], [§10.6][s10-6], [§11.5][s11-5],
+**Sections.** [§2.1][s2-1], [§2.2][s2-2], [§2.4][s2-4], [§9.2][s9-2], [§10.1][s10-1], [§10.2][s10-2], [§10.4][s10-4], [§10.5][s10-5], [§10.6][s10-6], [§11.5][s11-5],
 [§12.7][s12-7], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** `RK4(h)` reads as a promise of steps of `h`, which the split
@@ -20279,7 +20281,7 @@ clocks that are equal or out of order. The bundled rulings:
   error.
 - The refusal does not cover `t*` boundaries, which lie on no lattice.
 
-**Spec.** [§2.1][s2-1], [§10.5][s10-5], [§12.6][s12-6], [§14.5][s14-5], [Appendix C][sC]
+**Sections.** [§2.1][s2-1], [§10.5][s10-5], [§12.6][s12-6], [§14.5][s14-5], [Appendix C][sC]
 
 **Rationale.** Every clock the loop writes is rounded from its own formula.
 With `u = 2^-53` and `ε = t − t₀`, a mandatory instant's clock,
@@ -20345,7 +20347,7 @@ was staged for. The bundled rulings:
 - A task abandoned at `join_timeout`, or a harness writer on another task,
   can still stage after the take. That batch waits for the next advance.
 
-**Spec.** [§11.8][s11-8], [§12.7][s12-7]
+**Sections.** [§11.8][s11-8], [§12.7][s12-7]
 
 **Rationale.** [D-101][d-101]'s drain discards a live batch only at a replay frame
 top. A device task stages whenever the scheduler runs it, so its batch can
@@ -20428,7 +20430,7 @@ discontinuity notice. The bundled rulings:
 - `init!` calls `reset_stepper!(stepper)` before boundary zero, and the
   backend puts its carried state back as it was bound.
 
-**Spec.** [§10.2][s10-2], [§10.3][s10-3], [§12.6][s12-6], [§13.4][s13-4], [Appendix B][sB], [Appendix D][sD]
+**Sections.** [§10.2][s10-2], [§10.3][s10-3], [§12.6][s12-6], [§13.4][s13-4], [Appendix B][sB], [Appendix D][sD]
 
 **Rationale.** The backend knows its method and the error of a step. The
 `Model` knows the mandatory instants, the bound, the clock and the
@@ -20570,7 +20572,7 @@ library ships is a library component. The bundled rulings:
   `AbstractAntiWindupController`, `AbstractPID` and `AbstractLQRTracker`.
 - No aliases and no deprecation shims, on [D-220][d-220]'s terms.
 
-**Spec.** [§5.3][s5-3], [§8.2][s8-2], [§9.7][s9-7], [§10.5][s10-5], [§13.5][s13-5], [§13.7][s13-7], [§13.9][s13-9], [§14.2][s14-2], [§14.10][s14-10], [Appendix B][sB],
+**Sections.** [§5.3][s5-3], [§8.2][s8-2], [§9.7][s9-7], [§10.5][s10-5], [§13.5][s13-5], [§13.7][s13-7], [§13.9][s13-9], [§14.2][s14-2], [§14.10][s14-10], [Appendix B][sB],
 [Appendix D][sD]
 
 **Rationale.** The word named a component the standard library ships and
@@ -20618,7 +20620,7 @@ compare those values. The bundled rulings:
   the checkpoint and the trace header hold the `Deployment` as a value in
   memory.
 
-**Spec.** [§2.4][s2-4], [§9.2][s9-2], [§12.7][s12-7], [Appendix C][sC]
+**Sections.** [§2.4][s2-4], [§9.2][s9-2], [§12.7][s12-7], [Appendix C][sC]
 
 **Rationale.** The lattices, the step counts and every coincidence are
 decided on the exact values ([D-445][d-445], [D-449][d-449]), so the exact value is the one
@@ -20675,7 +20677,7 @@ Annotation (2026-12-27): amended by [D-578][d-578]. The deployment holds `h_max`
   distance from the clock to the step's end.
 - `integrate!(model, h)` integrates by the `h` its caller gives.
 
-**Spec.** [§2.2][s2-2], [§10.4][s10-4], [§10.5][s10-5]
+**Sections.** [§2.2][s2-2], [§10.4][s10-4], [§10.5][s10-5]
 
 **Rationale.** Before this entry a model without localized events
 integrated by the exact length of its piece and a model with them by the
@@ -20726,7 +20728,7 @@ the span's exact start plus `i` times its exact step. The bundled rulings:
   unchecked, since the door refuses an origin whose run the integers cannot
   carry ([D-457][d-457]).
 
-**Spec.** [§2.1][s2-1], [§10.4][s10-4], [§10.5][s10-5]
+**Sections.** [§2.1][s2-1], [§10.4][s10-4], [§10.5][s10-5]
 
 **Rationale.** A clock written as `t₀ + k·Float64(Δt_frame)` can sit an ulp
 from the float a user types: at `Δt_frame = 3//10`, frame 3 read
@@ -20780,7 +20782,7 @@ holds from any origin. The bundled rulings:
   and compare it so. Every reader of the origin as a float converts at its
   site.
 
-**Spec.** [§2.1][s2-1], [§10.5][s10-5], [§12.6][s12-6], [§14.5][s14-5], [Appendix B][sB]
+**Sections.** [§2.1][s2-1], [§10.5][s10-5], [§12.6][s12-6], [§14.5][s14-5], [Appendix B][sB]
 
 **Rationale.** An integer or a binary fraction is then what the user meant,
 and `-0.3` or `time()` is its own value, with `-3//10` the spelling of the
@@ -20831,7 +20833,7 @@ refuses an origin only where that leaves no room for one frame.
 - Each clock lies within half an ulp of its instant, and [D-450][d-450]'s bound of
   `2⁵⁰·δ` stands on that error.
 
-**Spec.** [§2.1][s2-1], [§10.5][s10-5]
+**Sections.** [§2.1][s2-1], [§10.5][s10-5]
 
 **Rationale.** [D-456][d-456] built no correctly rounded division past `2⁵³`, on the
 premise that no practical origin reaches those integers. A wall-clock float
@@ -20916,7 +20918,7 @@ at the structure step ([D-185][d-185], [D-454][d-454], [D-457][d-457]). The bund
 - The prime attribution's trial division stops at the divisor `2^20`. A
   cofactor left at or above `2^40` prints as unfactored.
 
-**Spec.** [§8.7][s8-7], [§9.1][s9-1], [§9.2][s9-2], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§8.7][s8-7], [§9.1][s9-1], [§9.2][s9-2], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** Exact time was weighed against floats everywhere and kept.
 The overflow sites predate [D-454][d-454] and [D-457][d-457]. `Period` has held a
@@ -21086,7 +21088,7 @@ one rule, and degrades at the floor rather than refuse. The bundled rulings:
   lifts every proposal to `h_min` and the doors refuse a run whose clock
   cannot resolve it.
 
-**Spec.** [§2.4][s2-4], [§9.2][s9-2], [§10.2][s10-2], [§10.5][s10-5], [§10.7][s10-7], [§11.5][s11-5], [§12.7][s12-7], [Appendix B][sB],
+**Sections.** [§2.4][s2-4], [§9.2][s9-2], [§10.2][s10-2], [§10.5][s10-5], [§10.7][s10-7], [§11.5][s11-5], [§12.7][s12-7], [Appendix B][sB],
 [Appendix C][sC]
 
 **Rationale.** The floor is the `Model`'s because the `Model` must enforce
@@ -21211,7 +21213,7 @@ step control. The bundled rulings:
   stage is evaluated again. The generic cubic Hermite serves as its dense
   output.
 
-**Spec.** [§10.2][s10-2], [§12.6][s12-6], [§14.10][s14-10], [Appendix B][sB]
+**Sections.** [§10.2][s10-2], [§12.6][s12-6], [§14.10][s14-10], [Appendix B][sB]
 
 **Rationale.** The backend brings error control at a low order. It needs no
 interpolant of its own, since the generic cubic Hermite serves any one-step
@@ -21357,7 +21359,7 @@ of one type, `algorithm.reltol` for a tolerance, and the whole value for
 tokens of two types. The walk names `h_min` and `attempt_budget` with the
 other parameters.
 
-**Spec.** [§12.7][s12-7], [Appendix C][sC]
+**Sections.** [§12.7][s12-7], [Appendix C][sC]
 
 **Rationale.** One comparison decides, as [D-254][d-254] has it, so the check stays
 one expression. The walk explains what it refused. A token with fields
@@ -21380,7 +21382,7 @@ whose value does not is named whole, so a refusal is never silent.
 `h_max` as `DeploymentInvalid` `:range`, with `h_max` as its related value,
 under every method.
 
-**Spec.** [§9.2][s9-2], [§10.2][s10-2], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§9.2][s9-2], [§10.2][s10-2], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** [D-460][d-460] reads the floor by count, so over a distance `r` the
 floor's step is `r / ⌊r / h_min⌋`. With `k = ⌊r / h_min⌋ ≥ 1`, the distance
@@ -21426,7 +21428,7 @@ framework prints it.
   `Absolute.T` become `Δt`. `show(::Structure)` heads the anchor table's
   columns `Δtₖ` and `τₖ`. `Period.T` keeps its name.
 
-**Spec.** [§6.3][s6-3], [§9.1][s9-1], [§9.2][s9-2], [Appendix B][sB], [Appendix D][sD]
+**Sections.** [§6.3][s6-3], [§9.1][s9-1], [§9.2][s9-2], [Appendix B][sB], [Appendix D][sD]
 
 **Rationale.** The spec wrote an anchor's period `T` and a component's `Δt`,
 two letters for one kind of quantity, and had no letter for a component's
@@ -21474,7 +21476,7 @@ deployment, by one trial binding.
 Supersedes [D-459][d-459]'s fourth bullet. [D-459][d-459]'s third bullet stands for a base
 tick the caller chose finer than the coarsest one.
 
-**Spec.** [§9.1][s9-1], [§9.2][s9-2], [Appendix C][sC]
+**Sections.** [§9.1][s9-1], [§9.2][s9-2], [Appendix C][sC]
 
 **Rationale.** Three checks of the `Deployment` constructor read the
 structure, and each is least demanding at one point of the caller's choices.
@@ -21579,7 +21581,7 @@ of [D-187][d-187], the report's part of [D-254][d-254]'s third bullet, and [D-26
 keeping `Deployment.grid`. [D-254][d-254]'s third bullet stands for the derivation
 line and `GridUtilization`.
 
-**Spec.** [§9.2][s9-2], [Appendix B][sB], [Appendix D][sD]
+**Sections.** [§9.2][s9-2], [Appendix B][sB], [Appendix D][sD]
 
 **Rationale.** The report is the pool with each entry's leave-one-out
 factor, the coarsest admissible `Δt_base` and the prime attribution. Each
@@ -21686,7 +21688,7 @@ Supersedes the headline of [D-432][d-432]'s third bullet, that version one carri
 what a client draws and explains. The bullet's list of what `structure` and
 `outputs` hold stands, and this entry adds to it.
 
-**Spec.** [§13.9][s13-9]
+**Sections.** [§13.9][s13-9]
 
 **Rationale.** [D-432][d-432] staged the content by what the first client drew. The
 events and the deployment's parameters were left out by that staging and
@@ -21866,7 +21868,7 @@ by the descriptor, each with the consumers that cause it.
 Supersedes [D-433][d-433]'s bullet that a root input's `pinned` is false in version
 one.
 
-**Spec.** [§9.2][s9-2], [§13.7][s13-7], [§13.9][s13-9], [§14.10][s14-10]
+**Sections.** [§9.2][s9-2], [§13.7][s13-7], [§13.9][s13-9], [§14.10][s14-10]
 
 **Rationale.** The field was `false` in every file. The writer read the type
 the wire pass had stripped of its marker ([D-236][d-236]), so the ruling corrects a
@@ -21929,7 +21931,7 @@ Supersedes [D-185][d-185]'s ruling that `Absolute`'s first argument is a
 `Period`/`Hz` quantity, and the acceptance of a `Period` or an `Hz` value by
 the deployment's keywords ([D-283][d-283], [D-459][d-459]) and by `t0` ([D-457][d-457]).
 
-**Spec.** [§8.7][s8-7], [§9.2][s9-2], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§8.7][s8-7], [§9.2][s9-2], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** `Absolute` is the wrapper that names the unit system ([D-185][d-185]),
 so a `Period` inside it named seconds a second time. The period was also the
@@ -21984,7 +21986,7 @@ deployment overlay, recorded in
 is not positive and finite, as a `DeploymentInvalid` with the reason
 `:range`. An infinite tolerance joins the nonpositive one [D-133][d-133] refused.
 
-**Spec.** [§9.2][s9-2]
+**Sections.** [§9.2][s9-2]
 
 **Rationale.** The tolerance is the width the root-finder narrows its bracket
 to ([§10.4][s10-4], [D-446][d-446]). An infinite one names no width. The constructor admitted
@@ -22038,7 +22040,7 @@ tops.
 Amends [D-257][d-257]'s chart for the `Deployment`. [D-257][d-257]'s guard at 100 base ticks
 stands for `show(::Schedule)`. Rules the question [D-466][d-466] left to this rewrite.
 
-**Spec.** [§9.2][s9-2]
+**Sections.** [§9.2][s9-2]
 
 **Rationale.** [D-464][d-464] gave a discrete component's timing its four frames, and
 `show(::Structure)` took the symbols. `show(::Deployment)` still nested the
@@ -22147,7 +22149,7 @@ gives up dispatch on the assembly. [D-062][d-062]'s doctrine binds `Group` as it
 a library component. The assembly declarations, the container rule and
 `transparent_container` stand unchanged.
 
-**Spec.** [§8.5][s8-5], [§13.7][s13-7], [Appendix B][sB]
+**Sections.** [§8.5][s8-5], [§13.7][s13-7], [Appendix B][sB]
 
 **Rationale.** The repository's own use decided the headline. At this
 entry the examples build every assembly with `Group`, in 16 calls, and
@@ -22208,7 +22210,7 @@ its wire keywords take their entries written out or computed.
   function, and the declaration calls it with the `Group` at each read.
 - `sample_times` takes no function.
 
-**Spec.** [§8.5][s8-5]
+**Sections.** [§8.5][s8-5]
 
 **Rationale.** Both rulings give a `Group` what a named assembly has by being
 a type.
@@ -22271,7 +22273,7 @@ is the column that a read labeled `V` gathered ([§11.2][s11-2]). The bundled ru
   a `ReadSetMisuse` with the reason `:reserved_label` ([Appendix C][sC]).
 - The refusal sits in `series` and not in `reads`.
 
-**Spec.** [§11.2][s11-2], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§11.2][s11-2], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** The tutorial's first three pages typed `flight.columns.V` in
 every plot call and every comparison, where `flight.V` says the same. The
@@ -22329,7 +22331,7 @@ arrays when ComponentArrays is loaded ([§14.10][s14-10]). The bundled rulings:
 Annotation (2026-12-07): amended by [D-514][d-514]. The second bullet's read covers a
 `Real` that is an opaque leaf under [D-513][d-513], such as `BigFloat`.
 
-**Spec.** [§14.10][s14-10], [Appendix B][sB]
+**Sections.** [§14.10][s14-10], [Appendix B][sB]
 
 **Rationale.** The tutorial read `A` by position, `A[5, 2]`, though the
 labels were in the value. The value was also mixed. Its vectors carried
@@ -22409,7 +22411,7 @@ does ([§9.2][s9-2], [D-257][d-257]). The bundled rulings:
   of numbers aligns on its decimal point. The column's header ends at the
   point where it fits, and starts at the column's edge otherwise ([§14.8][s14-8]).
 
-**Spec.** [§11.2][s11-2], [§12.6][s12-6], [§14.8][s14-8], [§14.10][s14-10]
+**Sections.** [§11.2][s11-2], [§12.6][s12-6], [§14.8][s14-8], [§14.10][s14-10]
 
 **Rationale.** The tutorial displays each of the four values on its pages,
 and each printed as its bare struct. Every page opens with
@@ -22474,7 +22476,7 @@ collection of pairs, as `IllegalWireEntry`.
 - A named assembly's declaration body takes no bare `Pair` as the one-entry
   tuple.
 
-**Spec.** [§8.5][s8-5], [§8.6][s8-6], [§13.1][s13-1], [Appendix C][sC]
+**Sections.** [§8.5][s8-5], [§8.6][s8-6], [§13.1][s13-1], [Appendix C][sC]
 
 **Rationale.** A forgotten trailing comma turns a one-entry tuple into a bare
 `Pair`. The walk read the declaration's value as a collection of entries, and
@@ -22535,7 +22537,7 @@ names the node they belong to.
 - A generic anchor is the node `a`. Particular anchors keep their numbers,
   `A₀` and `A₁`. The fold's triple is `(a, Dₐ, Φₐ)`.
 
-**Spec.** [§6.3][s6-3], [§8.7][s8-7], [§9.1][s9-1], [§9.2][s9-2], [§9.7][s9-7], [Appendix B][sB], [Appendix D][sD]
+**Sections.** [§6.3][s6-3], [§8.7][s8-7], [§9.1][s9-1], [§9.2][s9-2], [§9.7][s9-7], [Appendix B][sB], [Appendix D][sD]
 
 **Rationale.** [D-464][d-464] wrote one kind of quantity with four letter pairs,
 `(K, φ)` in scope ticks, `(m, c)` in anchor ticks, `(D, Φ)` in base ticks
@@ -22615,7 +22617,7 @@ index lowercase.
 - An `Absolute` entry's tick instants are written in words, `t₀ + τ` and
   then every `Δt`, with no index.
 
-**Spec.** [§2.2][s2-2], [§6.3][s6-3], [§9.2][s9-2], [§9.7][s9-7], [§10.2][s10-2], [§10.5][s10-5], [Appendix D][sD]
+**Sections.** [§2.2][s2-2], [§6.3][s6-3], [§9.2][s9-2], [§9.7][s9-7], [§10.2][s10-2], [§10.5][s10-5], [Appendix D][sD]
 
 **Rationale.** In [§10.5][s10-5] `n` was the base tick index and, a paragraph later,
 the step count of a span. `k` was the frame index, the anchor index, the
@@ -22672,7 +22674,7 @@ overshoot of the sleep a paced frame makes, a request of most of the frame
 budget, and not against a request the size of the margin. This amends [D-133][d-133]'s
 `margin` = 2 ms, and [D-133][d-133]'s other constants stand.
 
-**Spec.** [§10.7][s10-7], [§12.1][s12-1], [Appendix B][sB]
+**Sections.** [§10.7][s10-7], [§12.1][s12-1], [Appendix B][sB]
 
 **Rationale.** [D-133][d-133] took the default from [§10.7][s10-7]'s arithmetic, and that
 arithmetic used `sleep`'s overshoot at a 2 ms request, about 1.4 ms. The
@@ -22722,7 +22724,7 @@ as a stretch hosted on the scratch, before boundary zero's and under the
 same host. A throw there is still a `StepError` with host `:boundary_zero`,
 framed from the scratch's cursor, with the model `:built`.
 
-**Spec.** [§9.3][s9-3], [§9.4][s9-4], [§14.5][s14-5]
+**Sections.** [§9.3][s9-3], [§9.4][s9-4], [§14.5][s14-5]
 
 **Rationale.** [D-213][d-213] closed this failure for `trim!` and `linearize`. Their
 seeded scratch takes its frozen cells from a nominal half on which one
@@ -22814,7 +22816,7 @@ scratch.
   outside any boundary. Its ordinal counts the evaluations on the stretch's
   model. The establishment round stands at round 1 wherever it runs.
 
-**Spec.** [§13.4][s13-4], [§14.8][s14-8], [§14.10][s14-10], [Appendix C][sC]
+**Sections.** [§13.4][s13-4], [§14.8][s14-8], [§14.10][s14-10], [Appendix C][sC]
 
 **Rationale.** `trim!` and `linearize` took the executor of each scratch
 model and ran its sweeps outside any catch. A stage that threw there arrived
@@ -22920,7 +22922,7 @@ Until then the format changes freely at 1.0, as [D-467][d-467] has it.
 Amends [D-467][d-467]'s second bullet, which bound the rules from Redstone's first
 release.
 
-**Spec.** [§13.9][s13-9]
+**Sections.** [§13.9][s13-9]
 
 **Rationale.** The rules protect a reader from a writer it has not seen. The
 first such reader is the inspector's released page. A user installs it
@@ -22970,7 +22972,7 @@ structure's anchors, never from `Δt_frame`. The bundled rulings:
 Amends the three sources of [D-186][d-186] and [D-283][d-283], [D-443][d-443]'s second bullet, the
 derivation line of [D-187][d-187] and [D-254][d-254], and [D-467][d-467]'s deployment body.
 
-**Spec.** [§8.7][s8-7], [§9.2][s9-2], [§13.9][s13-9], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§8.7][s8-7], [§9.2][s9-2], [§13.9][s13-9], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** `Δt_frame` is required because a domain rate is not a
 framework default ([D-443][d-443]). Under `A₀` the base tick is such a rate, since
@@ -23045,7 +23047,7 @@ fills today.
 Supersedes the advisory of [D-187][d-187] and [D-254][d-254], and the second sentence of
 [D-484][d-484]'s sixth bullet.
 
-**Spec.** [§9.2][s9-2], [§13.2][s13-2], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§9.2][s9-2], [§13.2][s13-2], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** The advisory rode the explicit `:derive`, where the caller
 had asked the framework to choose a grid. Under [D-484][d-484] an absent keyword
@@ -23085,7 +23087,7 @@ lattices, the refusal is `DeploymentInvalid` `:range` on `Δt_frame`, with
 the derived `Δt_base` as its related value. Under a given `Δt_base` the
 refusal stays on `Δt_base`, with `Δt_frame` related.
 
-**Spec.** [§9.2][s9-2], [Appendix C][sC]
+**Sections.** [§9.2][s9-2], [Appendix C][sC]
 
 **Rationale.** Every `DeploymentInvalid` names a keyword the caller can
 change to repair it ([D-465][d-465]). Since [D-484][d-484] an absent keyword derives
@@ -23139,7 +23141,7 @@ bundled rulings:
 No name is reused in another sense, so the rename applies forward as every
 rename does.
 
-**Spec.** [§8.6][s8-6], [§11.2][s11-2], [§11.6][s11-6], [§14.4][s14-4], [§14.7][s14-7], [§14.9][s14-9], [§14.10][s14-10], [Appendix B][sB],
+**Sections.** [§8.6][s8-6], [§11.2][s11-2], [§11.6][s11-6], [§14.4][s14-4], [§14.7][s14-7], [§14.9][s14-9], [§14.10][s14-10], [Appendix B][sB],
 [Appendix D][sD]
 
 **Rationale.** The three path selectors read data a primitive holds, and
@@ -23242,7 +23244,7 @@ bundled rulings:
   ([D-051][d-051]). At `:consistent` it returns a settled boundary, and otherwise
   what a throw left.
 
-**Spec.** [§11.2][s11-2], [§14.4][s14-4], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§11.2][s11-2], [§14.4][s14-4], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** A selector was a value only a service, a binding or `series`
 could run, so a user holding one could not ask what it reads now. An inner
@@ -23398,7 +23400,7 @@ never copied, in place of its layout ([§11.2][s11-2]). The bundled rulings:
   honored, and `signal` names what feeds an input as it does on a
   simulation or a model.
 
-**Spec.** [§11.2][s11-2], [§14.4][s14-4]
+**Sections.** [§11.2][s11-2], [§14.4][s14-4]
 
 **Rationale.** [D-488][d-488] gives every read by hand one resolver, and the resolver
 needs the structure. It honors a mount and follows an input face to its
@@ -23441,7 +23443,7 @@ bundled rulings:
   heads it, a bare `m` store takes a headless address, and an unknown name
   is `:undeclared` under the family `:mode_field`.
 
-**Spec.** [§14.4][s14-4], [§14.7][s14-7], [§14.10][s14-10], [Appendix A][sA], [Appendix B][sB], [Appendix C][sC],
+**Sections.** [§14.4][s14-4], [§14.7][s14-7], [§14.10][s14-10], [Appendix A][sA], [Appendix B][sB], [Appendix C][sC],
 [Appendix D][sD]
 
 **Rationale.** The write side reaches three stores and the read side
@@ -23494,7 +23496,7 @@ member that throws. The bundled rulings:
   artificial verdict, as found on the branches taken at the build's probe.
   It no longer calls the global trace exact.
 
-**Spec.** [§13.8][s13-8]
+**Sections.** [§13.8][s13-8]
 
 **Rationale.** One evaluation at the probe point counts one arm of a stage
 that routes by a value no tag can ride. A loop through the input a `Select`
@@ -23617,7 +23619,7 @@ device's alone. The bundled rulings:
 - A device's findings stay recorded warnings, and so does a harness write
   to a claimed face alone, the rest of its batch standing.
 
-**Spec.** [§11.3][s11-3], [§11.4][s11-4], [§11.8][s11-8], [§13.2][s13-2], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§11.3][s11-3], [§11.4][s11-4], [§11.8][s11-8], [§13.2][s13-2], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** The record of a dropped write reached nobody who writes a
 script. A misspelled face or an enum of another module left the run
@@ -23710,7 +23712,7 @@ classification leave the design. The bundled rulings:
 - The descriptor's `cycle` carries the members and the wires, and the format
   moves to version 2.0 under [D-483][d-483]'s rules.
 
-**Spec.** [§5.4][s5-4], [§5.5][s5-5], [§13.8][s13-8], [§13.9][s13-9], [Appendix C][sC]
+**Sections.** [§5.4][s5-4], [§5.5][s5-5], [§13.8][s13-8], [§13.9][s13-9], [Appendix C][sC]
 
 **Rationale.** A dead hop is a claim about every path through a member's
 stage-2 function, and a trace sees the paths it ran. A hop seen alive is a
@@ -23770,7 +23772,7 @@ its root input's declared type on a claimed face too ([§11.4][s11-4]). It check
 value before it consults the roster. A write to a claimed face of a value
 that converts stays a recorded `ClaimedFaceEntry`.
 
-**Spec.** [§11.4][s11-4]
+**Sections.** [§11.4][s11-4]
 
 **Rationale.** [D-492][d-492] refuses what no run of the build could apply, and a
 value of the wrong type is such a write under any roster. [D-492][d-492] left the
@@ -23798,7 +23800,7 @@ stays a recorded `ClaimedFaceEntry`.
 stands. Arities, signatures, bundle sets and semantics are unchanged. No
 aliases and no deprecation shims, on [D-220][d-220]'s terms.
 
-**Spec.** [§4.1][s4-1], [§4.3][s4-3], [§4.4][s4-4], [§5.2][s5-2], [§5.3][s5-3], [§5.4][s5-4], [§6.3][s6-3], [§8.1][s8-1], [§8.2][s8-2], [§8.5][s8-5], [§8.6][s8-6],
+**Sections.** [§4.1][s4-1], [§4.3][s4-3], [§4.4][s4-4], [§5.2][s5-2], [§5.3][s5-3], [§5.4][s5-4], [§6.3][s6-3], [§8.1][s8-1], [§8.2][s8-2], [§8.5][s8-5], [§8.6][s8-6],
 [§8.7][s8-7], [§9.4][s9-4], [§10.5][s10-5], [§10.6][s10-6], [§12.5][s12-5], [§13.4][s13-4], [§13.5][s13-5], [§13.7][s13-7], [§14.7][s14-7], [§14.10][s14-10],
 [Appendix D][sD]
 
@@ -23840,7 +23842,7 @@ schedule block is its heading alone. The bundled rulings:
 
 Supersedes the second sentence of [D-484][d-484]'s last bullet.
 
-**Spec.** [§9.2][s9-2]
+**Sections.** [§9.2][s9-2]
 
 **Rationale.** A schedule has no rows when the structure holds no discrete
 component. The loop then reads no base tick ([§10.5][s10-5]), and a rate scope frames
@@ -23886,7 +23888,7 @@ warnings. The bundled rulings:
 
 Adds a line to the display [D-476][d-476] ruled.
 
-**Spec.** [§12.6][s12-6]
+**Sections.** [§12.6][s12-6]
 
 **Rationale.** The display ended on `warnings: none` above a status that
 held occurrences. Both were right. `warnings(sim)` is the build's list and
@@ -23941,7 +23943,7 @@ rulings:
 - Two roster changes on two tasks, and a roster change beside a door, stay
   outside the contract.
 
-**Spec.** [§11.3][s11-3], [§11.4][s11-4]
+**Sections.** [§11.3][s11-3], [§11.4][s11-4]
 
 **Rationale.** `stage!(sim, …)` may run on any task ([D-200][d-200]), and it read the
 harness writer and the index unsynchronized while a roster change on another
@@ -24022,7 +24024,7 @@ as it returns. The bundled rulings:
 
 Amends [D-059][d-059].
 
-**Spec.** [§13.4][s13-4]
+**Sections.** [§13.4][s13-4]
 
 **Rationale.** Nothing cleared the cursor when a stage returned. Between two
 passes it still named the last stage entered, so a throw of the framework's
@@ -24091,7 +24093,7 @@ adds no feedthrough edge for it. The bundled rulings:
 
 Amends [D-006][d-006], [D-140][d-140], [D-265][d-265], [D-341][d-341] and [D-493][d-493].
 
-**Spec.** [§5.2][s5-2], [§5.3][s5-3], [§5.4][s5-4], [§8.2][s8-2], [§13.2][s13-2], [§13.8][s13-8], [§13.9][s13-9], [Appendix A][sA],
+**Sections.** [§5.2][s5-2], [§5.3][s5-3], [§5.4][s5-4], [§8.2][s8-2], [§13.2][s13-2], [§13.8][s13-8], [§13.9][s13-9], [Appendix A][sA],
 [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** The build presumed that every stage-2 port reads every wired
@@ -24266,7 +24268,7 @@ bundled rulings:
 
 Amends [D-051][d-051] and [D-248][d-248].
 
-**Spec.** [§9.3][s9-3], [§13.2][s13-2], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§9.3][s9-3], [§13.2][s13-2], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** [D-051][d-051]'s chain ended at `T()`, so it refused every type with
 neither a `zero` nor a zero-argument constructor. Measured on 2026-12-02,
@@ -24356,7 +24358,7 @@ bundled rulings:
 
 Supersedes [D-499][d-499]. Amends [D-059][d-059].
 
-**Spec.** [§13.4][s13-4]
+**Sections.** [§13.4][s13-4]
 
 **Rationale.** [D-499][d-499] cleared the cursor once per pass over the entries. That
 left two gaps. Between two dispatches of one pass the cursor still named the
@@ -24461,7 +24463,7 @@ its own, `probe_value`'s chain calls the one its unparameterized name has, as
 
 Amends [D-501][d-501].
 
-**Spec.** [§9.3][s9-3]
+**Sections.** [§9.3][s9-3]
 
 **Rationale.** [D-501][d-501]'s chain asked for a zero-argument method on the declared
 type alone. A default written once for the family, as
@@ -24526,7 +24528,7 @@ order. The bundled rulings:
 
 Amends [D-311][d-311].
 
-**Spec.** [§6.2][s6-2], [§13.7][s13-7]
+**Sections.** [§6.2][s6-2], [§13.7][s13-7]
 
 **Rationale.** A vector's elements often have meanings, as the states and
 inputs of a linearization do. Wires written by position leave the author to
@@ -24588,7 +24590,7 @@ method or to its fields' probe values.
 
 Amends [D-501][d-501] and [D-503][d-503].
 
-**Spec.** [§9.3][s9-3]
+**Sections.** [§9.3][s9-3]
 
 **Rationale.** [D-501][d-501]'s chain took `hasmethod(T, Tuple{})` for the presence of
 a `T()`, and a vararg method matches a call with no arguments. A constructor
@@ -24645,7 +24647,7 @@ entry walks. The Rationale's second paragraph falls with the bullet.
 Annotation (2026-12-14): amended by [D-520][d-520]. A walked entry whose type a cause
 of [§4.3][s4-3] refuses is refused by that cause, not as `:scalar_bound`.
 
-**Spec.** [§4.3][s4-3], [§8.2][s8-2], [Appendix C][sC]
+**Sections.** [§4.3][s4-3], [§8.2][s8-2], [Appendix C][sC]
 
 **Rationale.** `retype` rebuilds a parametric type with each `Float64`
 parameter replaced by the activation's scalar, and it pins a mutable type's
@@ -24772,7 +24774,7 @@ Annotation (2026-12-14): amended by [D-518][d-518]. A `SizedVector` over a `Vect
 and a function type are refused as port types, and neither is an opaque
 leaf.
 
-**Spec.** [§4.3][s4-3], [§7.1][s7-1], [§8.2][s8-2], [§9.3][s9-3], [§13.2][s13-2], [§13.9][s13-9], [§14.4][s14-4], [§14.10][s14-10], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§4.3][s4-3], [§7.1][s7-1], [§8.2][s8-2], [§9.3][s9-3], [§13.2][s13-2], [§13.9][s13-9], [§14.4][s14-4], [§14.10][s14-10], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** The framework ran the code of types it does not own at three
 sites, and at each it guessed what that code meant. The gather and the lift
@@ -24952,7 +24954,7 @@ type still wins ([§9.3][s9-3], [D-501][d-501]).
 
 Amends [D-507][d-507].
 
-**Spec.** [§9.3][s9-3]
+**Sections.** [§9.3][s9-3]
 
 **Rationale.** [D-507][d-507] values only what holds no invariant of its own, and
 leaves every struct's value to its owner. A singleton type holds no data, so
@@ -25019,7 +25021,7 @@ write cannot lift it. The bundled rulings:
 
 Amends [D-079][d-079], [D-148][d-148], [D-238][d-238] and [D-507][d-507].
 
-**Spec.** [§8.2][s8-2], [§13.2][s13-2], [§14.3][s14-3], [Appendix C][sC]
+**Sections.** [§8.2][s8-2], [§13.2][s13-2], [§14.3][s14-3], [Appendix C][sC]
 
 **Rationale.** A value written at `Float64` reaches a cell at a `Dual` in
 one of two ways. `convert` dispatches to the methods a type's owner or a
@@ -25187,7 +25189,7 @@ seed both go through that location. The bundled rulings:
 
 Supersedes [D-424][d-424]. Amends [D-272][d-272], [D-276][d-276] and [D-507][d-507].
 
-**Spec.** [§14.4][s14-4], [§14.10][s14-10], [Appendix C][sC]
+**Sections.** [§14.4][s14-4], [§14.10][s14-10], [Appendix C][sC]
 
 **Rationale.** The build fixes each cell's address, and the cell's type
 fixes the slot of each of its leaves, since the walk lays the leaves out
@@ -25324,7 +25326,7 @@ mention, is a Julia identifier. The bundled rulings:
 
 Supersedes [D-418][d-418]. Amends [D-046][d-046], [D-211][d-211], [D-276][d-276], [D-437][d-437] and [D-510][d-510].
 
-**Spec.** [§8.2][s8-2], [§8.5][s8-5], [§8.6][s8-6], [§8.8][s8-8], [§14.4][s14-4], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§8.2][s8-2], [§8.5][s8-5], [§8.6][s8-6], [§8.8][s8-8], [§14.4][s14-4], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** `leaf_names` prints a leaf's name by joining each field's
 name with `.` and each index as `[i]`, and it writes a field name verbatim.
@@ -25475,7 +25477,7 @@ Amends [D-433][d-433].
 Annotation (2026-12-14): amended by [D-518][d-518]. An empty tuple is `refused`, and
 so is a tuple that holds an element that is not isbits.
 
-**Spec.** [§13.9][s13-9]
+**Sections.** [§13.9][s13-9]
 
 **Rationale.** [D-433][d-433]'s annotation of 2026-10-26 made a tuple a struct whose
 `fields` are its positions, `"1"` and `"2"`. A tuple's element had no address
@@ -25532,7 +25534,7 @@ Amends [D-237][d-237] and [D-433][d-433].
 Annotation (2026-12-07): amended by [D-514][d-514]. A `y` tap still reads such a leaf
 into `y₀` as a `Float64`.
 
-**Spec.** [§4.3][s4-3], [§8.2][s8-2], [§13.9][s13-9], [Appendix D][sD]
+**Sections.** [§4.3][s4-3], [§8.2][s8-2], [§13.9][s13-9], [Appendix D][sD]
 
 **Rationale.** [D-237][d-237] has the walk descend through `Real`s and stop at an
 immutable type that is not isbits. A heap real is both, and the entry does
@@ -25594,7 +25596,7 @@ tap.
 
 Amends [D-475][d-475] and [D-513][d-513].
 
-**Spec.** [§14.10][s14-10]
+**Sections.** [§14.10][s14-10]
 
 **Rationale.** [D-475][d-475] reads any `Real` leaf under a `y` tap as a `Float64`.
 [D-513][d-513] made a heap real an opaque leaf, and an opaque leaf has no tap, since
@@ -25624,7 +25626,7 @@ each with a zero row of `C`. An `SVector{2, BigFloat}` output is refused as
 `y_feedthrough`, as the `Int8` code of the tick's own `u_raw` against the
 limits, and their stores hold no code. Amends [D-383][d-383] and [D-384][d-384].
 
-**Spec.** [§5.4][s5-4], [§13.7][s13-7]
+**Sections.** [§5.4][s5-4], [§13.7][s13-7]
 
 **Rationale.** [D-383][d-383] wrote the code to the store at the tick and published it
 from stage 1 at the next, for two reasons. A fresh code closed an algebraic
@@ -25701,7 +25703,7 @@ component feeds.
   feeds as `TapResolution` with reason `:internally_wired`, the producer in
   hand. A condition's entry keeps [D-427][d-427]'s refusal.
 
-**Spec.** [§14.4][s14-4], [§14.9][s14-9], [§14.10][s14-10], [Appendix C][sC]
+**Sections.** [§14.4][s14-4], [§14.9][s14-9], [§14.10][s14-10], [Appendix C][sC]
 
 **Rationale.** The refusal guarded a write. A root input is the one cell
 nothing computes, so a condition entry or a seed lands only there ([D-427][d-427]).
@@ -25787,7 +25789,7 @@ bundled rulings:
 - An integration read is a `get_input` or a `get_output` with the empty
   path. One with any other path is an inspection read.
 
-**Spec.** [§8.6][s8-6], [§11.2][s11-2], [§11.6][s11-6], [§14.4][s14-4], [§14.7][s14-7], [§14.9][s14-9], [§14.10][s14-10], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§8.6][s8-6], [§11.2][s11-2], [§11.6][s11-6], [§14.4][s14-4], [§14.7][s14-7], [§14.9][s14-9], [§14.10][s14-10], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** The family had two shapes. Four selectors took a path. Two
 took none and read a face of the level their read set stood at. The pathless
@@ -25957,7 +25959,8 @@ Annotation (2026-12-14): amended by [D-519][d-519]. Placement tests every `u_typ
 entry and every store field by the causes that refuse a port type, and a
 struct that holds itself is a seventh cause, `:recursive`.
 
-**Spec.** [§3.2][s3-2], [§4.1][s4-1], [§4.3][s4-3], [§4.4][s4-4], [§6.1][s6-1], [§7.3][s7-3], [§8.2][s8-2], [§9.1][s9-1], [§9.5][s9-5], [§9.7][s9-7], [§9.8][s9-8], [§11.2][s11-2], [§13.7][s13-7], [§13.9][s13-9], [§14.1][s14-1], [§14.4][s14-4], [§14.9][s14-9], [§14.10][s14-10], [Appendix A][sA], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§3.2][s3-2], [§4.1][s4-1], [§4.3][s4-3], [§4.4][s4-4], [§6.1][s6-1], [§7.3][s7-3], [§8.2][s8-2], [§9.1][s9-1], [§9.5][s9-5], [§9.7][s9-7], [§9.8][s9-8], [§11.2][s11-2], [§13.7][s13-7], [§13.9][s13-9],
+[§14.1][s14-1], [§14.4][s14-4], [§14.9][s14-9], [§14.10][s14-10], [Appendix A][sA], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** A signal carries information between components. A
 reference to constant data carries none, and logged, it is one reference
@@ -26107,7 +26110,7 @@ refuses is reported at each consumer's entry alone.
 Annotation (2026-12-14): amended by [D-521][d-521]. A struct is also `:recursive`
 where its name occurs on the walk's path more than 32 times.
 
-**Spec.** [§4.3][s4-3], [§7.3][s7-3], [§8.2][s8-2], [§9.1][s9-1], [Appendix C][sC]
+**Sections.** [§4.3][s4-3], [§7.3][s7-3], [§8.2][s8-2], [§9.1][s9-1], [Appendix C][sC]
 
 **Rationale.** The spec already said that a type that is not isbits, met
 in an entry of either contract, is `IllegalPortType`. The code tested a
@@ -26163,7 +26166,7 @@ rulings:
 
 Amends [D-506][d-506] and [D-519][d-519].
 
-**Spec.** [§8.2][s8-2], [Appendix C][sC]
+**Sections.** [§8.2][s8-2], [Appendix C][sC]
 
 **Rationale.** StaticArrays' `SizedVector` over a `Vector` has its storage
 parameter bounded by its scalar. Unpinned, it was refused at the structure
@@ -26197,7 +26200,7 @@ counts as a struct's.
 
 Amends [D-519][d-519].
 
-**Spec.** [§4.3][s4-3], [Appendix C][sC]
+**Sections.** [§4.3][s4-3], [Appendix C][sC]
 
 **Rationale.** [D-519][d-519]'s guard compared whole types. Take a struct whose
 field holds its own name at a growing parameter, `struct G{T}; x::Float64;
@@ -26251,7 +26254,7 @@ door ([§11.3][s11-3], [§12.6][s12-6]).
 
 Amends [D-106][d-106] and [D-389][d-389].
 
-**Spec.** [§11.3][s11-3], [§12.1][s12-1], [§12.6][s12-6], [Appendix B][sB]
+**Sections.** [§11.3][s11-3], [§12.1][s12-1], [§12.6][s12-6], [Appendix B][sB]
 
 **Rationale.** [D-106][d-106] froze the roster against a running loop. It left attach
 and detach legal in every other state short of `errored`, and it weighed the
@@ -26326,7 +26329,7 @@ nothing changes it after ([§11.5][s11-5]).
 
 Amends [D-217][d-217], [D-255][d-255] and [D-260][d-260].
 
-**Spec.** [§11.5][s11-5], [§12.7][s12-7]
+**Sections.** [§11.5][s11-5], [§12.7][s12-7]
 
 **Rationale.** [D-217][d-217] made the list grow at every roster change, since one could
 come between two advances of a run and move a face to another position.
@@ -26366,7 +26369,7 @@ and a batch pending in the old one is dropped ([§11.4][s11-4]).
 
 Amends [D-174][d-174] and [D-498][d-498].
 
-**Spec.** [§11.3][s11-3], [§11.4][s11-4], [§13.2][s13-2], [Appendix C][sC]
+**Sections.** [§11.3][s11-3], [§11.4][s11-4], [§13.2][s13-2], [Appendix C][sC]
 
 **Rationale.** The renormalization reshaped the pending batch to the new surface
 and discarded its newly claimed faces as `ClaimedFaceEntry`. It served
@@ -26396,7 +26399,7 @@ untouched ([§12.6][s12-6]).
 
 Amends [D-317][d-317].
 
-**Spec.** [§12.6][s12-6], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§12.6][s12-6], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** [D-319][d-319] gates `checkpoint` and the default `linearize` at
 `:consistent`, and [D-429][d-429] the model's `overlay!`. `frame!` read no status, so a
@@ -26456,7 +26459,7 @@ now ([§12.6][s12-6]).
 
 Amends [D-223][d-223], [D-317][d-317], [D-318][d-318], [D-319][d-319], [D-441][d-441] and [D-526][d-526].
 
-**Spec.** [§9.2][s9-2], [§12.6][s12-6], [§13.4][s13-4], [§14][s14], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§9.2][s9-2], [§12.6][s12-6], [§13.4][s13-4], [§14][s14], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** [§13.4][s13-4] promised that any throw inside a door returns the
 simulation to `built`. A simulation's door does more than its model's. It
@@ -26566,7 +26569,7 @@ holds a published snapshot ([§11.2][s11-2]).
 
 Amends [D-023][d-023], [D-137][d-137] and [D-368][d-368].
 
-**Spec.** [§9.8][s9-8], [§11.2][s11-2], [§12.4][s12-4]
+**Sections.** [§9.8][s9-8], [§11.2][s11-2], [§12.4][s12-4]
 
 **Rationale.** [D-023][d-023] made the log a vector of the published snapshots, so
 logging cost nothing beyond publication. The analysis of publication's garbage
@@ -26664,7 +26667,7 @@ the framework status ([§11.2][s11-2], [§11.8][s11-8]).
 
 Amends [D-038][d-038], [D-261][d-261] and [D-407][d-407].
 
-**Spec.** [§11.2][s11-2], [§11.8][s11-8], [§12.6][s12-6], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§11.2][s11-2], [§11.8][s11-8], [§12.6][s12-6], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** A snapshot, the logged signals and the status are three things.
 A snapshot serves devices through `latest`. It is whole and built at every
@@ -26788,7 +26791,7 @@ unmaps it ([§9.8][s9-8], [§12.6][s12-6]).
 
 Amends [D-137][d-137], [D-368][d-368] and [D-527][d-527].
 
-**Spec.** [§9.8][s9-8], [§11.2][s11-2], [§12.6][s12-6], [Appendix B][sB]
+**Sections.** [§9.8][s9-8], [§11.2][s11-2], [§12.6][s12-6], [Appendix B][sB]
 
 **Rationale.** The collector counts a plain array whole when it is reserved, and
 it waits longer between collections when more memory is alive. A pause grows
@@ -26920,7 +26923,7 @@ passes half the machine's memory, and refuses a reservation the system refuses
 - A `StatusSeries` prints its count of boundaries and the span of `t`, as a
   `Series` does.
 
-**Spec.** [§9.8][s9-8], [§11.2][s11-2], [§12.6][s12-6], [§13.2][s13-2], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§9.8][s9-8], [§11.2][s11-2], [§12.6][s12-6], [§13.2][s13-2], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** Under [D-530][d-530] a reservation costs addresses alone, and the size
 of a retained boundary is exact at the door. A finite bound's reservation is
@@ -26986,7 +26989,7 @@ it ([§12.6][s12-6]).
 
 Amends [D-498][d-498].
 
-**Spec.** [§12.6][s12-6]
+**Sections.** [§12.6][s12-6]
 
 **Rationale.** A read checks once that the simulation is not running, and then it
 copies. An advance that starts behind the check writes what the read is
@@ -27037,7 +27040,7 @@ the restore ([§13.4][s13-4]).
 
 Amends [D-502][d-502].
 
-**Spec.** [§13.4][s13-4], [Appendix C][sC]
+**Sections.** [§13.4][s13-4], [Appendix C][sC]
 
 **Rationale.** The catch clears the cursor's component before each hosted
 stretch and leaves the phase to the stretch, since each one enters its own.
@@ -27076,7 +27079,7 @@ close over, and the `Model` holds the stepper beside it. The bundled rulings:
 
 Amends [D-256][d-256], [D-317][d-317] and [D-452][d-452].
 
-**Spec.** [§9.2][s9-2], [§10.2][s10-2], [§12.6][s12-6], [§14.8][s14-8], [Appendix B][sB], [Appendix D][sD]
+**Sections.** [§9.2][s9-2], [§10.2][s10-2], [§12.6][s12-6], [§14.8][s14-8], [Appendix B][sB], [Appendix D][sD]
 
 **Rationale.** [D-256][d-256] gave the stepper and the arrival pair to the executor as
 the one thing that wrote them. [D-317][d-317] then gave the frame to the `Model`, and
@@ -27135,7 +27138,7 @@ time after its last yield ([§12.2][s12-2]). The interval is a constant and not 
 
 Amends [D-027][d-027].
 
-**Spec.** [§12.2][s12-2]
+**Sections.** [§12.2][s12-2]
 
 **Rationale.** [D-027][d-027] gave the per-frame yield to runs with devices alone. A
 run without them never yielded when it was unpaced, or when it was paced and
@@ -27185,7 +27188,7 @@ together under the roster's lock ([§11.3][s11-3]).
 
 Amends [D-498][d-498].
 
-**Spec.** [§11.3][s11-3]
+**Sections.** [§11.3][s11-3]
 
 **Rationale.** The roster changed first and outside the lock. The change then
 took the lock, emptied the index, refilled it and compiled the new writer. A
@@ -27238,7 +27241,7 @@ and the type of that model's signal table second ([§12.6][s12-6]). The bundled 
 - The roster and the run's log keep their types. A roster entry holds its
   handle untyped, and the log stays behind its dynamic call.
 
-**Spec.** [§11.2][s11-2], [§11.6][s11-6], [§12.6][s12-6]
+**Sections.** [§11.2][s11-2], [§11.6][s11-6], [§12.6][s12-6]
 
 **Rationale.** The `Model` holds the table's concrete type, since its executor
 takes it as a parameter. The periphery held snapshots in a holder with no
@@ -27312,7 +27315,7 @@ check at `attach!` looks a `loop` up for a handle with the device's binding and
 any reads. A method narrowed on the reads is not found, and the device is
 refused as `DeviceContractMismatch`.
 
-**Spec.** [§11.6][s11-6]
+**Sections.** [§11.6][s11-6]
 
 **Rationale.** The check makes a device with no `loop` fail at `attach!` and not
 inside a run ([D-366][d-366]). The binding is the value the user passes at `attach!`, so
@@ -27346,7 +27349,7 @@ the device's heartbeat pass one before they store it, and `binding`, `stop!` and
 and its longest stretch without a safepoint is added to every collection pause
 the process sees ([§12.2][s12-2]).
 
-**Spec.** [§11.6][s11-6], [§12.2][s12-2]
+**Sections.** [§11.6][s11-6], [§12.2][s12-2]
 
 **Rationale.** Julia's collector is cooperative. A collection starts only once
 every thread has reached a safepoint, and compiled code has none at a loop's
@@ -27431,7 +27434,7 @@ becomes that the loop never writes a snapshot a reader holds. Amends [D-022][d-0
   device, one for `latest(sim)`, one for `latest` and one spare. The loop adds
   one only when it finds none free. The pool never shrinks.
 
-**Spec.** [§9.8][s9-8], [§11.1][s11-1], [§11.2][s11-2], [§11.6][s11-6], [§12.3][s12-3], [§12.6][s12-6]
+**Sections.** [§9.8][s9-8], [§11.1][s11-1], [§11.2][s11-2], [§11.6][s11-6], [§12.3][s12-3], [§12.6][s12-6]
 
 **Rationale.** A paced run at 1 kHz needs no collection pause to break a frame
 deadline. With the log in mapped storage ([D-528][d-528], [D-530][d-530]), the snapshot each
@@ -27520,7 +27523,7 @@ caller's, as a device's does ([§11.6][s11-6]).
 
 Amends [D-539][d-539].
 
-**Spec.** [§11.6][s11-6], [§12.6][s12-6]
+**Sections.** [§11.6][s11-6], [§12.6][s12-6]
 
 **Rationale.** [D-532][d-532] allows nine calls on a running simulation, and none of
 them goes through a device handle, so [D-539][d-539] reaches none. A script that waits
@@ -27560,7 +27563,7 @@ the collector off ([§9.8][s9-8]). The pacer's wait collects nothing, and no fra
 with collection held off. A paced run meets its deadlines by making no garbage
 in the loop ([D-528][d-528], [D-530][d-530], [D-540][d-540]).
 
-**Spec.** [§9.8][s9-8], [§12.2][s12-2]
+**Sections.** [§9.8][s9-8], [§12.2][s12-2]
 
 **Rationale.** [§9.8][s9-8] said that a scheduled `GC.gc(false)` at frame boundaries
 moves collection out of the critical path, and no entry ruled it. The analysis
@@ -27660,7 +27663,7 @@ each. The median pause fell from 246 to 198 µs, and the pause in all rose from
 
 Amends [D-176][d-176], [D-391][d-391], [D-524][d-524], [D-530][d-530] and [D-531][d-531].
 
-**Spec.** [§9.8][s9-8], [§11.5][s11-5], [§12.6][s12-6], [§12.7][s12-7], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§9.8][s9-8], [§11.5][s11-5], [§12.6][s12-6], [§12.7][s12-7], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** [D-176][d-176]'s record was a vector of position and value pairs with
 each value boxed. A batch of four inputs cost 611 B and 14 objects, and the
@@ -27806,7 +27809,7 @@ so no frame of the run compiles one ([§11.4][s11-4], [§12.7][s12-7]).
 - Every door pays, whether or not its run advances, and no keyword turns the
   compile off.
 
-**Spec.** [§9.7][s9-7], [§11.4][s11-4], [§12.7][s12-7]
+**Sections.** [§9.7][s9-7], [§11.4][s11-4], [§12.7][s12-7]
 
 **Rationale.** The loop calls each writer's drain at every frame top, staged
 or not, through an untyped field. Julia compiles the drain at that first
@@ -27895,7 +27898,7 @@ staging, [D-024][d-024]'s drain by `atomicswap`, the compare-and-swap merge of [
 and [D-200][d-200], [D-202][d-202]'s boxed batch and [D-270][d-270]'s `pending` by one load. The values
 tuple and the mask, the merge policy and every diagnostic site stand.
 
-**Spec.** [§9.8][s9-8], [§11.1][s11-1], [§11.3][s11-3], [§11.4][s11-4], [§11.7][s11-7], [§11.8][s11-8], [§12.3][s12-3], [§12.7][s12-7]
+**Sections.** [§9.8][s9-8], [§11.1][s11-1], [§11.3][s11-3], [§11.4][s11-4], [§11.7][s11-7], [§11.8][s11-8], [§12.3][s12-3], [§12.7][s12-7]
 
 **Rationale.** A paced run needs that no collection pause breaks a frame
 deadline, and a young pause is about as long as a 200 µs tolerance whatever
@@ -28006,7 +28009,7 @@ This amends [D-104][d-104]'s conversion in the shim, the line [D-105][d-105], [D
 draw at a value that cannot convert, the budget of [D-545][d-545], [D-026][d-026]'s display of a
 pending write, and [D-270][d-270]'s `pending`, `peek` and staging slot.
 
-**Spec.** [§9.8][s9-8], [§11.2][s11-2], [§11.3][s11-3], [§11.4][s11-4], [§11.6][s11-6], [§11.7][s11-7], [§13.2][s13-2], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§9.8][s9-8], [§11.2][s11-2], [§11.3][s11-3], [§11.4][s11-4], [§11.6][s11-6], [§11.7][s11-7], [§13.2][s13-2], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** [D-545][d-545] left a clean `stage!` at no allocation and a value that
 converts outside the budget, at 496 B a call. Nothing reported the conversion,
@@ -28081,7 +28084,7 @@ argument, and no ignore mask is compiled from them ([§13.5][s13-5]).
 
 Amends [D-261][d-261] and [D-316][d-316].
 
-**Spec.** [§13.5][s13-5]
+**Sections.** [§13.5][s13-5]
 
 **Rationale.** [D-316][d-316] compiled the policy into one `Bool` per requester, bound at
 each advance. The mask restated by position what the policy holds by path, and
@@ -28119,7 +28122,7 @@ yields its thread ([§12.3][s12-3]).
 
 Settles how the loop takes the lock of [D-028][d-028].
 
-**Spec.** [§11.1][s11-1], [§11.2][s11-2], [§11.4][s11-4], [§12.3][s12-3]
+**Sections.** [§11.1][s11-1], [§11.2][s11-2], [§11.4][s11-4], [§12.3][s12-3]
 
 **Rationale.** The spec said that the loop never waits on anyone. That was not
 true of this lock. A device that enters the wait or wakes from it holds the
@@ -28180,7 +28183,7 @@ every service ([§14.3][s14-3], [§14.4][s14-4]). The bundled rulings:
 
 Supersedes [D-066][d-066] and [D-423][d-423]. Amends [D-148][d-148], [D-242][d-242] and [D-509][d-509].
 
-**Spec.** [§14.2][s14-2], [§14.3][s14-3], [§14.4][s14-4], [§14.8][s14-8], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§14.2][s14-2], [§14.3][s14-3], [§14.4][s14-4], [§14.8][s14-8], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** The specialized form compiled once per shape of condition, and
 trim compiled with it, once per problem. A first trim of 3 decisions took
@@ -28226,7 +28229,7 @@ nothing to put in a baseline, and it wrote `baseline = set()` all the same
 
 Amends [D-072][d-072], [D-272][d-272] and [D-319][d-319].
 
-**Spec.** [§9.4][s9-4], [§14.8][s14-8], [§14.10][s14-10], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§9.4][s9-4], [§14.8][s14-8], [§14.10][s14-10], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** A scalar's width is part of its type, so two widths are two
 activations and two compiles of the model's own stages. Trim took a width of its
@@ -28263,7 +28266,7 @@ solver measures and steps on residuals divided by their tolerances ([§14.7][s14
 
 Amends [D-069][d-069], [D-070][d-070], [D-118][d-118] and [D-262][d-262].
 
-**Spec.** [§14.7][s14-7], [§14.8][s14-8], [Appendix B][sB]
+**Sections.** [§14.7][s14-7], [§14.8][s14-8], [Appendix B][sB]
 
 **Rationale.** The descent test already weighed each residual against its
 tolerance, and the step did not. A residual of large scale and wide tolerance
@@ -28312,7 +28315,7 @@ share one form and one resolver ([§14.4][s14-4]). The bundled rulings:
 
 Amends [D-276][d-276], [D-440][d-440], [D-474][d-474], [D-488][d-488] and [D-517][d-517].
 
-**Spec.** [§11.2][s11-2], [§11.6][s11-6], [§14.4][s14-4], [§14.7][s14-7], [§14.10][s14-10], [Appendix B][sB], [Appendix D][sD]
+**Sections.** [§11.2][s11-2], [§11.6][s11-6], [§14.4][s14-4], [§14.7][s14-7], [§14.10][s14-10], [Appendix B][sB], [Appendix D][sD]
 
 **Rationale.** A read set that carries its selectors in its type compiles again
 for each new set of labels. As plain data it compiles once. The set of a flight
@@ -28376,7 +28379,7 @@ is ([§13.7][s13-7]). The bundled rulings:
 
 Supersedes [D-385][d-385]. Amends [D-383][d-383].
 
-**Spec.** [§13.7][s13-7]
+**Sections.** [§13.7][s13-7]
 
 **Rationale.** `hold = true` declared the inputs `saturation` and `engaged`
 together. A controller that needed one of them still wired the other, so a loop
@@ -28429,7 +28432,7 @@ from the `Structure` ([§9.1][s9-1], [§9.2][s9-2]). The bundled rulings:
 
 Supersedes [D-315][d-315]. Amends [D-215][d-215], [D-261][d-261] and [D-477][d-477].
 
-**Spec.** [§8.6][s8-6], [§9.1][s9-1], [§9.2][s9-2], [§13.3][s13-3], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§8.6][s8-6], [§9.1][s9-1], [§9.2][s9-2], [§13.3][s13-3], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** Under [D-315][d-315] each resolution searched the wire rows, and six
 passes per build made it. Each pass also evaluated the declarations again, about
@@ -28481,7 +28484,7 @@ for all models ([§9.7][s9-7]). The bundled rulings:
 
 Supersedes [D-086][d-086]. Amends [D-162][d-162], [D-288][d-288], [D-289][d-289] and [D-518][d-518].
 
-**Spec.** [§5.1][s5-1], [§8.5][s8-5], [§9.5][s9-5], [§9.7][s9-7], [§9.8][s9-8], [§11.2][s11-2], [Appendix D][sD]
+**Sections.** [§5.1][s5-1], [§8.5][s8-5], [§9.5][s9-5], [§9.7][s9-7], [§9.8][s9-8], [§11.2][s11-2], [Appendix D][sD]
 
 **Rationale.** The type of the old executor spelled every entry of the model, and
 the loop took that type, so each topology compiled the loop again. With the
@@ -28539,7 +28542,7 @@ target's, and a `ModelState` stores no fingerprint of its layout ([§12.6][s12-6
 
 Amends [D-261][d-261], [D-274][d-274], [D-319][d-319] and [D-543][d-543].
 
-**Spec.** [§11.5][s11-5], [§12.6][s12-6], [§12.7][s12-7], [§14][s14], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§11.5][s11-5], [§12.6][s12-6], [§12.7][s12-7], [§14][s14], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** What is compared is what a copy by position relies on, as before.
 The fingerprint restated it beside a state that already held the build it was
@@ -28582,7 +28585,7 @@ face. The writers of a simulation are one list of one type ([§11.3][s11-3], [§
 Supersedes [D-202][d-202] and [D-544][d-544]. Amends [D-193][d-193], [D-203][d-203], [D-260][d-260], [D-261][d-261], [D-391][d-391], [D-524][d-524],
 [D-527][d-527], [D-543][d-543] and [D-545][d-545].
 
-**Spec.** [§9.7][s9-7], [§9.8][s9-8], [§11.1][s11-1], [§11.3][s11-3], [§11.4][s11-4], [§11.5][s11-5], [§11.8][s11-8], [§12.7][s12-7], [§13.5][s13-5],
+**Sections.** [§9.7][s9-7], [§9.8][s9-8], [§11.1][s11-1], [§11.3][s11-3], [§11.4][s11-4], [§11.5][s11-5], [§11.8][s11-8], [§12.7][s12-7], [§13.5][s13-5],
 [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** The type of the old batch spelled the claim, so each claim width
@@ -28630,7 +28633,7 @@ index of them ([§11.2][s11-2]).
 
 Amends [D-137][d-137], [D-368][d-368] and [D-530][d-530].
 
-**Spec.** [§11.2][s11-2], [Appendix B][sB]
+**Sections.** [§11.2][s11-2], [Appendix B][sB]
 
 **Rationale.** The stride is `log_every` times a power of two. With an odd number
 of slots in the ring, no two boundaries on the stride share a slot until the
@@ -28668,7 +28671,7 @@ ones ([§12.6][s12-6], [§14][s14], [Appendix C][sC]). The bundled rulings:
 
 Supersedes [D-108][d-108].
 
-**Spec.** [§11.3][s11-3], [§12.6][s12-6], [§12.7][s12-7], [§13.6][s13-6], [§14][s14], [Appendix C][sC]
+**Sections.** [§11.3][s11-3], [§12.6][s12-6], [§12.7][s12-7], [§13.6][s13-6], [§14][s14], [Appendix C][sC]
 
 **Rationale.** [D-108][d-108] kept the two kinds apart for their messages and their tests.
 A `ServiceLifecycle` carries the status, so its message at `:built` says what
@@ -28719,7 +28722,7 @@ to halt at ([§12.6][s12-6], [§12.7][s12-7]). The bundled rulings:
 
 Supersedes [D-128][d-128], [D-219][d-219] and [D-404][d-404]. Amends [D-101][d-101], [D-127][d-127], [D-218][d-218], [D-255][d-255], [D-261][d-261], [D-269][d-269], [D-274][d-274], [D-316][d-316], [D-413][d-413], [D-450][d-450], [D-451][d-451] and [D-527][d-527].
 
-**Spec.** [§12.6][s12-6], [§12.7][s12-7], [§13.4][s13-4], [§13.5][s13-5], [Appendix A][sA], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§12.6][s12-6], [§12.7][s12-7], [§13.4][s13-4], [§13.5][s13-5], [Appendix A][sA], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** No call advanced a live run to an instant and left it open.
 `step!(sim; t_end = 5)` advances one frame
@@ -28772,7 +28775,7 @@ checks it only then ([§11.3][s11-3], [§12.6][s12-6]).
 
 Amends [D-498][d-498], [D-522][d-522], [D-527][d-527], [D-532][d-532] and [D-536][d-536].
 
-**Spec.** [§11.3][s11-3], [§12.6][s12-6]
+**Sections.** [§11.3][s11-3], [§12.6][s12-6]
 
 **Rationale.** The gate of `attach!` ran before the user's `claims` and `reads`,
 and a run could open while those ran. The change then landed in an open run,
@@ -28809,7 +28812,7 @@ check that fails. The values named below print compactly ([§13.2][s13-2],
 
 Amends [D-476][d-476].
 
-**Spec.** [§9.2][s9-2], [§11.2][s11-2], [§13.2][s13-2], [§14.8][s14-8], [Appendix C][sC]
+**Sections.** [§9.2][s9-2], [§11.2][s11-2], [§13.2][s13-2], [§14.8][s14-8], [Appendix C][sC]
 
 **Rationale.** The message of a kind raised at many checks had to work out which
 check had raised it, from the payload, in one long method away from all of them.
@@ -28841,7 +28844,7 @@ time ([§12.4][s12-4]).
 
 Amends [D-394][d-394].
 
-**Spec.** [§12.4][s12-4]
+**Sections.** [§12.4][s12-4]
 
 **Rationale.** Each interrupt gets past one obstacle. A device never unblocked may
 never wake, so its `shutdown!` never runs and its hardware may stay out of its
@@ -28868,7 +28871,7 @@ descriptor's parameter summary opens it into one entry per field.
 
 Amends [D-439][d-439].
 
-**Spec.** [§8.5][s8-5], [§13.9][s13-9]
+**Sections.** [§8.5][s8-5], [§13.9][s13-9]
 
 **Rationale.** A primitive has no children, since the build reads the class off
 the declarations and looks for children under an assembly alone. The summary left
@@ -28910,7 +28913,7 @@ the type that policy asks for.
 
 Supersedes [D-179][d-179]. Amends [D-033][d-033], [D-053][d-053] and [D-448][d-448].
 
-**Spec.** [§2.3][s2-3], [§8.2][s8-2], [§9.5][s9-5], [§10.4][s10-4], [Appendix A][sA], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§2.3][s2-3], [§8.2][s8-2], [§9.5][s9-5], [§10.4][s10-4], [Appendix A][sA], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** A guard makes two choices, the form of its predicate and whether
 its crossing is located. [D-179][d-179] let the first decide the second, so the build had
@@ -28971,7 +28974,7 @@ happens.
 
 Amends [D-201][d-201], [D-250][d-250] and [D-396][d-396].
 
-**Spec.** [§11.6][s11-6], [§11.8][s11-8], [§12.4][s12-4], [§13.2][s13-2], [§13.4][s13-4], [§13.6][s13-6], [Appendix A][sA], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§11.6][s11-6], [§11.8][s11-8], [§12.4][s12-4], [§13.2][s13-2], [§13.4][s13-4], [§13.6][s13-6], [Appendix A][sA], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** A failed hook left one line in the log and no record, so nothing in
 the simulation said that a device might be out of its safe state. A `DeviceCrash`
@@ -29018,7 +29021,7 @@ each kind that the ring lacks. It counts any other value as suppressed.
 
 Amends [D-136][d-136].
 
-**Spec.** [§11.8][s11-8], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§11.8][s11-8], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** [D-136][d-136] keeps the earliest values because the first occurrences hold
 the diagnostic content and later ones are noise. That is true of repeats of one
@@ -29053,7 +29056,7 @@ defaults to `true`.
 
 Amends [D-138][d-138], [D-177][d-177], [D-381][d-381], [D-396][d-396] and [D-567][d-567].
 
-**Spec.** [§11.6][s11-6], [§12.4][s12-4], [§13.2][s13-2], [§13.4][s13-4], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§11.6][s11-6], [§12.4][s12-4], [§13.2][s13-2], [§13.4][s13-4], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** A clear flag could mean that the run can do without the device, or
 that nobody thought about it. The framework read both as consent. The two mistakes
@@ -29095,7 +29098,7 @@ only the user knows.
 
 Amends [D-203][d-203].
 
-**Spec.** [§12.1][s12-1], [§12.4][s12-4], [§13.5][s13-5], [Appendix B][sB], [Appendix D][sD]
+**Sections.** [§12.1][s12-1], [§12.4][s12-4], [§13.5][s13-5], [Appendix B][sB], [Appendix D][sD]
 
 **Rationale.** A departure was recorded as a stop that the device had requested, so
 an author whose loop returned read that the device had called `stop!`. With devices
@@ -29145,7 +29148,8 @@ its device out, and the device's handle acts on no run.
 
 Amends [D-093][d-093], [D-244][d-244] and [D-570][d-570].
 
-**Spec.** [§11.1][s11-1], [§11.6][s11-6], [§11.8][s11-8], [§12.2][s12-2], [§12.4][s12-4], [§12.6][s12-6], [§13.2][s13-2], [§13.5][s13-5], [Appendix A][sA], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§11.1][s11-1], [§11.6][s11-6], [§11.8][s11-8], [§12.2][s12-2], [§12.4][s12-4], [§12.6][s12-6], [§13.2][s13-2], [§13.5][s13-5], [Appendix A][sA], [Appendix B][sB],
+[Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** The spec held that no task survives a stop, and a task abandoned at the
 join did. It read `running` as `true` once the next run opened, went on beside the new
@@ -29200,7 +29204,7 @@ throws `ClockLimit`.
 
 Supersedes [D-450][d-450]. Amends [D-445][d-445], [D-457][d-457], [D-458][d-458], [D-460][d-460], [D-465][d-465] and [D-561][d-561].
 
-**Spec.** [§2.1][s2-1], [§9.1][s9-1], [§9.2][s9-2], [§10.2][s10-2], [§10.5][s10-5], [§12.6][s12-6], [§13.4][s13-4], [§13.5][s13-5], [§14.5][s14-5], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§2.1][s2-1], [§9.1][s9-1], [§9.2][s9-2], [§10.2][s10-2], [§10.5][s10-5], [§12.6][s12-6], [§13.4][s13-4], [§13.5][s13-5], [§14.5][s14-5], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** Each clock written from an index is the float nearest its instant, and
 rounding to nearest never swaps two instants ([D-458][d-458]). A tie is then the only fault, and one
@@ -29266,7 +29270,7 @@ seconds of wall time have passed on the schedule since the burst opened.
 
 Amends [D-021][d-021] and [D-269][d-269].
 
-**Spec.** [§10.7][s10-7], [§12.1][s12-1], [Appendix B][sB], [Appendix D][sD]
+**Sections.** [§10.7][s10-7], [§12.1][s12-1], [Appendix B][sB], [Appendix D][sD]
 
 **Rationale.** A wait costs up to about 1 ms of a core, most of it the spin of `margin`. The
 pacer waited at every frame top, so frames of 1 ms took a whole core. A longer frame was
@@ -29315,7 +29319,7 @@ frame period. The constant replaces five frames' worth of budget.
 
 Amends [D-133][d-133].
 
-**Spec.** [§10.7][s10-7], [Appendix D][sD]
+**Sections.** [§10.7][s10-7], [Appendix D][sD]
 
 **Rationale.** [D-133][d-133] set the limit at `5·Δt_frame/p`, which is 100 ms for frames of 20 ms
 at real time. What the limit parts are hiccups of milliseconds and stalls of seconds,
@@ -29352,7 +29356,7 @@ time after its last yield, and gives the devices a turn in every wait of the pac
 
 Amends [D-027][d-027] and [D-535][d-535].
 
-**Spec.** [§12.2][s12-2]
+**Sections.** [§12.2][s12-2]
 
 **Rationale.** A yield costs about 12 µs on the thread that runs Julia's event loop, and a
 frame of a small model can take less than one. With a waiting device on one thread, an
@@ -29401,7 +29405,7 @@ paced run.
 
 Amends [D-480][d-480].
 
-**Spec.** [§10.7][s10-7], [§12.1][s12-1], [Appendix B][sB]
+**Sections.** [§10.7][s10-7], [§12.1][s12-1], [Appendix B][sB]
 
 **Rationale.** `lead` and `margin` are not free of each other. A wait at or below `margin` is
 all spin, so a `lead` that spans several frames within `margin` takes the whole core that
@@ -29480,7 +29484,8 @@ the next. A substep is what the integrator advances in one accepted attempt.
 Supersedes [D-443][d-443]. Amends [D-059][d-059], [D-081][d-081], [D-132][d-132], [D-223][d-223], [D-249][d-249], [D-261][d-261], [D-317][d-317], [D-407][d-407], [D-441][d-441],
 [D-445][d-445], [D-449][d-449], [D-460][d-460], [D-474][d-474], [D-529][d-529], [D-572][d-572], [D-573][d-573], [D-574][d-574], [D-575][d-575] and [D-576][d-576].
 
-**Spec.** [§2.1][s2-1], [§2.2][s2-2], [§2.3][s2-3], [§2.4][s2-4], [§10.1][s10-1], [§10.2][s10-2], [§10.3][s10-3], [§10.4][s10-4], [§10.5][s10-5], [§10.7][s10-7], [§11.2][s11-2], [§12.1][s12-1], [§12.6][s12-6], [§13.4][s13-4], [Appendix B][sB], [Appendix D][sD]
+**Sections.** [§2.1][s2-1], [§2.2][s2-2], [§2.3][s2-3], [§2.4][s2-4], [§10.1][s10-1], [§10.2][s10-2], [§10.3][s10-3], [§10.4][s10-4], [§10.5][s10-5], [§10.7][s10-7], [§11.2][s11-2], [§12.1][s12-1], [§12.6][s12-6],
+[§13.4][s13-4], [Appendix B][sB], [Appendix D][sD]
 
 **Rationale.** The frame dates from the time when the step was fixed in advance. It then gave
 three things, a ceiling on the step, a coarser grouping of steps for the exchange with the
@@ -29544,7 +29549,7 @@ step that a frame divided. The user accepted it.
 
 Supersedes [D-486][d-486]. Amends [D-156][d-156], [D-449][d-449], [D-452][d-452], [D-454][d-454], [D-460][d-460], [D-465][d-465], [D-479][d-479] and [D-572][d-572].
 
-**Spec.** [§2.2][s2-2], [§9.2][s9-2], [§10.2][s10-2], [§10.5][s10-5], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§2.2][s2-2], [§9.2][s9-2], [§10.2][s10-2], [§10.5][s10-5], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** The user gives `h_max` where they gave `Δt_frame`, so the burden is the same. It
 closes two gaps. `BS3` proposes an infinite first step, which `h_max` caps. And a run at rest
@@ -29590,7 +29595,7 @@ real by [D-579][d-579], so the rule stands.
 
 Amends [D-133][d-133], [D-274][d-274], [D-316][d-316], [D-452][d-452] and [D-460][d-460].
 
-**Spec.** [§2.2][s2-2], [§2.4][s2-4], [§10.2][s10-2], [§10.5][s10-5], [§12.4][s12-4], [§12.6][s12-6], [§13.5][s13-5], [Appendix B][sB]
+**Sections.** [§2.2][s2-2], [§2.4][s2-4], [§10.2][s10-2], [§10.5][s10-5], [§12.4][s12-4], [§12.6][s12-6], [§13.5][s13-5], [Appendix B][sB]
 
 **Rationale.** [D-133][d-133] rejected a short final step because the grid `tₖ = t₀ + k·h` forbade it. A
 step's end now comes from its index in its span, so a cut moves no later one. A stopped run is
@@ -29649,7 +29654,7 @@ up to the start of the first step cut.
 
 Amends [D-388][d-388], [D-390][d-390] and [D-561][d-561].
 
-**Spec.** [§12.6][s12-6], [§12.7][s12-7], [§13.4][s13-4], [Appendix B][sB]
+**Sections.** [§12.6][s12-6], [§12.7][s12-7], [§13.4][s13-4], [Appendix B][sB]
 
 **Rationale.** [D-561][d-561] rounded `t_to` down, so that a halt before an event stood before it. An
 adaptive method learns where a step ends only by taking it, so that rounding cannot be kept. A
@@ -29684,7 +29689,7 @@ caller who must stand before an event asks for an earlier instant or declares on
 
 Amends [D-274][d-274], [D-319][d-319], [D-429][d-429] and [D-441][d-441].
 
-**Spec.** [§12.6][s12-6], [§14.10][s14-10], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§12.6][s12-6], [§14.10][s14-10], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** [D-274][d-274] refused the checkpoint at a `t*` because the loop integrated whole frames and
 no use was known. The state at a touchdown or a crash is the use. The clocks of two steps' ends
@@ -29714,7 +29719,7 @@ never swap, and a tie is refused ([D-572][d-572]), so comparing clocks recovers 
 
 Supersedes the second and third bullets of [D-446][d-446]. Amends [D-018][d-018], [D-133][d-133] and [D-470][d-470].
 
-**Spec.** [§2.3][s2-3], [§9.2][s9-2], [§10.4][s10-4], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§2.3][s2-3], [§9.2][s9-2], [§10.4][s10-4], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** [D-446][d-446] rejected a tolerance relative to the piece being localized, since a piece can be
 arbitrarily short. The opening substep's length does not have that fault. Its other reason was
@@ -29759,7 +29764,7 @@ tolerances. At a tight tolerance the width can bound the error, and the user the
 
 Amends [D-181][d-181], [D-292][d-292] and [D-460][d-460].
 
-**Spec.** [§10.2][s10-2], [§10.4][s10-4], [§10.6][s10-6], [§11.8][s11-8], [Appendix C][sC]
+**Sections.** [§10.2][s10-2], [§10.4][s10-4], [§10.6][s10-6], [§11.8][s11-8], [Appendix C][sC]
 
 **Rationale.** The frame limited these reports. A report per step would repeat at every step of a
 steady trouble, and a step can take a microsecond.
@@ -29795,7 +29800,7 @@ each scalar of the state.
 
 Amends [D-101][d-101], [D-127][d-127], [D-217][d-217], [D-218][d-218], [D-260][d-260], [D-274][d-274], [D-290][d-290], [D-319][d-319], [D-451][d-451], [D-543][d-543] and [D-561][d-561].
 
-**Spec.** [§11.5][s11-5], [§12.6][s12-6], [§12.7][s12-7], [§13.4][s13-4], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§11.5][s11-5], [§12.6][s12-6], [§12.7][s12-7], [§13.4][s13-4], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** An identical build takes the same steps, so every record matches exactly. A changed
 model under a fixed-step method matches too, since its steps do not depend on the state. Under an
@@ -29835,7 +29840,7 @@ passed over a batch, and none parted from the replay that went on.
 
 Amends [D-449][d-449], [D-467][d-467] and [D-471][d-471].
 
-**Spec.** [§9.2][s9-2], [§13.9][s13-9]
+**Sections.** [§9.2][s9-2], [§13.9][s13-9]
 
 **Rationale.** The chart needed a column per exact unit for the frame tops that fell between two
 base ticks. With no frame tops the two charts are one, and one function draws both.
@@ -29858,7 +29863,7 @@ on every way out.
   Before Windows 11 there is no such rule, and a refused opt-out is not reported.
 - `step!` makes no request.
 
-**Spec.** [§10.7][s10-7]
+**Sections.** [§10.7][s10-7]
 
 **Rationale.** The `margin` of [D-576][d-576] covers a system whose timer is as fine as a millisecond.
 On a Windows 11 PC `sleep` overshot by 8 to 16 ms by default, so practically every wait that
@@ -29907,7 +29912,7 @@ Annotation (2026-12-27): the record of [D-588][d-588] shows a request that is gr
 
 Amends [D-460][d-460].
 
-**Spec.** [§9.2][s9-2], [§10.2][s10-2], [§10.7][s10-7], [§13.9][s13-9], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§9.2][s9-2], [§10.2][s10-2], [§10.7][s10-7], [§13.9][s13-9], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** [D-460][d-460] required the floor under the rule that a domain rate is not a framework
 default. The rule fits `Δt_base`, which sets how often a component runs. The floor is a
@@ -29951,7 +29956,7 @@ deadline, and `overslept`, the seconds they ended past it, summed.
 
 Amends [D-269][d-269].
 
-**Spec.** [§10.7][s10-7]
+**Sections.** [§10.7][s10-7]
 
 **Rationale.** Nothing in the record told whether a run's `margin` covers how late the system
 wakes the loop. The deadline is booked before the wait, `waited` mixes the lateness in, and
@@ -30011,7 +30016,7 @@ Dormand–Prince 5(4) pair under `BS3`'s step control. The bundled rulings:
 
 Amends [D-018][d-018], [D-461][d-461] and [D-582][d-582].
 
-**Spec.** [§10.2][s10-2], [§10.4][s10-4], [§12.6][s12-6], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§10.2][s10-2], [§10.4][s10-4], [§12.6][s12-6], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** [D-461][d-461] left this pair to wait for the offline study that wants it. The audience
 has a smooth continuous model, few or no ticks and a tight tolerance. The framework serves it beside
@@ -30093,7 +30098,7 @@ estimate.
 
 Amends [D-452][d-452], [D-461][d-461] and [D-589][d-589].
 
-**Spec.** [§2.2][s2-2], [§2.4][s2-4], [§9.2][s9-2], [§10.2][s10-2], [§10.3][s10-3], [§11.5][s11-5], [§12.7][s12-7], [§13.4][s13-4], [§13.9][s13-9], [Appendix B][sB], [Appendix C][sC],
+**Sections.** [§2.2][s2-2], [§2.4][s2-4], [§9.2][s9-2], [§10.2][s10-2], [§10.3][s10-3], [§11.5][s11-5], [§12.7][s12-7], [§13.4][s13-4], [§13.9][s13-9], [Appendix B][sB], [Appendix C][sC],
 [Appendix D][sD]
 
 **Rationale.** [D-461][d-461] left the first attempt as long as `h_max` and the span allow, and its
@@ -30223,7 +30228,7 @@ whose first attempt would cross the instant. The stepping of [D-579][d-579] does
 
 Amends [D-579][d-579].
 
-**Spec.** [§2.2][s2-2], [§2.4][s2-4], [§10.2][s10-2], [§10.5][s10-5]
+**Sections.** [§2.2][s2-2], [§2.4][s2-4], [§10.2][s10-2], [§10.5][s10-5]
 
 **Rationale.** [D-579][d-579] said that a stopped run is a prefix of the unstopped one but for its
 last step. That holds where the method accepts the cut attempt, as a fixed-step one always
@@ -30269,7 +30274,7 @@ documentation advises the root task.
   the root task computes.
 - `Threads.@spawn :interactive` with one interactive thread is advised against.
 
-**Spec.** [§10.7][s10-7], [§12.2][s12-2], [§12.6][s12-6]
+**Sections.** [§10.7][s10-7], [§12.2][s12-2], [§12.6][s12-6]
 
 **Rationale.** The loop runs on the calling task ([D-310][d-310]), and Julia 1.13 makes the choice of
 task matter twice. `Threads.@spawn` puts the loop among the device tasks. The root
@@ -30332,7 +30337,7 @@ tight below the roster plus one, as before.
 
 Amends [D-401][d-401].
 
-**Spec.** [§12.2][s12-2]
+**Sections.** [§12.2][s12-2]
 
 **Rationale.** `Threads.nthreads()` counts the default pool alone. Julia 1.13 runs the root
 task on an interactive thread, unless it starts without one, and the device tasks are in the
@@ -30377,7 +30382,7 @@ stepper seam. The bundled rulings:
 
 Amends [D-017][d-017], [D-018][d-018] and [D-461][d-461].
 
-**Spec.** [§2.2][s2-2], [§10.2][s10-2], [§10.4][s10-4], [§12.6][s12-6], [Appendix B][sB], [Appendix C][sC]
+**Sections.** [§2.2][s2-2], [§10.2][s10-2], [§10.4][s10-4], [§12.6][s12-6], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** [D-017][d-017] left stiff models to an adapter over `OrdinaryDiffEq`, and [§10.2][s10-2] argued for a
 low order under any step control. Three studies and a prototype tested both. Their reports and
@@ -30465,7 +30470,7 @@ rulings:
 
 Amends [D-551][d-551], and takes up the binding that [D-534][d-534] left for an implicit method.
 
-**Spec.** [§7.2][s7-2], [§9.4][s9-4], [§10.2][s10-2], [§13.4][s13-4], [§14.10][s14-10], [Appendix D][sD]
+**Sections.** [§7.2][s7-2], [§9.4][s9-4], [§10.2][s10-2], [§13.4][s13-4], [§14.10][s14-10], [Appendix D][sD]
 
 **Rationale.** Linearization already rests on the seeded pass ([D-266][d-266]), so one mechanism answers both.
 The matrix equals `linearize`'s `A` to the bit in mid-run, on nine models of 5 to 100 states
@@ -30510,7 +30515,7 @@ substep takes its own. Every attempt factors its own matrix.
 - A retry is told by the attempt's ordinal, which the execution cursor carries. The stepper stores
   no mark of its own.
 
-**Spec.** [§10.2][s10-2]
+**Sections.** [§10.2][s10-2]
 
 **Rationale.** A retry starts from the state, the clock and the inputs of the attempt before it, so the
 matrix is right to the bit. A substep's end is then a function of the model at its start and of the
@@ -30559,7 +30564,7 @@ the run goes on.
 
 Amends [D-583][d-583].
 
-**Spec.** [§10.2][s10-2], [§11.8][s11-8], [§13.2][s13-2], [Appendix C][sC], [Appendix D][sD]
+**Sections.** [§10.2][s10-2], [§11.8][s11-8], [§13.2][s13-2], [Appendix C][sC], [Appendix D][sD]
 
 **Rationale.** Such a partial does not mean that no derivative exists. `norm(v)·v` has a zero slope at
 rest, and its `NaN` comes from `0·Inf` in the `Dual` arithmetic. Of 18 cases a user would write, 11
@@ -30620,7 +30625,7 @@ and an implicit method alike. The bundled rulings:
 
 Amends [D-312][d-312].
 
-**Spec.** [§8.2][s8-2], [§9.2][s9-2], [§9.4][s9-4], [§9.5][s9-5], [§10.2][s10-2], [§13.7][s13-7], [§14.10][s14-10], [Appendix B][sB]
+**Sections.** [§8.2][s8-2], [§9.2][s9-2], [§9.4][s9-4], [§9.5][s9-5], [§10.2][s10-2], [§13.7][s13-7], [§14.10][s14-10], [Appendix B][sB]
 
 **Rationale.** [§10.2][s10-2] said that the stepper need not be generic, since linearization drives the sweep.
 No entry ruled it, and [D-317][d-317] had since made a model at another scalar public and stepped. The clause
@@ -30658,7 +30663,7 @@ warning lives on the deployment's list and is logged once.
 
 Amends [D-485][d-485].
 
-**Spec.** [§9.2][s9-2], [§10.2][s10-2], [§13.2][s13-2], [Appendix C][sC]
+**Sections.** [§9.2][s9-2], [§10.2][s10-2], [§13.2][s13-2], [Appendix C][sC]
 
 **Rationale.** A pin is a declared zero in every Jacobian ([D-266][d-266], [D-286][d-286]). It is what linearization is
 asked for, and it is wrong for a solver where the state acts through it. A Rosenbrock method that is no
@@ -30706,7 +30711,7 @@ states. The bundled rulings:
 
 Amends [D-286][d-286] and [D-312][d-312].
 
-**Spec.** [§7.2][s7-2], [§8.2][s8-2], [§10.2][s10-2], [§13.7][s13-7]
+**Sections.** [§7.2][s7-2], [§8.2][s8-2], [§10.2][s10-2], [§13.7][s13-7]
 
 **Rationale.** A Rosenbrock method needs the derivative of the flow by the time to hold its order. No
 declaration says whether a stage reads the clock, since every continuous bundle holds `t`. Seeding the
@@ -30743,7 +30748,7 @@ steps were the same or the error was lower (`conference/tie_built.txt`).
 `Ki (r - y)`, the integrator's input, as the trackers do with `K_int (z_ref - z)`. The code
 therefore blocks the same side of `u` under a gain of either sign. Amends [D-554][d-554].
 
-**Spec.** [§13.7][s13-7]
+**Sections.** [§13.7][s13-7]
 
 **Rationale.** A code of `1` says that a larger `u` has no more effect, so the gate must stop what
 would raise the integral term. Under a negative `Ki` that is a negative error. The first form
@@ -30768,7 +30773,7 @@ loop sends on. The bundled rulings:
 
 Amends [D-030][d-030].
 
-**Spec.** [§12.4][s12-4], [Appendix A][sA]
+**Sections.** [§12.4][s12-4], [Appendix A][sA]
 
 **Rationale.** The tail wakes the devices and calls each `unblock!` at once. A sender that closed its
 socket there lost the final snapshot in 20 runs of 20, on one thread and on four, with a message of
@@ -30797,7 +30802,7 @@ the read after its last send. The bundled rulings:
 
 Amends [D-602][d-602].
 
-**Spec.** [§11.6][s11-6], [Appendix A][sA]
+**Sections.** [§11.6][s11-6], [Appendix A][sA]
 
 **Rationale.** [D-602][d-602] asked every device that reads and sends for separate resources. A WebSocket has one
 connection. Its loop blocks in `wait_next_snapshot`, which the stop wakes, so it needs no hook to send
@@ -30837,7 +30842,7 @@ its own, `open_substep!(stepper, model)`, and the attempts go from it. The bundl
 
 Amends [D-447][d-447], [D-452][d-452], [D-461][d-461], [D-534][d-534], [D-590][d-590], [D-595][d-595], [D-596][d-596] and [D-597][d-597].
 
-**Spec.** [§9.4][s9-4], [§10.2][s10-2], [§10.3][s10-3], [§13.4][s13-4], [Appendix B][sB], [Appendix D][sD]
+**Sections.** [§9.4][s9-4], [§10.2][s10-2], [§10.3][s10-3], [§13.4][s13-4], [Appendix B][sB], [Appendix D][sD]
 
 **Rationale.** A substep has one start and several attempts, and the seam had a call for the attempt
 alone. So each attempt evaluated the start again, and `Rodas5P` read the ordinal in the cursor to tell
@@ -30898,7 +30903,7 @@ beyond reading as zero what is not finite. The bundled rulings:
 
 Amends [D-597][d-597].
 
-**Spec.** [§10.2][s10-2]
+**Sections.** [§10.2][s10-2]
 
 **Rationale.** The two faults differ. At the point itself a spoiled row costs steps and no accuracy. Near
 it a step costs accuracy and no sign is given.
@@ -31519,103 +31524,103 @@ second fault is open in `pending.md`.
 [d-603]: #d-603--let-a-device-on-one-connection-end-its-own-read-after-its-last-send
 [d-604]: #d-604--hand-a-backend-each-substeps-start-once-and-let-every-attempt-go-from-it
 [d-605]: #d-605--leave-a-singular-slope-to-nansafe_mode-and-to-a-smooth-model-and-repair-no-jacobian
-[s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
-[s10-2]: spec.md#102-the-stepper-seam
-[s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property
-[s10-4]: spec.md#104-localization-mechanics
-[s10-5]: spec.md#105-multi-rate-execution-sweeps-spans-and-the-clock
-[s10-6]: spec.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
-[s10-7]: spec.md#107-real-time-pacing
-[s11-1]: spec.md#111-no-shared-mutable-model-staged-writes-snapshot-reads
-[s11-2]: spec.md#112-outbound-snapshot-publication
-[s11-3]: spec.md#113-inbound-root-inputs-claims-and-the-frozen-roster
-[s11-4]: spec.md#114-inbound-per-device-staging-representation-and-the-drain
-[s11-5]: spec.md#115-inbound-the-input-trace
-[s11-6]: spec.md#116-devices-one-authoring-contract-no-taxonomy
-[s11-7]: spec.md#117-the-gui-write-path-port-resolution-and-the-staging-contract
-[s11-8]: spec.md#118-diagnostics-and-liveness-the-per-writer-diagnostic-cell
-[s12]: spec.md#12-runtime-periphery-lifecycle-and-orchestration
-[s12-1]: spec.md#121-control-plane
-[s12-2]: spec.md#122-loop-scheduling-wait-primitive-yields-thread-budget
-[s12-3]: spec.md#123-the-next-snapshot-wait
-[s12-4]: spec.md#124-shutdown-protocol
-[s12-5]: spec.md#125-scripts-and-the-mid-run-mutation-doctrine
-[s12-6]: spec.md#126-run-lifecycle-and-partial-advance
-[s12-7]: spec.md#127-replay-the-trace-re-drives-the-ordinary-loop
-[s13]: spec.md#13-error-discipline
-[s13-1]: spec.md#131-reporting-policy-collect-the-checks-fail-the-evaluations-fast
-[s13-2]: spec.md#132-diagnostics-structured-values-one-carrier-exception
-[s13-3]: spec.md#133-build-primitives-resolve-and-the-face-list-accessors
-[s13-4]: spec.md#134-runtime-failures-one-catch-site-an-execution-cursor
-[s13-5]: spec.md#135-termination-is-a-state-not-an-exception
-[s13-6]: spec.md#136-abnormal-shutdown-one-tail-two-entries
-[s13-7]: spec.md#137-tooling-consequences-face-routes-and-the-component-library
-[s13-8]: spec.md#138-cycle-diagnosis
-[s13-9]: spec.md#139-the-descriptor-an-artifact-rendered-to-data
-[s14]: spec.md#14-stopped-sim-services
-[s14-1]: spec.md#141-conditions-are-path-addressed-overlays-on-the-declared-defaults
-[s14-10]: spec.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
-[s14-2]: spec.md#142-fragment-composition-locality-without-schema
-[s14-3]: spec.md#143-resolution-flatten-validate-convert
-[s14-4]: spec.md#144-applying-a-resolved-condition-and-the-read-selectors
-[s14-5]: spec.md#145-boundary-zero-an-ordinary-boundary-with-authored-incoming-transitions
-[s14-6]: spec.md#146-root-input-totality-the-missing-value-error-and-the-override-combinator
-[s14-7]: spec.md#147-the-trim-problem-namedtuple-decisions-declared-reads-named-residuals
-[s14-8]: spec.md#148-the-trim-service-solver-seam-scratch-stores-commit-and-report
-[s14-9]: spec.md#149-mounting-problems-as-relocatable-values
-[s2]: spec.md#2-formalism
-[s2-1]: spec.md#21-time-and-boundaries
-[s2-2]: spec.md#22-integration-and-inputs
-[s2-3]: spec.md#23-events-two-detection-policies
-[s2-4]: spec.md#24-runs
-[s2-5]: spec.md#25-exclusions-deliberate
-[s3]: spec.md#3-component-taxonomy
-[s3-1]: spec.md#31-continuous-component-the-hybrid-primitive
-[s3-2]: spec.md#32-periodic-discrete-component
-[s3-3]: spec.md#33-assembly
-[s3-4]: spec.md#34-why-two-tiers-not-one-hybrid-primitive
-[s4]: spec.md#4-ports-and-signals
-[s4-1]: spec.md#41-immutable-value-semantics
-[s4-2]: spec.md#42-consumers-see-ports-not-stages
-[s4-3]: spec.md#43-table-mechanics-and-port-granularity
-[s4-4]: spec.md#44-function-valued-signals-environment-access
-[s5-1]: spec.md#51-the-ordering-problem
-[s5-2]: spec.md#52-two-stage-outputs-signatures-bundles-and-the-hand-off-laws
-[s5-3]: spec.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
-[s5-4]: spec.md#54-artificial-loops-and-the-escape-hatch
-[s5-5]: spec.md#55-algebraic-loop-policy-reject-at-build-time
-[s6]: spec.md#6-composition-connections-aggregation-and-hierarchy
-[s6-1]: spec.md#61-connections-and-hierarchy
-[s6-2]: spec.md#62-aggregation-explicit-summing-junctions
-[s6-3]: spec.md#63-rates-down-the-hierarchy
-[s7]: spec.md#7-state-and-data-representation
-[s7-1]: spec.md#71-continuous-state-structured-immutable-flat-backing
-[s7-2]: spec.md#72-numeric-genericity-eltype
-[s7-3]: spec.md#73-discrete-state-modes-and-workspace
-[s7-4]: spec.md#74-the-computerintegrator-split
-[s8]: spec.md#8-the-declaration-layer-components-and-assemblies
-[s8-1]: spec.md#81-position-a-declarative-trait-layer-in-plain-julia-no-macros
-[s8-2]: spec.md#82-the-declaration-inventory
-[s8-3]: spec.md#83-visibility-the-contract-is-the-interface
-[s8-4]: spec.md#84-failure-walkthroughs-the-error-locality-grounding
-[s8-5]: spec.md#85-assembly-declaration-type-based-class-by-declaration-shape
-[s8-6]: spec.md#86-paths-wiring-and-faces
-[s8-7]: spec.md#87-rate-scopes
-[s8-8]: spec.md#88-computed-connections-and-generic-holding
-[s9]: spec.md#9-the-build-pipeline
-[s9-1]: spec.md#91-the-builds-three-steps
-[s9-2]: spec.md#92-the-build-and-deployment-artifacts
-[s9-3]: spec.md#93-probing-and-input-synthesis
-[s9-4]: spec.md#94-activations-executable-sets-laziness-caching
-[s9-5]: spec.md#95-the-always-on-conformance-check
-[s9-6]: spec.md#96-stopped-sim-services-as-activation-clients
-[s9-7]: spec.md#97-the-compiled-executor
-[s9-8]: spec.md#98-allocation-policy-a-scoped-invariant
-[sA]: spec.md#appendix-a-taught-contracts-the-author-facing-index
-[sB]: spec.md#appendix-b-api-synopsis-the-entry-points
-[sC]: spec.md#appendix-c-the-diagnostic-kind-set
-[sD]: spec.md#appendix-d-glossary
-[sD-10]: spec.md#d10-meta-vocabulary
-[sD-3]: spec.md#d3-evaluation-and-scheduling
-[sD-6]: spec.md#d6-runtime-periphery
-[sD-8]: spec.md#d8-stopped-sim-services-and-the-condition-algebra
+[s10-1]: design.md#101-loop-ownership-the-framework-owns-the-simulation-loop
+[s10-2]: design.md#102-the-stepper-seam
+[s10-3]: design.md#103-signal-table-consistency-is-a-boundary-property
+[s10-4]: design.md#104-localization-mechanics
+[s10-5]: design.md#105-multi-rate-execution-sweeps-spans-and-the-clock
+[s10-6]: design.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
+[s10-7]: design.md#107-real-time-pacing
+[s11-1]: design.md#111-no-shared-mutable-model-staged-writes-snapshot-reads
+[s11-2]: design.md#112-outbound-snapshot-publication
+[s11-3]: design.md#113-inbound-root-inputs-claims-and-the-frozen-roster
+[s11-4]: design.md#114-inbound-per-device-staging-representation-and-the-drain
+[s11-5]: design.md#115-inbound-the-input-trace
+[s11-6]: design.md#116-devices-one-authoring-contract-no-taxonomy
+[s11-7]: design.md#117-the-gui-write-path-port-resolution-and-the-staging-contract
+[s11-8]: design.md#118-diagnostics-and-liveness-the-per-writer-diagnostic-cell
+[s12]: design.md#12-runtime-periphery-lifecycle-and-orchestration
+[s12-1]: design.md#121-control-plane
+[s12-2]: design.md#122-loop-scheduling-wait-primitive-yields-thread-budget
+[s12-3]: design.md#123-the-next-snapshot-wait
+[s12-4]: design.md#124-shutdown-protocol
+[s12-5]: design.md#125-scripts-and-the-mid-run-mutation-doctrine
+[s12-6]: design.md#126-run-lifecycle-and-partial-advance
+[s12-7]: design.md#127-replay-the-trace-re-drives-the-ordinary-loop
+[s13]: design.md#13-error-discipline
+[s13-1]: design.md#131-reporting-policy-collect-the-checks-fail-the-evaluations-fast
+[s13-2]: design.md#132-diagnostics-structured-values-one-carrier-exception
+[s13-3]: design.md#133-build-primitives-resolve-and-the-face-list-accessors
+[s13-4]: design.md#134-runtime-failures-one-catch-site-an-execution-cursor
+[s13-5]: design.md#135-termination-is-a-state-not-an-exception
+[s13-6]: design.md#136-abnormal-shutdown-one-tail-two-entries
+[s13-7]: design.md#137-tooling-consequences-face-routes-and-the-component-library
+[s13-8]: design.md#138-cycle-diagnosis
+[s13-9]: design.md#139-the-descriptor-an-artifact-rendered-to-data
+[s14]: design.md#14-stopped-sim-services
+[s14-1]: design.md#141-conditions-are-path-addressed-overlays-on-the-declared-defaults
+[s14-10]: design.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
+[s14-2]: design.md#142-fragment-composition-locality-without-schema
+[s14-3]: design.md#143-resolution-flatten-validate-convert
+[s14-4]: design.md#144-applying-a-resolved-condition-and-the-read-selectors
+[s14-5]: design.md#145-boundary-zero-an-ordinary-boundary-with-authored-incoming-transitions
+[s14-6]: design.md#146-root-input-totality-the-missing-value-error-and-the-override-combinator
+[s14-7]: design.md#147-the-trim-problem-namedtuple-decisions-declared-reads-named-residuals
+[s14-8]: design.md#148-the-trim-service-solver-seam-scratch-stores-commit-and-report
+[s14-9]: design.md#149-mounting-problems-as-relocatable-values
+[s2]: design.md#2-formalism
+[s2-1]: design.md#21-time-and-boundaries
+[s2-2]: design.md#22-integration-and-inputs
+[s2-3]: design.md#23-events-two-detection-policies
+[s2-4]: design.md#24-runs
+[s2-5]: design.md#25-exclusions-deliberate
+[s3]: design.md#3-component-taxonomy
+[s3-1]: design.md#31-continuous-component-the-hybrid-primitive
+[s3-2]: design.md#32-periodic-discrete-component
+[s3-3]: design.md#33-assembly
+[s3-4]: design.md#34-why-two-tiers-not-one-hybrid-primitive
+[s4]: design.md#4-ports-and-signals
+[s4-1]: design.md#41-immutable-value-semantics
+[s4-2]: design.md#42-consumers-see-ports-not-stages
+[s4-3]: design.md#43-table-mechanics-and-port-granularity
+[s4-4]: design.md#44-function-valued-signals-environment-access
+[s5-1]: design.md#51-the-ordering-problem
+[s5-2]: design.md#52-two-stage-outputs-signatures-bundles-and-the-hand-off-laws
+[s5-3]: design.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
+[s5-4]: design.md#54-artificial-loops-and-the-escape-hatch
+[s5-5]: design.md#55-algebraic-loop-policy-reject-at-build-time
+[s6]: design.md#6-composition-connections-aggregation-and-hierarchy
+[s6-1]: design.md#61-connections-and-hierarchy
+[s6-2]: design.md#62-aggregation-explicit-summing-junctions
+[s6-3]: design.md#63-rates-down-the-hierarchy
+[s7]: design.md#7-state-and-data-representation
+[s7-1]: design.md#71-continuous-state-structured-immutable-flat-backing
+[s7-2]: design.md#72-numeric-genericity-eltype
+[s7-3]: design.md#73-discrete-state-modes-and-workspace
+[s7-4]: design.md#74-the-computerintegrator-split
+[s8]: design.md#8-the-declaration-layer-components-and-assemblies
+[s8-1]: design.md#81-position-a-declarative-trait-layer-in-plain-julia-no-macros
+[s8-2]: design.md#82-the-declaration-inventory
+[s8-3]: design.md#83-visibility-the-contract-is-the-interface
+[s8-4]: design.md#84-failure-walkthroughs-the-error-locality-grounding
+[s8-5]: design.md#85-assembly-declaration-type-based-class-by-declaration-shape
+[s8-6]: design.md#86-paths-wiring-and-faces
+[s8-7]: design.md#87-rate-scopes
+[s8-8]: design.md#88-computed-connections-and-generic-holding
+[s9]: design.md#9-the-build-pipeline
+[s9-1]: design.md#91-the-builds-three-steps
+[s9-2]: design.md#92-the-build-and-deployment-artifacts
+[s9-3]: design.md#93-probing-and-input-synthesis
+[s9-4]: design.md#94-activations-executable-sets-laziness-caching
+[s9-5]: design.md#95-the-always-on-conformance-check
+[s9-6]: design.md#96-stopped-sim-services-as-activation-clients
+[s9-7]: design.md#97-the-compiled-executor
+[s9-8]: design.md#98-allocation-policy-a-scoped-invariant
+[sA]: design.md#appendix-a-taught-contracts-the-author-facing-index
+[sB]: design.md#appendix-b-api-synopsis-the-entry-points
+[sC]: design.md#appendix-c-the-diagnostic-kind-set
+[sD]: design.md#appendix-d-glossary
+[sD-10]: design.md#d10-meta-vocabulary
+[sD-3]: design.md#d3-evaluation-and-scheduling
+[sD-6]: design.md#d6-runtime-periphery
+[sD-8]: design.md#d8-stopped-sim-services-and-the-condition-algebra

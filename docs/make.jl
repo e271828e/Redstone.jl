@@ -8,9 +8,9 @@ cp(joinpath(@__DIR__, "..", "README.md"), joinpath(@__DIR__, "src", "index.md");
 cp(joinpath(@__DIR__, "..", "src", "descriptor.json"), joinpath(@__DIR__, "src", "descriptor.json");
    force = true)
 
-# The glossary page is generated from the spec's Appendix D.
+# The glossary page is generated from the design document's Appendix D.
 include("glossary.jl")
-write_glossary(joinpath(@__DIR__, "..", "design", "spec.md"),
+write_glossary(joinpath(@__DIR__, "..", "design", "design.md"),
                joinpath(@__DIR__, "src", "glossary.md"))
 
 DocMeta.setdocmeta!(Redstone, :DocTestSetup, :(using Redstone); recursive = true)

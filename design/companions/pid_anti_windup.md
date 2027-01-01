@@ -1,13 +1,13 @@
 # The PID component: anti-windup, the two axes and the variants weighed
 
-*A companion record, not normative text. The ground truth is `spec.md`
+*A companion record, not normative text. The ground truth is `design.md`
 [§13.7][s13-7] (the library), [§5.3][s5-3] and [§5.4][s5-4] (feedthrough and artificial loops), [§2.3][s2-3]
 and [§10.4][s10-4] (events and localization) and [§7.3][s7-3] (modes), with decisions [D-566][d-566],
-[D-231][d-231] and [D-313][d-313]. If this document and the spec ever disagree, the spec
-wins. It was written on 2026-10-07, when the PID was promoted from an
-example-first row of the inventory to a component of the library, to keep the
-reasoning that chose its anti-windup design and to record the variants it
-does not carry.*
+[D-231][d-231] and [D-313][d-313]. If this document and the design document ever disagree, the
+design document wins. It was written on 2026-10-07, when the PID was promoted
+from an example-first row of the inventory to a component of the library, to
+keep the reasoning that chose its anti-windup design and to record the variants
+it does not carry.*
 
 The inventory listed a PID with anti-windup as *example first*, because the
 design space, the controller's form, the anti-windup scheme and the
@@ -429,9 +429,9 @@ not-carried item common to the pair.
 ## 10. Vectors, scheduled parameters and the weights
 
 Added on 2026-10-08, superseding the type parameters, the fields and the
-scalar sketch of sections 7 and 9. The spec names neither the PID's shape
-nor its parameters, so the design lives here and in the inventory
-([§13.7][s13-7], [D-313][d-313]).
+scalar sketch of sections 7 and 9. The design document names neither the PID's
+shape nor its parameters, so the design lives here and in the inventory ([§13.7][s13-7],
+[D-313][d-313]).
 
 **Widening, not forking.** The library's vector components are one struct each
 over `V <: Union{Float64, SArray{<:Tuple, Float64}}`, with the law in
@@ -630,13 +630,13 @@ flight-stack precedents for a signed limit status reported up a cascade.
 [d-554]: ../log.md#d-554--take-a-controllers-saturation-engaged-and-v-as-ordinary-parameters
 [d-566]: ../log.md#d-566--declare-an-events-detection-policy-and-hold-its-guard-to-it
 [d-601]: ../log.md#d-601--gate-a-pids-integrator-input-not-its-error-on-the-saturation-code
-[s10-4]: ../spec.md#104-localization-mechanics
-[s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library
-[s13-8]: ../spec.md#138-cycle-diagnosis
-[s2-3]: ../spec.md#23-events-two-detection-policies
-[s5-3]: ../spec.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
-[s5-4]: ../spec.md#54-artificial-loops-and-the-escape-hatch
-[s6-3]: ../spec.md#63-rates-down-the-hierarchy
-[s7-3]: ../spec.md#73-discrete-state-modes-and-workspace
-[s8-2]: ../spec.md#82-the-declaration-inventory
-[s8-6]: ../spec.md#86-paths-wiring-and-faces
+[s10-4]: ../design.md#104-localization-mechanics
+[s13-7]: ../design.md#137-tooling-consequences-face-routes-and-the-component-library
+[s13-8]: ../design.md#138-cycle-diagnosis
+[s2-3]: ../design.md#23-events-two-detection-policies
+[s5-3]: ../design.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
+[s5-4]: ../design.md#54-artificial-loops-and-the-escape-hatch
+[s6-3]: ../design.md#63-rates-down-the-hierarchy
+[s7-3]: ../design.md#73-discrete-state-modes-and-workspace
+[s8-2]: ../design.md#82-the-declaration-inventory
+[s8-6]: ../design.md#86-paths-wiring-and-faces

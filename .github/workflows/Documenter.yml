@@ -3,9 +3,9 @@ on:
   push:
     branches: [master]
     tags: ['*']
-    paths: ['**', '!design/**', 'design/spec.md']
+    paths: ['**', '!design/**', 'design/design.md']
   pull_request:
-    paths: ['**', '!design/**', 'design/spec.md']
+    paths: ['**', '!design/**', 'design/design.md']
   workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

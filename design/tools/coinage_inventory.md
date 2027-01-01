@@ -1,7 +1,7 @@
 # Coinage inventory
 
-The working list of the spec's coined terms. It governs the first-use gloss +
-glossary link per section and feeds `tools/check_glossary.jl`. A working
+The working list of the design document's coined terms. It governs the first-use
+gloss + glossary link per section and feeds `tools/check_glossary.jl`. A working
 document: the initial list came from the Appendix D extraction plus a heuristic
 head-noun sweep of the body ("the X rule/sweep/law/…"), and it grows as later
 reading uncovers coinages the sweep missed.
@@ -14,9 +14,9 @@ an existing entry link to that entry (bucket B).
 ## A. Canonical terms
 
 The bold entries of Appendix D. Not duplicated here —
-`check_glossary.jl` extracts them live from the spec, so the glossary remains
-the single home. Multi-alias entries ("stage function / two-stage outputs")
-split on "/" for matching.
+`check_glossary.jl` extracts them live from the design document, so the glossary
+remains the single home. Multi-alias entries ("stage function / two-stage
+outputs") split on "/" for matching.
 
 ## B. Aliases — link to the owning entry
 
@@ -87,9 +87,9 @@ context wants.
 
 The nine rows above are the pipeline redesign's coinages (D-250 through
 D-258). Each went straight to an Appendix D entry, because each names a type
-or a criterion the spec states in several chapters. `Schedule` is the one
-exception: the glossary's existing "schedule" entry now names the type, so the
-coinage has no entry of its own.
+or a criterion the design document states in several chapters. `Schedule` is the
+one exception: the glossary's existing "schedule" entry now names the type, so
+the coinage has no entry of its own.
 
 Two entries were **retired** by the same commit. "auto-published port" went
 with the port class D-252 removed. "warning streams" went with the two streams
@@ -121,5 +121,5 @@ re-anchor; and the remedy ladder and the granularity guideline, at three uses
 each. D-471 added the joint period, in §9.2's chart paragraph and §13.9's
 parity sentence. D-500 added the no-feedthrough input, with a glossary entry
 from the start. It also restated §5.4's remedies by case, so the remedy
-ladder there is no coinage of the spec any more, and §10's ladder for
+ladder there is no coinage of the design document any more, and §10's ladder for
 stiffness is another.

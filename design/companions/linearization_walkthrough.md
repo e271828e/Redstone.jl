@@ -1,12 +1,12 @@
 # Linearization from scratch: the math, the dual numbers, and the pass through Redstone
 
-*A companion explainer, not normative text. The ground truth is `spec.md`
+*A companion explainer, not normative text. The ground truth is `design.md`
 [§14.10][s14-10] (the tap set, the seeded pass, the frozen tier) and [§14.4][s14-4] (the
 read-selector family), with decisions [D-271][d-271] (the index on `get_input` and
 `get_output`) and [D-272][d-272] (the calling convention). If this document and the
-spec ever disagree, the spec wins. It was written on 2026-09-28 as the
-study note for increment 54, which built `src/linearize.jl`, and kept
-because the question it answers, how one evaluation yields four exact
+design document ever disagree, the design document wins. It was written on
+2026-09-28 as the study note for increment 54, which built `src/linearize.jl`,
+and kept because the question it answers, how one evaluation yields four exact
 Jacobians, recurs.*
 
 *Since 2026-12-24 `linearize` takes no `width`. It runs at `ServiceDual`, eight
@@ -691,11 +691,11 @@ width the build already holds an activation for adds none.
 [d-550]: ../log.md#d-550--apply-every-condition-through-one-resolved-plan-resolved-again-at-each-trim-evaluation
 [d-551]: ../log.md#d-551--evaluate-trim-and-linearization-at-one-public-scalar-servicedual-of-eight-directions
 [d-581]: ../log.md#d-581--take-a-checkpoint-wherever-a-run-rests-and-store-no-position-in-it
-[s12-6]: ../spec.md#126-run-lifecycle-and-partial-advance
-[s13-1]: ../spec.md#131-reporting-policy-collect-the-checks-fail-the-evaluations-fast
-[s14-1]: ../spec.md#141-conditions-are-path-addressed-overlays-on-the-declared-defaults
-[s14-10]: ../spec.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
-[s14-3]: ../spec.md#143-resolution-flatten-validate-convert
-[s14-4]: ../spec.md#144-applying-a-resolved-condition-and-the-read-selectors
-[s8-2]: ../spec.md#82-the-declaration-inventory
-[s9-4]: ../spec.md#94-activations-executable-sets-laziness-caching
+[s12-6]: ../design.md#126-run-lifecycle-and-partial-advance
+[s13-1]: ../design.md#131-reporting-policy-collect-the-checks-fail-the-evaluations-fast
+[s14-1]: ../design.md#141-conditions-are-path-addressed-overlays-on-the-declared-defaults
+[s14-10]: ../design.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
+[s14-3]: ../design.md#143-resolution-flatten-validate-convert
+[s14-4]: ../design.md#144-applying-a-resolved-condition-and-the-read-selectors
+[s8-2]: ../design.md#82-the-declaration-inventory
+[s9-4]: ../design.md#94-activations-executable-sets-laziness-caching

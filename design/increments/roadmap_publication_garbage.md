@@ -92,14 +92,14 @@ Three loose fixes landed on 2026-12-22, each pinned by a test.
 ### 2. The loop's waits on `control.wake`, landed
 
 Found on 2026-12-17. The loop took this lock at two sites in every
-publication, while the spec said that it never waits on anyone.
+publication, while the design document said that it never waits on anyone.
 
 - **The task registry is read without the lock.** Only the loop's task touches
   it, so the lock protected nothing. It cost one acquisition a device.
-- **The count and the notify keep Julia's `lock`** (D-548), and the spec now
-  says that the loop may wait there. The counts behind the ruling are in
-  `../reports/20261222_wake_lock/`. The 25 ms once recorded here was read on a
-  design whose takes of a snapshot held the lock too.
+- **The count and the notify keep Julia's `lock`** (D-548), and the design
+  document now says that the loop may wait there. The counts behind the ruling
+  are in `../reports/20261222_wake_lock/`. The 25 ms once recorded here was read
+  on a design whose takes of a snapshot held the lock too.
 
 ### 3. The campaign on macOS, closed
 

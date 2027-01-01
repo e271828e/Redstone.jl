@@ -1,18 +1,18 @@
 # Event visibility at a boundary, from the ground up
 
 *A companion explainer, not normative text. The ground truth is
-`spec.md` [§5.3][s5-3] (step-boundary semantics), [§10.6][s10-6] (event iteration)
+`design.md` [§5.3][s5-3] (step-boundary semantics), [§10.6][s10-6] (event iteration)
 and decision [D-154][d-154], which settled the visibility rule below (the table is
 written only by sweeps; a component fires at most one event per round) on
 2026-08-07, superseding the round-3 rule of [D-016][d-016]/[D-100][d-100]/[D-152][d-152]. If this document
-and the spec ever disagree, the spec wins.*
+and the design document ever disagree, the design document wins.*
 
 Everything here answers one question: **when several events fire at the same
-boundary, what world does each handler see?** The spec's one-sentence answer
-([§5.3][s5-3]) is: *a handler executes against exactly the world its guard fired
+boundary, what world does each handler see?** The design document's one-sentence
+answer ([§5.3][s5-3]) is: *a handler executes against exactly the world its guard fired
 on*. Since the signal table is written only by sweeps, one component's
-transition reaches everyone, itself included, through the next sweep. This document builds up to that sentence and shows why it
-needs no mechanism at all.
+transition reaches everyone, itself included, through the next sweep. This
+document builds up to that sentence and shows why it needs no mechanism at all.
 
 ## 1. The primitive fact: cells hold immutable values
 
@@ -218,11 +218,11 @@ rule makes.
 [d-100]: ../log.md#d-100--freeze-u-at-round-start-for-within-round-event-visibility
 [d-152]: ../log.md#d-152--join-auto-publication-to-the-per-event-re-decode-at-stage-1
 [d-154]: ../log.md#d-154--remove-per-event-re-decode-serialize-same-component-events
-[s10-6]: ../spec.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
-[s11-2]: ../spec.md#112-outbound-snapshot-publication
-[s13-4]: ../spec.md#134-runtime-failures-one-catch-site-an-execution-cursor
-[s4-1]: ../spec.md#41-immutable-value-semantics
-[s5-2]: ../spec.md#52-two-stage-outputs-signatures-bundles-and-the-hand-off-laws
-[s5-3]: ../spec.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
-[s7]: ../spec.md#7-state-and-data-representation
-[s8-2]: ../spec.md#82-the-declaration-inventory
+[s10-6]: ../design.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
+[s11-2]: ../design.md#112-outbound-snapshot-publication
+[s13-4]: ../design.md#134-runtime-failures-one-catch-site-an-execution-cursor
+[s4-1]: ../design.md#41-immutable-value-semantics
+[s5-2]: ../design.md#52-two-stage-outputs-signatures-bundles-and-the-hand-off-laws
+[s5-3]: ../design.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
+[s7]: ../design.md#7-state-and-data-representation
+[s8-2]: ../design.md#82-the-declaration-inventory

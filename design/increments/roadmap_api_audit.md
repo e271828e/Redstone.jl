@@ -149,8 +149,8 @@ Checkpoints:
 
 Diagnostics and messages:
 
-- **F28.** Messages cite the spec's sections and the log's entries. The
-  messages pass takes it. Source 2.2.
+- **F28.** Messages cite the design document's sections and the log's entries.
+  The messages pass takes it. Source 2.2.
 - **F29.** `DiagnosticError` opens with "1 diagnostics" when it carries
   one. Chapters 3, 4 and 5 show it. The messages pass takes it.
   Sources 2.3, P.
@@ -158,7 +158,7 @@ Diagnostics and messages:
   step!(sim2) reproduces it", with names the user never bound, and "the
   frame from boundary 3 (t = 4.0)" reads as if boundary 3 sat at 4 s.
   Shown by `fly(Δt_frame = 1)`. Sources 2.4, P.
-- **F31.** Messages are verbose and lean on the spec's vocabulary.
+- **F31.** Messages are verbose and lean on the design document's vocabulary.
   `DeploymentInvalid` reads "is/are unanchored", and the two
   `TapResolution` texts of chapter 4 use "unseedable by tier", "partials
   at any activation" and "the step map Φ" over 325 and 292 characters.
@@ -282,8 +282,8 @@ F44. F30 and F32 are message texts too, and the review rules whether
 they go with it. F48 and F49 are matters of reasons and payload names, and the
 review rules whether they are evened out there.
 
-- For F28 it drops each reference to the spec or the log, or replaces it
-  with a pointer into the documentation.
+- For F28 it drops each reference to the design document or the log, or replaces
+  it with a pointer into the documentation.
 - For F44 it gives each noun its number by the count in hand, and its verb
   where the verb must agree.
 
@@ -336,7 +336,7 @@ lines, so only that sweep finds them.
   and whether the condition algebra ships behind a submodule is the
   packaging question.
 - **What Appendix B's rewrite left for the audit.** B lists the names
-  the examples import, and some names no spec sentence spells:
+  the examples import, and some names no sentence of the design document spells:
   `logged(sim)`, `termination(sim)`, `port(snapshot, path, name)`, the
   `Simulation` forms of `port`, `state` and `modes`, and `Model(build)`
   and `Model(root)`. `reads` is both the binding trait `reads(b)` and the

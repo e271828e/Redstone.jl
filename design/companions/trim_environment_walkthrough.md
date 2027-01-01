@@ -1,7 +1,7 @@
 # Trim and the environment, from the ground up
 
 *A companion explainer, not normative text. The ground truth is
-`spec.md` [§4.4][s4-4] (field handles), [§8.2][s8-2] (the value-level constructor),
+`design.md` [§4.4][s4-4] (field handles), [§8.2][s8-2] (the value-level constructor),
 [§14.1][s14-1] (the pre-sweep doctrine), [§14.7][s14-7] and [§14.9][s14-9] (the trim problem and its
 mounting), `flight_case_studies.md` section 4, and decision [D-139][d-139], which settled all of it on
 2026-08-05 during the round-4 dry-run adjudication (commit `f2658bc1`). This
@@ -10,17 +10,16 @@ the arguments, and the two shapes that were kept as legitimate options rather
 than decided between. Part II, added 2026-09-24 after decision [D-262][d-262]
 landed the post-commit checks, takes the same problem up again from the
 other end: what a check should check, and how the problem would be posed
-from scratch. If this document and the spec ever disagree, the spec wins.
-On 2026-12-14 [D-518][d-518] changed three things the discussion assumed. A handle
-to bulk data is no longer a signal. A heightmap or a wind grid lives on the
-instance of each component that queries it, so the constant-source rig for
-bulk data that [D-364][d-364] ruled is gone. Every field handle is now isbits.
-Any of them may be a root input, and the walk opens it, so its numbers
-follow the activation scalar. [D-518][d-518] also adopted resource injection for
-frozen data. The section on the rejected shape still calls it rejected, as
-[D-008][d-008] had it. The history below is kept as it was, and two sentences
-that stated a rule are corrected. `bits_only_signals.md` gives the
-patterns.*
+from scratch. If this document and the design document ever disagree, the design
+document wins. On 2026-12-14 [D-518][d-518] changed three things the discussion assumed.
+A handle to bulk data is no longer a signal. A heightmap or a wind grid lives on
+the instance of each component that queries it, so the constant-source rig for
+bulk data that [D-364][d-364] ruled is gone. Every field handle is now isbits. Any of
+them may be a root input, and the walk opens it, so its numbers follow the
+activation scalar. [D-518][d-518] also adopted resource injection for frozen data. The
+section on the rejected shape still calls it rejected, as [D-008][d-008] had it. The
+history below is kept as it was, and two sentences that stated a rule are
+corrected. `bits_only_signals.md` gives the patterns.*
 
 Everything here answers one question: **the aircraft's trim assignment needs
 to know the air density and the wind before anything has been evaluated —
@@ -120,19 +119,19 @@ has none of those, and the framework should not force a component on the user
 who wants one.
 
 The last piece is the obligation that makes the split usable, and it is the
-one thing the spec had to gain: a field-emitting component must expose the map
-(component, input values) → handle as a **plain, pure, public function**,
-with its own swept output stage a one-line call to it — never the reverse.
-`atmospheric_field(atm; T_sl, p_sl, wind)` is the `SimpleAtmosphere`
-successor's. This has to be a *shipped component's* obligation, not something
-a consumer retrofits: the real component composes sub-models (`SimpleAtmosphere`
+one thing the design document had to gain: a field-emitting component must
+expose the map (component, input values) → handle as a **plain, pure, public
+function**, with its own swept output stage a one-line call to it — never the
+reverse. `atmospheric_field(atm; T_sl, p_sl, wind)` is the `SimpleAtmosphere`
+successor's. This has to be a *shipped component's* obligation, not something a
+consumer retrofits: the real component composes sub-models (`SimpleAtmosphere`
 is an ISA hydrostatic layer plus an arbitrary wind model,
-`atmosphere.jl:260-278`), and anybody else who reconstructs that composition
-has re-created the drift class. For bulk-data components the obligation is
-weaker but the same in kind — the query math must be *reachable* as a plain
-function; building a handle outside a build may then cost a resource load,
-which is acceptable because condition authoring is design-time code. [D-518][d-518]
-later took bulk data out of every handle, and this case with it ([§8.2][s8-2]).
+`atmosphere.jl:260-278`), and anybody else who reconstructs that composition has
+re-created the drift class. For bulk-data components the obligation is weaker
+but the same in kind — the query math must be *reachable* as a plain function;
+building a handle outside a build may then cost a resource load, which is
+acceptable because condition authoring is design-time code. [D-518][d-518] later took
+bulk data out of every handle, and this case with it ([§8.2][s8-2]).
 
 With that in hand, [§14.1][s14-1]'s first escape stretches to cover the case: the
 condition constructs the sweep's exact handle from the same values its
@@ -264,8 +263,8 @@ The two axes are orthogonal: (elimination | enlargement) × ((a)
 component-produced | (b) root-input-held). All four combinations are legal, and
 here is one sketch of each. **These are illustrative** — the exact spellings
 of root-input writes, face names and helper signatures are not all fixed by the
-spec, and where a sketch guesses, it guesses in the direction of readability.
-Said once, for all four.
+design document, and where a sketch guesses, it guesses in the direction of
+readability. Said once, for all four.
 
 **(a) + elimination** — the full world, environment produced by a sibling
 component, handle rebuilt at value level for the condition math.
@@ -566,7 +565,7 @@ rejected resource injection. There is no registry and no invisible
 composition here — just a plain function call on values the caller already
 holds.
 
-## What landed in the spec
+## What landed in the design document
 
 For the record, commit `f2658bc1`, decision [D-139][d-139]:
 
@@ -576,8 +575,8 @@ For the record, commit `f2658bc1`, decision [D-139][d-139]:
 - **[§14.1][s14-1]**'s caller-computable escape is extended to cover environment
   queries, and the environment-free fallback (enlargement) is recorded as
   already covered by the second escape. The detailed elimination-vs-enlargement
-  material stayed out of the spec deliberately — it is this document, and then
-  `pending.md`.
+  material stayed out of the design document deliberately — it is this document,
+  and then `pending.md`.
 - **[§14.7][s14-7]** and **[§14.9][s14-9]** state the portability rule: handles ride in the user
   parameter record, and a problem *receives* the environment and never writes
   it — which is what keeps one problem artifact valid across a full world and
@@ -607,7 +606,7 @@ posing of the problem would one choose without a migration to preserve?
 This part answers both, and along the way records a posing Part I's
 spectrum did not contain.
 
-### The checks, as the spec has them
+### The checks, as the design document has them
 
 A `TrimProblem` carries a second, optional equation set beside its residuals:
 `checks`, a function of the gathered reads and the decisions returning a
@@ -903,10 +902,10 @@ that computes the guess, where a stale atmosphere costs iterations and
 nothing else.
 
 The framework is agnostic throughout. It sees a `TrimProblem` either way,
-and nothing in the spec prefers one posing. What this part adds is a rule
-for the checks and a posing that keeps elimination's bounds without its
-two-path structure, so that the choice, which stays the author's, is made
-with the whole spectrum in view.
+and nothing in the design document prefers one posing. What this part adds is a
+rule for the checks and a posing that keeps elimination's bounds without its
+two-path structure, so that the choice, which stays the author's, is made with
+the whole spectrum in view.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-008]: ../log.md#d-008--function-valued-environment-signals-with-the-handle-pattern
@@ -915,12 +914,12 @@ with the whole spectrum in view.
 [d-262]: ../log.md#d-262--post-commit-checks-on-the-trim-problem
 [d-364]: ../log.md#d-364--hold-a-bulk-data-rig-environment-in-a-constant-source
 [d-518]: ../log.md#d-518--require-every-leaf-of-a-port-value-and-a-store-value-to-be-isbits
-[s14-1]: ../spec.md#141-conditions-are-path-addressed-overlays-on-the-declared-defaults
-[s14-7]: ../spec.md#147-the-trim-problem-namedtuple-decisions-declared-reads-named-residuals
-[s14-8]: ../spec.md#148-the-trim-service-solver-seam-scratch-stores-commit-and-report
-[s14-9]: ../spec.md#149-mounting-problems-as-relocatable-values
-[s4-4]: ../spec.md#44-function-valued-signals-environment-access
-[s5-3]: ../spec.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
-[s8-2]: ../spec.md#82-the-declaration-inventory
-[sA]: ../spec.md#appendix-a-taught-contracts-the-author-facing-index
-[sD]: ../spec.md#appendix-d-glossary
+[s14-1]: ../design.md#141-conditions-are-path-addressed-overlays-on-the-declared-defaults
+[s14-7]: ../design.md#147-the-trim-problem-namedtuple-decisions-declared-reads-named-residuals
+[s14-8]: ../design.md#148-the-trim-service-solver-seam-scratch-stores-commit-and-report
+[s14-9]: ../design.md#149-mounting-problems-as-relocatable-values
+[s4-4]: ../design.md#44-function-valued-signals-environment-access
+[s5-3]: ../design.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
+[s8-2]: ../design.md#82-the-declaration-inventory
+[sA]: ../design.md#appendix-a-taught-contracts-the-author-facing-index
+[sD]: ../design.md#appendix-d-glossary

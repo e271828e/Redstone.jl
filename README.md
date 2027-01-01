@@ -120,7 +120,7 @@ Redstone has no user manual yet. The
 [documentation](https://e271828e.github.io/Redstone.jl/dev/) holds the
 first chapters of a tutorial, the API reference and a glossary. The design is written down in full:
 
-- [`design/spec.md`](https://github.com/e271828e/Redstone.jl/blob/master/design/spec.md)
+- [`design/design.md`](https://github.com/e271828e/Redstone.jl/blob/master/design/design.md)
   is the normative specification.
 - [`design/log.md`](https://github.com/e271828e/Redstone.jl/blob/master/design/log.md)
   records every design decision and the alternatives it rejected.
@@ -130,7 +130,7 @@ first chapters of a tutorial, the API reference and a glossary. The design is wr
 - [`design/pending.md`](https://github.com/e271828e/Redstone.jl/blob/master/design/pending.md)
   is the work order toward the first release.
 
-The spec and the log are also published together as one PDF,
+The design document and the log are also published together as one PDF,
 [spec-log.pdf](https://github.com/e271828e/Redstone.jl/releases/download/design-pdf/spec-log.pdf),
 rebuilt on every push.
 

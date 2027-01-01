@@ -3,14 +3,16 @@
 The rules `src/` and `test/` are written to, read whole before editing
 either: what holds across every file, the traps the code does not warn
 about, the comment rules, the naming rules, how the suite runs, and how
-performance is held. What the code still owes the spec is `pending.md`.
+performance is held. What the code still owes the design document is
+`pending.md`.
 
 ## Every file
 
 - **Nothing deviates silently.** Every construct a reader could mistake for
   the design's is in `pending.md`: in its two work lists, or in its
-  deviation list, naming the spec shape it replaces. No tool can see a
-  deviation nobody wrote down, so the diff review is what holds the rule.
+  deviation list, naming the shape in the design document it replaces. No tool
+  can see a deviation nobody wrote down, so the diff review is what holds the
+  rule.
 - **`test/` does not mirror `src/`**, and the remainder is not to be
   "finished": `src/` is cut by layering, `test/` by property. `sim.jl` gets
   no `test_sim.jl`; `log`, `lifecycle`, `failures`, `localization` and the
@@ -127,8 +129,8 @@ Traps the code does not warn about, each hit more than once while building.
 - **an empty comprehension can be a `Vector{Union{}}`**, as over the `pairs`
   of an empty `NamedTuple`, and JSON.jl encodes one as `{}`, not `[]`. A
   vector the descriptor writes is typed where it can be empty (§13.9);
-- the services' keyword is `t0` (the spec's signatures, D-110), while the
-  concept and `Clock`'s field stay `t₀`. Don't unify them;
+- the services' keyword is `t0` (the design document's signatures, D-110), while
+  the concept and `Clock`'s field stay `t₀`. Don't unify them;
 - **the interrupt mask's traps are written at its sites.** The comment above
   `_advance!` in `sim.jl` says how a `try` exit treats the sigatomic count
   and how a mask is verified. Those above `interrupt_self`
@@ -275,11 +277,11 @@ Traps the code does not warn about, each hit more than once while building.
 
 Rules for comments and for the docstrings of unexported names, applied to
 new and touched code and checked by the cold review. The reader has the code
-open. The spec carries the design and the log its reasons.
+open. The design document carries the design and the log its reasons.
 
 - **a comment says what the code cannot.** It restates neither the code
-  under it, the spec, the log nor another comment. It carries no history:
-  what the code did before, which increment changed it, who ruled it. A
+  under it, the design document, the log nor another comment. It carries no
+  history: what the code did before, which increment changed it, who ruled it. A
   design reason is cited, never retold;
 - **a citation tag is `# Design:` and a list**, the sections and entries a
   definition implements and the companions that explain it, above its
@@ -312,15 +314,15 @@ Rules for locals, parameters, fields and package functions, applied to new
 and touched code and checked by the cold review. The
 rulings behind them are `design/reports/20260923_naming_inventory/README.md`.
 
-- **a local names what it holds**, with the noun the spec uses for the
-  concept (`entry`, `structure`, `deployment`, `tier`, `policy`). Two values
+- **a local names what it holds**, with the noun the design document uses for
+  the concept (`entry`, `structure`, `deployment`, `tier`, `policy`). Two values
   of one type coexisting are named by role, not type: `producer`/`consumer`,
   `child_path`/`parent_path`;
 - **single letters are reserved** for five uses: loop and comprehension
   indices (`i`, `j`, `k`, and `ci` for the component index); type parameters,
   and a binding that plays one's part
   (`P = typeof(addr).parameters[1]`, the `P` of a `CellAddr{P,K}`);
-  the spec's symbols and their derivatives — a symbol followed by a
+  the design document's symbols and their derivatives — a symbol followed by a
   digit, a plural `s`, or a suffix or word (`x_offs`, `xbuf`, `mstores`,
   `y1`, `σs`, `h_r`, `Δtb`, `n_x`, `t_seg`, `h′`), never a bare letter that
   spells no symbol (`n_ok`); a binding whose whole life fits in one glance
@@ -353,14 +355,14 @@ rulings behind them are `design/reports/20260923_naming_inventory/README.md`.
   operands stay `a`, `b`; a Base overload takes Base's `x`, `y`, `z`; a hash
   seed is `seed`;
 - **fields follow the same rules**: a field names what it holds, in full or
-  by the roster, one meaning per file; a field the spec names or the API
-  reads keeps the spec's spelling; a constructor parameter mirrors its
-  field;
+  by the roster, one meaning per file; a field the design document names or the
+  API reads keeps the design document's spelling; a constructor parameter
+  mirrors its field;
 - **a package function spells its words in full**, joined by underscores,
   the roster's abbreviations admitted (`_condition_violation`, never
   `_cviol`); a generic has one meaning across its methods; a private helper
-  never shares an API function's name, and where the spec's verb is the
-  right verb the helper appends its target (`gather_cell`, `gather_reads`,
+  never shares an API function's name, and where the design document's verb is
+  the right verb the helper appends its target (`gather_cell`, `gather_reads`,
   `capture_table`, `run_entry!`); an underscore does not lift the rule: a
   prefixed twin appends its target like any helper (`report_cell!`, never
   `_report!` beside `report!`), the one exception being a keyword-to-positional
@@ -372,19 +374,20 @@ rulings behind them are `design/reports/20260923_naming_inventory/README.md`.
   free likewise in a module that never imports it: `Redstone.Library.held`
   binds no name in `Redstone`, as a user's component file would not. Where
   the natural noun is taken, the local takes a qualifier or a role name. Two
-  exceptions, `path` and `build`: a spec noun whose function produces the
-  thing the local holds, where no scope holding one calls the function;
+  exceptions, `path` and `build`: a noun of the design document whose function
+  produces the thing the local holds, where no scope holding one calls the
+  function;
 - **out of the rules' reach**: a parameter of a public signature keeps the
-  spec's spelling (`trace`, `log`, `condition`, `reads`, `sep`, `maxiter`,
-  the selectors' `leaf`); a name the code generators emit and read back
-  (`buffer`, `offset`, `offsets`, `statements`, `make_bundle`'s `entry`)
-  changes only with its builder; a parameter mirroring a struct field keeps
-  the field's spelling;
+  design document's spelling (`trace`, `log`, `condition`, `reads`, `sep`,
+  `maxiter`, the selectors' `leaf`); a name the code generators emit and read
+  back (`buffer`, `offset`, `offsets`, `statements`, `make_bundle`'s `entry`)
+  changes only with its builder; a parameter mirroring a struct field keeps the
+  field's spelling;
 - **words join with underscores** (`port_name`, `claimed_by`, `child_path`);
-  two words never fuse in a local. A spec symbol fuses with the word for
-  what holds it and takes an underscore for a subscript, counts included:
-  `xbuf`, `mstores`, `xnext`; `t_seg`, `h_r`, `y_x`, `n_leaves`, `n_x`,
-  `Δt_base`. Locals never take camelCase;
+  two words never fuse in a local. A symbol of the design document fuses with
+  the word for what holds it and takes an underscore for a subscript, counts
+  included: `xbuf`, `mstores`, `xnext`; `t_seg`, `h_r`, `y_x`, `n_leaves`,
+  `n_x`, `Δt_base`. Locals never take camelCase;
 - the suite follows the same rules; the API's keyword names inside calls are
   not locals.
 

@@ -1,11 +1,11 @@
 # The base tick and the step bound: choosing a deployment's time quantities
 
-*A companion explainer, not normative text. The ground truth is `spec.md`
+*A companion explainer, not normative text. The ground truth is `design.md`
 [§9.2][s9-2] (the deployment's time quantities), [§6.3][s6-3] (rates down the hierarchy),
 [§10.5][s10-5] (spans, steps and the clock) and [§10.7][s10-7] (pacing), with decisions
-[D-445][d-445], [D-449][d-449], [D-577][d-577], [D-578][d-578] and [D-579][d-579]. If this document and the spec
-ever disagree, the spec wins. It answers one question. What does each time
-quantity decide, and which one does a run change to get a shorter step?*
+[D-445][d-445], [D-449][d-449], [D-577][d-577], [D-578][d-578] and [D-579][d-579]. If this document and the design document
+ever disagree, the design document wins. It answers one question. What does each
+time quantity decide, and which one does a run change to get a shorter step?*
 
 ## 1. What each quantity is for
 
@@ -172,10 +172,10 @@ The figures of sections 1, 3 and 4 are those of
 [d-579]: ../log.md#d-579--end-a-step-at-t_end-and-at-the-instants-of-land_at
 [d-587]: ../log.md#d-587--default-the-step-floor-to-a-millionth-of-the-step-bound
 [d-590]: ../log.md#d-590--estimate-an-adaptive-runs-first-step-from-the-model-and-bound-it-by-h_max_start
-[s10-2]: ../spec.md#102-the-stepper-seam
-[s10-5]: ../spec.md#105-multi-rate-execution-sweeps-spans-and-the-clock
-[s10-7]: ../spec.md#107-real-time-pacing
-[s12-1]: ../spec.md#121-control-plane
-[s2-2]: ../spec.md#22-integration-and-inputs
-[s6-3]: ../spec.md#63-rates-down-the-hierarchy
-[s9-2]: ../spec.md#92-the-build-and-deployment-artifacts
+[s10-2]: ../design.md#102-the-stepper-seam
+[s10-5]: ../design.md#105-multi-rate-execution-sweeps-spans-and-the-clock
+[s10-7]: ../design.md#107-real-time-pacing
+[s12-1]: ../design.md#121-control-plane
+[s2-2]: ../design.md#22-integration-and-inputs
+[s6-3]: ../design.md#63-rates-down-the-hierarchy
+[s9-2]: ../design.md#92-the-build-and-deployment-artifacts

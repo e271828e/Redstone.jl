@@ -1452,7 +1452,7 @@ y_types(::Ramp) = (out = Float64,)
 y_state(c::Ramp, (; t)) = (out = c.c₀ + t,)
 
 """
-The rate scope of the spec's worked example (§6.3, §9.2): `inner` at the scope
+The rate scope of the design document's worked example (§6.3, §9.2): `inner` at the scope
 base, `outer` staggered at `Relative(5, 2)`. `outer` samples a signal handed in
 through the `g` face, so what it reads between that producer's ticks is the ZOH
 aging the example computes.

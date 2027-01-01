@@ -1,6 +1,6 @@
 #!/usr/bin/env julia
 #
-# Row-citation sweep for the framework spec and its companions (decisions-log
+# Row-citation sweep for the design document and its companions (decisions-log
 # rewrite, Pass B step 1). Converts the prose `row N` family to the entry form
 # the log itself already speaks — `row 37` → `D-037`, `rows 106–107` →
 # `D-106–D-107`, `rows 44, 104 and 106` → `D-044, D-104 and D-106` — dropping
@@ -33,7 +33,7 @@
 const DESIGN = normpath(joinpath(@__DIR__, ".."))
 const DECISIONS = "log.md"
 
-const FILES = ["spec.md",
+const FILES = ["design.md",
                "companions/event_visibility_walkthrough.md",
                "companions/inbound_periphery_walkthrough.md",
                "companions/trim_environment_walkthrough.md",

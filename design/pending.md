@@ -1,6 +1,6 @@
 # Pending
 
-What `src/` and `test/` still owe the design, the release work the spec
+What `src/` and `test/` still owe the design, the release work the design document
 does not ask for, and the questions the design leaves open, in two lists:
 the work order, and the items with no order. Every item here is known and
 recorded; none is abandoned. `check_refs.jl` and `check_rows.jl` read this
@@ -10,7 +10,7 @@ file, so every `§N` and `D-nnn` below resolves or the tools go red.
 
 The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
-item changes what the spec says, the spec edit is part of the item.
+item changes what the design document says, the design document edit is part of the item.
 
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
@@ -79,7 +79,7 @@ item changes what the spec says, the spec edit is part of the item.
   is the public moment, so the announcement waits for everything above.
 - **The inspector, stages 2 to 4**: the bridge, an ordinary device serving
   the handle over a socket; the live inspector, values on the diagram; and
-  the cockpit, panels over the bridge. What the spec owes, each ruled when
+  the cockpit, panels over the bridge. What the design document owes, each ruled when
   its stage reaches it: the handle's control verbs and the log-tail view,
   and §11.6's front-end passages checked against the bridge's ruled design,
   its binding and its exit, since a closed tab ends no bridge loop (stage
@@ -256,8 +256,8 @@ may benefit from user feedback first.
 
 ## Deviations
 
-What is built in a shape the spec's is not. Transactional: the commit
+What is built in a shape the design document's is not. Transactional: the commit
 introducing a deviation adds its bullet, and the one retiring it deletes it.
-Where the code's shape is coherent and the spec may be what moves, the call
+Where the code's shape is coherent and the design document may be what moves, the call
 is the user's. The ruling lands by the route its change takes
 (`design/rules/increment_rules.md`), and the bullet retires with it.

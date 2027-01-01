@@ -1,10 +1,10 @@
-# Generates docs/src/glossary.md from Appendix D of design/spec.md.
-# Reads from the appendix heading to the spec's citation link definitions.
+# Generates docs/src/glossary.md from Appendix D of design/design.md.
+# Reads from the appendix heading to the design document's citation link definitions.
 # Writes one section per D.n group and one anchored paragraph per entry.
-# Skips the meta-vocabulary group, which defines the spec's own conventions.
-# Strips spec citations and turns glossary cross-links into @ref links.
+# Skips the meta-vocabulary group, which defines the design document's own conventions.
+# Strips its citations and turns glossary cross-links into @ref links.
 
-# A reference-style cite of a spec section, appendix or decision entry.
+# A reference-style cite of a section, appendix or decision entry.
 const CITE = r"\[([^\]]+)\]\[(?:s[0-9A-Z-]*|d-\d+)\]"
 # A parenthesised group with its leading whitespace.
 const GROUP = r"(\s*)\(([^()]*)\)"
@@ -28,8 +28,8 @@ function strip_cites(text)
     return text
 end
 
-function write_glossary(spec, out)
-    lines = readlines(spec)
+function write_glossary(document, out)
+    lines = readlines(document)
     lo = findfirst(==("## Appendix D. Glossary"), lines)
     hi = findnext(l -> startswith(l, "## ") || startswith(l, "<!-- citation link"),
                     lines, lo + 1) - 1

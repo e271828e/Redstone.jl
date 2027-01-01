@@ -1,6 +1,6 @@
 #!/usr/bin/env julia
 #
-# Row-citation checker for the framework spec and its companions (rewrite plan
+# Row-citation checker for the design document and its companions (rewrite plan
 # P0.3). Complements check_refs.jl, which owns `§` citations and anchors and
 # declares `row N` out of scope.
 #
@@ -13,10 +13,10 @@
 #      retired table's row N). Pass B swept the corpus to the `D-nnn` form, so
 #      a surviving `row N` is a regression and fails the run — the retired
 #      spelling stays parsed only so the report can name it.
-#   2. Coverage (spec only) — the set of rows spec.md cites must be a
+#   2. Coverage (design document only) — the set of rows design.md cites must be a
 #      superset of the committed baseline tools/row_baseline.txt. Phase 2 may
 #      consolidate duplicate citations of a row, but a row dropping out of the
-#      spec entirely means an argument lost its pointer. Rows newly cited are
+#      design document entirely means an argument lost its pointer. Rows newly cited are
 #      reported, not errors. After an approved change to the covered set, run
 #      with --rebaseline to regenerate the file.
 #
@@ -25,16 +25,16 @@
 # matrix's rows, so the retired spelling is not looked for.
 #
 # Usage:  julia design/tools/check_rows.jl [--rebaseline]
-# Exits nonzero if a citation dangles or the spec's coverage shrank.
+# Exits nonzero if a citation dangles or the design document's coverage shrank.
 
 include(joinpath(@__DIR__, "slugs.jl"))
 
 const DESIGN = normpath(joinpath(@__DIR__, ".."))
-const SPEC = "spec.md"
+const DOCUMENT = "design.md"
 const DECISIONS = "log.md"
 const BASELINE = joinpath(@__DIR__, "row_baseline.txt")
 
-const FILES = [SPEC,
+const FILES = [DOCUMENT,
                DECISIONS,   # rows cite each other; those pointers dangle too
                "rules/code_rules.md", # the code rules and the work order: plain
                "pending.md",          # citations, never linkified
@@ -128,7 +128,7 @@ function main(rebaseline::Bool)
 
     bad = Tuple{String,Int,String}[]
     legacy = Tuple{String,Int,String}[]
-    speccited = Set{Int}()
+    cited_by_document = Set{Int}()
     for file in FILES
         path = joinpath(DESIGN, file)
         cited = Set{Int}()
@@ -159,7 +159,7 @@ function main(rebaseline::Bool)
                 r in defined || push!(bad, (file, lineno, "row $r"))
             end
         end
-        file == SPEC && (speccited = cited)
+        file == DOCUMENT && (cited_by_document = cited)
         println("  ", rpad(file, 42), lpad(n, 4), " citations, ",
                 lpad(length(cited), 3), " distinct rows")
     end
@@ -174,15 +174,15 @@ function main(rebaseline::Bool)
             lpad(length(sourcecited), 3), " distinct rows")
 
     if rebaseline
-        write(BASELINE, join(sort(collect(speccited)), "\n") * "\n")
-        println("baseline regenerated: ", length(speccited), " rows")
+        write(BASELINE, join(sort(collect(cited_by_document)), "\n") * "\n")
+        println("baseline regenerated: ", length(cited_by_document), " rows")
     elseif isfile(BASELINE)
         baseline = Set(parse(Int, l) for l in eachline(BASELINE) if !isempty(l))
-        lost = sort(collect(setdiff(baseline, speccited)))
-        gained = sort(collect(setdiff(speccited, baseline)))
-        isempty(gained) || println("newly cited by the spec (fine): ", gained)
+        lost = sort(collect(setdiff(baseline, cited_by_document)))
+        gained = sort(collect(setdiff(cited_by_document, baseline)))
+        isempty(gained) || println("newly cited by the design document (fine): ", gained)
         if !isempty(lost)
-            println("COVERAGE SHRANK — rows no longer cited by the spec: ", lost)
+            println("COVERAGE SHRANK — rows no longer cited by the design document: ", lost)
             return 1
         end
     else

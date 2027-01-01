@@ -1,4 +1,4 @@
-# Redstone.jl: A Causal Modeling & Simulation Framework
+# Redstone.jl: Design Description
 
 ---
 
@@ -5676,12 +5676,12 @@ A discrete component's timing is one period and one phase, counted in the
 ticks of a reference lattice, under the notation and the composition law of
 [§6.3][s6-3] ([D-478][d-478]). The fold's `Relative` row is the law with
 `j` the scope and `k` the anchor ([§9.1][s9-1]). The admissibility table's
-last row is the law with `j` the anchor and `k` the base grid. **The spec
-and the framework's printed output always write the subscript**
-([D-478][d-478]). A bare `D` or `Φ` is only a field name, where its struct
-fixes the lattice. Under an anchor other than `A₀` the build already knows a
-component's seconds pair. Under `A₀` it is a multiple of `Δt_base` until the
-deployment binds.
+last row is the law with `j` the anchor and `k` the base grid. **The design
+document and the framework's printed output always write the subscript**
+([D-478][d-478]). A bare `D` or `Φ` is only a field name, where its struct fixes the
+lattice. Under an anchor other than `A₀` the build already knows a component's
+seconds pair. Under `A₀` it is a multiple of `Δt_base` until the deployment
+binds.
 
 **A structure admits a deployment when its counts fit an `Int` at
 `Δt_base = gcd(pool)`** ([D-465][d-465]). Where the pool is empty, any
@@ -6208,12 +6208,12 @@ second time, at `Dual`, and for interactive use, such as flying the model by
 hand, that cost is pure waste. The construction of a `Model` under an implicit
 method is such a request ([§10.2][s10-2], [D-595][d-595]).
 
-Laziness has a price, and the spec states it openly. A successful `build` does
-not certify that the model is linearizable. A [pinned](#g-walked) `Float64`
-([§7.2][s7-2]) can appear in two places. It may hide in a constructor. Or it
-may be declared `Pinned` at a leaf that really participates, which is the
-misplaced pin of [§8.2][s8-2]. Either one lurks until the first `Dual`
-activation. The probe then fails and names the offending constructor or leaf.
+Laziness has a price, and the design document states it openly. A successful
+`build` does not certify that the model is linearizable. A [pinned](#g-walked) `Float64`
+([§7.2][s7-2]) can appear in two places. It may hide in a constructor. Or it may be
+declared `Pinned` at a leaf that really participates, which is the misplaced pin
+of [§8.2][s8-2]. Either one lurks until the first `Dual` activation. The probe then
+fails and names the offending constructor or leaf.
 
 Instead, the repository's test suite makes linearizability an invariant, held
 by policy rather than advice. **Every component gets a `Dual` activation built
@@ -14150,19 +14150,19 @@ and a scatter ([§9.7][s9-7]). Domain components, such as aerodynamics,
 engines or sensors, belong in separate packages built on the framework.
 Simulink's library is a language, while this is a toolbox.
 
-The spec names a library component where a ruling spells it: the `Junction`, with
-`SumJunction{V, P}`, `Or{P}`, `And{P}` and `Pack{V, P}` as its aliases,
-`Unpack{V, P}`, `UnitDelay{V}`,
-`Constant{V}`, `Freeze{V}`, `StopRequest` and `StateSpace`. The full inventory, and the Simulink mapping that prunes it, live
-in `companions/library_inventory.md`. `UnitDelay` is the spelling the second
-loop-breaking remedy ([§5.5][s5-5]) needs. `Constant{V}` is the source component ([D-143][d-143]).
-`Source{V}(f)` publishes `f(t)`. **Its output walks, and `f` receives the clock at the
-activation's scalar** ([D-600][d-600]), so a consumer's derivative by the time is exact. An `f` that takes
-a `Float64` alone strips the clock itself, as `t -> table(drop_partials(t))`.
-`Freeze{V}` is the declared stop-gradient ([D-266][d-266]). `StopRequest` is the library
-spelling of a [stop request](#g-stop-request) (an output port of the framework enum `StopFlag`)
-([§13.5][s13-5], [D-316][d-316]). `StateSpace` is the ordinary component a
-linearization's matrices build ([§14.10][s14-10], [D-072][d-072]).
+The design document names a library component where a ruling spells it: the
+`Junction`, with `SumJunction{V, P}`, `Or{P}`, `And{P}` and `Pack{V, P}` as its
+aliases, `Unpack{V, P}`, `UnitDelay{V}`, `Constant{V}`, `Freeze{V}`,
+`StopRequest` and `StateSpace`. The full inventory, and the Simulink mapping
+that prunes it, live in `companions/library_inventory.md`. `UnitDelay` is the
+spelling the second loop-breaking remedy ([§5.5][s5-5]) needs. `Constant{V}` is the
+source component ([D-143][d-143]). `Source{V}(f)` publishes `f(t)`. **Its output walks,
+and `f` receives the clock at the activation's scalar** ([D-600][d-600]), so a consumer's
+derivative by the time is exact. An `f` that takes a `Float64` alone strips the
+clock itself, as `t -> table(drop_partials(t))`. `Freeze{V}` is the declared
+stop-gradient ([D-266][d-266]). `StopRequest` is the library spelling of a [stop request](#g-stop-request)
+(an output port of the framework enum `StopFlag`) ([§13.5][s13-5], [D-316][d-316]). `StateSpace`
+is the ordinary component a linearization's matrices build ([§14.10][s14-10], [D-072][d-072]).
 
 The library is the submodule `Redstone.Library`, written
 against the extension-only surface ([§8.1][s8-1]) as a user's component file
@@ -14488,7 +14488,7 @@ and its versioning, what the format carries, the kind marker, the instance
 context, the value the core returns, the schema and its test, the failure
 descriptor, and the carrier field it reads. What the
 inspector does with a descriptor is chapter 2 of
-`RedstoneInspector.jl/design/spec.md`.
+`RedstoneInspector.jl/design/design.md`.
 
 **`descriptor` renders a `Build` or a `Deployment` to data under a
 published, versioned format**, beside `show`'s rendering to text ([D-432][d-432]).
@@ -17421,7 +17421,7 @@ whole. Every component in the inventory of `companions/library_inventory.md`,
 section 3, is reached by import from the submodule, as the examples do
 ([§13.7][s13-7], [D-313][d-313], [D-453][d-453]). The inventory, not this appendix, is the list, since a
 listed component is built whenever wanted, and the API reference renders it. The
-spec names a [library component](#g-library-component) only where a ruling spells it
+design document names a [library component](#g-library-component) only where a ruling spells it
 ([§13.7][s13-7]). `Group`, the on-the-fly assembly, is not a member. The
 Authoring list above carries it.
 
@@ -18726,7 +18726,7 @@ machine ([§3.1][s3-1]).
 states its public [ports](#g-port), what each [cell](#g-cell) *carries* ([§8.2][s8-2]).
 Either may be a [bare contract](#g-bare-contract), one type for one port. A name
 returned in `y` and declared nowhere is a build error ([§8.3][s8-3]). The
-[derived contract](#g-derived-contract) and the spec's other contracts, such as
+[derived contract](#g-derived-contract) and the design document's other contracts, such as
 the [device](#g-device) authoring contract ([§11.6][s11-6]), are distinct senses.
 
 <a id="g-declaration-inventory"></a>**declaration inventory** — the closed set
@@ -19000,7 +19000,7 @@ carries it ([§9.1][s9-1]). The loop runs it as a flat list of `(component,
 stage)` entries ([§9.7][s9-7]).
 
 <a id="g-flow"></a>**flow / RHS** — `x_deriv`, the continuous derivative function, `f` in
-the spec's formulas ([D-220][d-220]). Evaluating the RHS means running the
+the design document's formulas ([D-220][d-220]). Evaluating the RHS means running the
 whole [sweep](#g-sweep), since `x_deriv` reads the fresh table. There is no
 incremental `x_deriv`-only re-evaluation. The evaluation of a substep's start over a
 table its boundary left fresh runs `x_deriv` alone, reading the
@@ -19977,11 +19977,10 @@ facts its warnings report, and `trim!` logs the warnings themselves. An artifact
 consumer compiles what it needs from them at one home ([§9.2][s9-2],
 [D-261][d-261]).
 
-<a id="g-blessed"></a>**blessed** — the spec's marker for a practice it explicitly sanctions where
-a neighboring one is forbidden: derivation from other declarations
-([§8.2][s8-2]), the one spot where evaluation feeds structure
-([§9.1][s9-1]), the [workspace](#g-workspace)-plus-snapshot idiom for zero-allocation [ticks](#g-tick)
-([§8.2][s8-2]).
+<a id="g-blessed"></a>**blessed** — the design document's marker for a practice
+it explicitly sanctions where a neighboring one is forbidden: derivation from
+other declarations ([§8.2][s8-2]), the one spot where evaluation feeds structure ([§9.1][s9-1]),
+the [workspace](#g-workspace)-plus-snapshot idiom for zero-allocation [ticks](#g-tick) ([§8.2][s8-2]).
 
 <a id="g-row"></a>**decision entry / `D-nnn`** — a numbered entry of
 `log.md`, cited throughout as a linked `D-nnn` reference. Each entry
@@ -19999,12 +19998,12 @@ admits but does not build. The design weighs each one against the criteria of
 attach ([§11.3][s11-3]). Not to be confused with [recorded, not
 built](#g-recorded-not-built).
 
-<a id="g-normative"></a>**normative / index, not a second home** — the spec is
-the normative statement of the design ([§1][s1]). Appendices A and B are
-indices, normative only where an owning section settles an item
-([Appendix A][sA]). [Appendix C][sC] makes its [kind](#g-kind) set normative. The `companions/` explainers
-are not normative, and the spec wins over them ([§1][s1]). The glossary's lead
-says the same of the glossary.
+<a id="g-normative"></a>**normative / index, not a second home** — the design
+document is the normative statement of the design ([§1][s1]). Appendices A and B are
+indices, normative only where an owning section settles an item ([Appendix A][sA]).
+[Appendix C][sC] makes its [kind](#g-kind) set normative. The `companions/` explainers are not
+normative, and the design document wins over them ([§1][s1]). The glossary's lead says
+the same of the glossary.
 
 <a id="g-recorded-not-built"></a>**recorded, not built** — the disposition of a
 worked-out extension deliberately left unimplemented, with its seams named so
@@ -20032,11 +20031,10 @@ strapdown inertial measurement unit (IMU) against the
 ergonomics one ([§13.7][s13-7]).
 
 <a id="g-worked"></a>**worked (example)** — a full spelling of a mechanism against a concrete
-case, carried in the spec rather than left to the reader: the inertial
-measurement unit (IMU) [assembly](#g-assembly) of
-[§8.6][s8-6], whose [primitives](#g-primitive) are also the boundary-sampling example
-[Appendix A][sA] points at, the staging example of [§11.4][s11-4], and the
-steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
+case, carried in the design document rather than left to the reader: the
+inertial measurement unit (IMU) [assembly](#g-assembly) of [§8.6][s8-6], whose [primitives](#g-primitive) are also the
+boundary-sampling example [Appendix A][sA] points at, the staging example of [§11.4][s11-4],
+and the steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: log.md#d-001--hybrid-causal-formalism-with-two-tier-events-and-projection

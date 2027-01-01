@@ -1,6 +1,6 @@
 # The θ = 0 validation: input drains, epochs, and the localization trigger
 
-*Companion explainer, non-normative. The spec ([§10.4][s10-4], [§10.6][s10-6]; context in [§2.3][s2-3], [§11.4][s11-4]) wins
+*Companion explainer, non-normative. The design document ([§10.4][s10-4], [§10.6][s10-6]; context in [§2.3][s2-3], [§11.4][s11-4]) wins
 wherever the two disagree. Here tₙ and tₙ₊₁ are the ends of one substep, the stretch the
 integrator advances in one accepted attempt, and tₙ is taken to be a step's start, since
 only a step's start has a drain. Written against the design as of [D-180][d-180]–[D-182][d-182] and [D-566][d-566]: detection
@@ -10,10 +10,10 @@ policy declared on the event, honest priors under budgeted re-firing,
 This document explains one small mechanism — a single extra guard evaluation at the
 start of every localization — and why it matters: it closes a correctness hole
 in the localization trigger, supplies a value the root-finders always needed but the
-spec never sourced, and draws the jurisdictional line between the two kinds of edges a
+design document never sourced, and draws the jurisdictional line between the two kinds of edges a
 guard can exhibit. The mechanism is easy to state and easy to implement; what is worth
 preserving is the *reasoning*, because every piece of it follows from timing rules
-settled elsewhere in the spec, and a future change to any of those rules should be
+settled elsewhere in the design document, and a future change to any of those rules should be
 checked against this chain.
 
 ## Section 1 — The problem: the prior and the trials straddle an input epoch
@@ -64,7 +64,7 @@ deferral design there was a second source — the manufactured not-holding prior
 drain is the *sole* source of disagreement. This is what makes the validation trial
 evaluation a conclusive discriminator rather than a heuristic.)
 
-One ordering rule makes the "still consistent" rows true, and the spec makes it
+One ordering rule makes the "still consistent" rows true, and the design document makes it
 explicit ([§10.4][s10-4]): the localized-event trigger checks run against the **arrival sweep**
 at tₙ₊₁ — *before* the boundary's due-gated sweep refreshes any discrete cells. So
 trial evaluations see the same held cell values the step actually evolved under,
@@ -122,7 +122,7 @@ mechanics (write a state into the buffer, run the interior sweep, call the guard
    bracket **with both endpoint values**, (tₙ, σ₀) and (tₙ₊₁, σ₁), σ₁ retained
    transiently from step 1's evaluation. This is where the left bracket value comes
    from: ITP and Brent are value-based, the prior stores only a predicate, and the
-   spec previously never said who supplies σ(tₙ). The validation trial evaluation
+   design document previously never said who supplies σ(tₙ). The validation trial evaluation
    *is* its source.
 4. **σ₀ ≥ 0 (holding)** — epoch-caused. The drain flipped the guard at the step's
    start; no crossing exists inside the step. Discard the localization: E fires inside
@@ -165,7 +165,7 @@ iteration. The θ = 0 validation is its left-end mirror, discharging into the sa
 mechanism: when localization has nothing to say, the event falls back into the
 ordinary boundary iteration — one boundary, one snapshot, no special path.
 
-## Section 6 — What the validation repairs in the spec's own argument
+## Section 6 — What the validation repairs in the design document's own argument
 
 Before: "t\* = tₙ is structurally impossible" rested on the prior's *testimony*
 (not-holding at quiescence) plus determinism — and the testimony is about the wrong
@@ -195,7 +195,7 @@ budgeted re-firing ([D-181][d-181]) without changing a single step.
 [d-365]: ../log.md#d-365--narrow-exact-boundary-detection-to-guards-over-modes-root-inputs-and-held-discrete-outputs
 [d-566]: ../log.md#d-566--declare-an-events-detection-policy-and-hold-its-guard-to-it
 [d-577]: ../log.md#d-577--run-the-loop-by-steps-and-remove-the-frame
-[s10-4]: ../spec.md#104-localization-mechanics
-[s10-6]: ../spec.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
-[s11-4]: ../spec.md#114-inbound-per-device-staging-representation-and-the-drain
-[s2-3]: ../spec.md#23-events-two-detection-policies
+[s10-4]: ../design.md#104-localization-mechanics
+[s10-6]: ../design.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
+[s11-4]: ../design.md#114-inbound-per-device-staging-representation-and-the-drain
+[s2-3]: ../design.md#23-events-two-detection-policies

@@ -1,7 +1,7 @@
 #!/usr/bin/env julia
 #
-# Bold-ruling checker for the chapters of spec.md the readability rewrite has
-# reached (`rules/spec_rules.md`, "Marking rulings"). Over each chapter in
+# Bold-ruling checker for the chapters of design.md the readability rewrite has
+# reached (`rules/design_rules.md`, "Marking rulings"). Over each chapter in
 # `REWRITTEN` it errors on:
 #
 #   - an old **Rule.**, **Why.** or **Example.** label;
@@ -17,7 +17,7 @@
 #
 # Usage:  julia design/tools/check_bold.jl
 
-const SPEC = normpath(joinpath(@__DIR__, "..", "spec.md"))
+const DOCUMENT = normpath(joinpath(@__DIR__, "..", "design.md"))
 
 const REWRITTEN = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
 
@@ -66,13 +66,13 @@ function units(chlines)
 end
 
 function main()
-    lines = readlines(SPEC)
+    lines = readlines(DOCUMENT)
     bad = 0
     for n in REWRITTEN
         spans = words = 0
         for (k, u) in units(chapter(lines, n))
             for m in eachmatch(LABEL, u)
-                println("spec.md:$k: old label $(m.match) in rewritten chapter $n")
+                println("design.md:$k: old label $(m.match) in rewritten chapter $n")
                 bad += 1
             end
             for m in eachmatch(BOLD, u)
@@ -82,7 +82,7 @@ function main()
                 e = findfirst(r"\.(\s|$)", rest)
                 sentence = e === nothing ? rest : rest[1:first(e)]
                 if !occursin(DCITE, sentence)
-                    println("spec.md:$k: bold without a D-citation in its sentence: ",
+                    println("design.md:$k: bold without a D-citation in its sentence: ",
                             first(render(m[1]), 70))
                     bad += 1
                 end

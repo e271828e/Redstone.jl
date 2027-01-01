@@ -1,16 +1,16 @@
 # A model at a `Dual`: sensitivities along a trajectory
 
-*A companion explainer, not normative text. The ground truth is `spec.md`
+*A companion explainer, not normative text. The ground truth is `design.md`
 [§9.2][s9-2] (the `Model` at another scalar and what it computes across steps), [§9.4][s9-4]
 (the executable set of a `Dual` activation), [§8.2][s8-2] (where partials enter),
 [§10.2][s10-2] (the step sequence under a `Dual`) and [§14.10][s14-10] (the sampled-data
 extension), with decisions [D-317][d-317] (the public model at another scalar), [D-481][d-481]
 (its `init!`), [D-461][d-461] (the error norm) and [D-598][d-598] (the partials under an implicit
-method). If this document and the spec ever
-disagree, the spec wins. It was written on 2026-11-26, after the increment
-that made `init!` establish the frozen cells at a `Dual`, to record what a
-user can do with such a model and where it stops. Every number below is the
-output of `design/prototypes/dual_model_uses.jl`.*
+method). If this document and the design document ever
+disagree, the design document wins. It was written on 2026-11-26, after the
+increment that made `init!` establish the frozen cells at a `Dual`, to record
+what a user can do with such a model and where it stops. Every number below is
+the output of `design/prototypes/dual_model_uses.jl`.*
 
 `trim!` and `linearize` differentiate the model at one instant. They build
 their own `Dual` scratch, and the caller never sees it. This note is about
@@ -290,8 +290,8 @@ Section 3 computes exactly that block.
 [d-461]: ../log.md#d-461--ship-bogackishampine-32-under-proportional-integral-control-as-the-first-adaptive-backend
 [d-481]: ../log.md#d-481--establish-the-frozen-cells-at-init-on-a-model-at-a-non-nominal-scalar
 [d-598]: ../log.md#d-598--step-a-model-at-a-dual-under-every-method-with-partials-that-are-the-derivative-of-its-run
-[s10-2]: ../spec.md#102-the-stepper-seam
-[s14-10]: ../spec.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
-[s8-2]: ../spec.md#82-the-declaration-inventory
-[s9-2]: ../spec.md#92-the-build-and-deployment-artifacts
-[s9-4]: ../spec.md#94-activations-executable-sets-laziness-caching
+[s10-2]: ../design.md#102-the-stepper-seam
+[s14-10]: ../design.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
+[s8-2]: ../design.md#82-the-declaration-inventory
+[s9-2]: ../design.md#92-the-build-and-deployment-artifacts
+[s9-4]: ../design.md#94-activations-executable-sets-laziness-caching

@@ -1,15 +1,15 @@
 #!/usr/bin/env julia
 #
-# Cross-reference checker for the framework spec and its companion files.
+# Cross-reference checker for the design document and its companion files.
 #
-# Two checks, both over spec.md and every file in `ROSTER` below, and the first
+# Two checks, both over design.md and every file in `ROSTER` below, and the first
 # also over every `.jl` file of the source (`sourcefiles` in slugs.jl):
 #
 #   1. Citations — every `§N` / `§N.M` / `§X.N` / `Appendix X` names a heading
-#      that exists in spec.md. Citations inside fenced code blocks, code spans
+#      that exists in design.md. Citations inside fenced code blocks, code spans
 #      and headings count too: the phase-2/3 sweeps rewrote them, and
 #      log.md keeps all of its citations plain by design.
-#   2. Anchors — every markdown link target (`#slug` in-file, `spec.md#slug` or
+#   2. Anchors — every markdown link target (`#slug` in-file, `design.md#slug` or
 #      `log.md#slug` cross-file, `../` prefixed from a companion)
 #      resolves to a real heading anchor. In-file anchors are checked against the
 #      file's own headings, which is what keeps the companions' self-references
@@ -23,11 +23,11 @@
 #      link.
 #
 # Plus one advisory, not an error: in the walkthroughs — the companions that cite
-# their own numbered sections — a link labelled `§N` that points at the spec while
-# the walkthrough itself has a section `N`. Often legitimate (the spec is usually
-# what is meant), but it is the shape a mis-resolved self-reference takes, so the
+# their own numbered sections — a link labelled `§N` that points at the design
+# document while the walkthrough itself has a section `N`. Often legitimate (the
+# design document is usually what is meant), but it is the shape a mis-resolved self-reference takes, so the
 # set is printed and any growth in it deserves a look. Current known set, all
-# hand-verified as correct spec citations: companions/event_visibility_walkthrough.md l.20
+# hand-verified as correct: companions/event_visibility_walkthrough.md l.20
 # (§7). Anything beyond that line is new and needs the same hand check.
 #
 # Decision citations are ordinary links after the Pass B sweep — `D-037` is a
@@ -45,10 +45,10 @@ const DESIGN = normpath(joinpath(@__DIR__, ".."))
 # Every file name below is relative to DESIGN, `companions/` included, so a
 # link target is resolved against the citing file's own directory before it is
 # compared (`resolve` in slugs.jl).
-const SPEC = "spec.md"
+const DOCUMENT = "design.md"
 const DECISIONS = "log.md"
 
-# Every file scanned besides `spec.md`, which the loop below splices on. This
+# Every file scanned besides `design.md`, which the loop below splices on. This
 # is the checked-file roster, not the `companions/` taxonomy: `log.md`,
 # `rules/code_rules.md` and `pending.md` are members because
 # their own citations can dangle, and dropping one silently unchecks that
@@ -59,7 +59,7 @@ const ROSTER = [DECISIONS,
                 # The code rules. Checked here and in
                 # check_rows.jl, but deliberately out of linkify.jl's roster,
                 # which rewrites log.md and the companions
-                # besides spec.md: their citations stay plain.
+                # besides design.md: their citations stay plain.
                 "rules/code_rules.md",
                 "pending.md",
                 "companions/event_visibility_walkthrough.md",
@@ -107,9 +107,9 @@ htmlids(path) = Set(m[1] for line in eachline(path)
                     for m in eachmatch(r"<a id=\"([^\"]+)\">", line))
 
 function main()
-    hs = headings(joinpath(DESIGN, SPEC))
+    hs = headings(joinpath(DESIGN, DOCUMENT))
     numbers = keys(targets(hs))
-    slugs = union(Set(h.slug for h in hs), htmlids(joinpath(DESIGN, SPEC)))
+    slugs = union(Set(h.slug for h in hs), htmlids(joinpath(DESIGN, DOCUMENT)))
     logslugs = union(Set(h.slug for h in headings(joinpath(DESIGN, DECISIONS))),
                      htmlids(joinpath(DESIGN, DECISIONS)))
     dup = collisions(hs)
@@ -119,11 +119,11 @@ function main()
         dest == "" && return own
         target = resolve(dest, file)
         target == file ? own :
-        target == SPEC ? slugs :
+        target == DOCUMENT ? slugs :
         target == DECISIONS ? logslugs : nothing
     end
 
-    println("outline of $SPEC: ", length(numbers), " citable headings (",
+    println("outline of $DOCUMENT: ", length(numbers), " citable headings (",
             count(h -> startswith(h.text, "Part "), hs), " parts, ",
             count(n -> !occursin('.', n), numbers), " chapters/appendices, ",
             count(n -> occursin('.', n), numbers), " sections)")
@@ -146,7 +146,7 @@ function main()
     ambiguous = Tuple{String,Int,String}[]
     absent = String[]
     tc = ta = tr = 0
-    for file in [SPEC; ROSTER]
+    for file in [DOCUMENT; ROSTER]
         path = joinpath(DESIGN, file)
         if !isfile(path)
             # Not fatal to the rest of the run — a reorganisation may leave the
@@ -181,7 +181,7 @@ function main()
                 end
             end
             for m in eachmatch(LABELLED, line)
-                (m[2] === nothing || resolve(m[2], file) == SPEC) && m[1] in ownnums &&
+                (m[2] === nothing || resolve(m[2], file) == DOCUMENT) && m[1] in ownnums &&
                     push!(ambiguous, (file, lineno, "§$(m[1])"))
             end
             infence && continue                          # ref links: prose only
@@ -222,8 +222,8 @@ function main()
     println("total: ", tc, " citations, ", ta, " anchors, ", tr, " reference links")
 
     if !isempty(ambiguous)
-        println("\nself-vs-spec advisory (", length(ambiguous),
-                " walkthrough citations resolved to the spec while naming a section",
+        println("\nself-vs-document advisory (", length(ambiguous),
+                " walkthrough citations resolved to design.md while naming a section",
                 " number the walkthrough also has):")
         for (file, lineno, tok) in ambiguous
             println("  $file:$lineno: $tok")

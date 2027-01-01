@@ -1,24 +1,24 @@
 # One step, end to end: the loop mapped to the implementation
 
-*Companion explainer, non-normative. The spec ([§2.1][s2-1], [§10.4][s10-4], [§10.5][s10-5] and [§10.6][s10-6]; the
-seam in [§10.2][s10-2], publication in [§11.2][s11-2]) wins wherever the two disagree. Every
-function named here is the implementation's, and the code moves more often than
-the spec. Function names are given without line numbers for that reason, and
-`grep` finds them. The figures come from
+*Companion explainer, non-normative. The design document ([§2.1][s2-1], [§10.4][s10-4], [§10.5][s10-5] and
+[§10.6][s10-6]; the seam in [§10.2][s10-2], publication in [§11.2][s11-2]) wins wherever the two disagree.
+Every function named here is the implementation's, and the code moves more often
+than the design document. Function names are given without line numbers for that
+reason, and `grep` finds them. The figures come from
 `design/increments/20261227_step_loop/probes/step_walkthrough.jl`, run on Julia
 1.13.5.*
 
 This document follows a single step through the run loop and names, at each
-stage, the function that performs it. It exists because the spec states the
-loop's rules across four sections, and the implementation spreads their
-mechanics across several files. `sim.jl` owns the advance loop, the drain and
-publication. `step.jl` owns the step, its position in the schedule and its
+stage, the function that performs it. It exists because the design document
+states the loop's rules across four sections, and the implementation spreads
+their mechanics across several files. `sim.jl` owns the advance loop, the drain
+and publication. `step.jl` owns the step, its position in the schedule and its
 localization. `model.jl` owns the boundary routine, the event phase and the
 seam's framework side, which is the attempt loop and the shaping rule.
-`stepper.jl` owns the explicit backends and what every backend shares, `rosenbrock.jl`
-and `jacobian.jl` the implicit one, and `executor.jl` the compiled walks and the
-event registers. A reader with the code open beside this document can follow one
-step and know which rule each line serves.
+`stepper.jl` owns the explicit backends and what every backend shares,
+`rosenbrock.jl` and `jacobian.jl` the implicit one, and `executor.jl` the
+compiled walks and the event registers. A reader with the code open beside this
+document can follow one step and know which rule each line serves.
 
 Four words carry the text ([§2.1][s2-1], [§10.5][s10-5]).
 
@@ -715,21 +715,21 @@ rejection.
 [d-597]: ../log.md#d-597--read-a-partial-that-is-not-finite-as-zero-under-an-implicit-method-and-warn-once-per-episode
 [d-600]: ../log.md#d-600--take-an-implicit-methods-derivative-by-the-time-from-the-same-seeded-passes-and-let-source-walk
 [d-604]: ../log.md#d-604--hand-a-backend-each-substeps-start-once-and-let-every-attempt-go-from-it
-[s10-2]: ../spec.md#102-the-stepper-seam
-[s10-4]: ../spec.md#104-localization-mechanics
-[s10-5]: ../spec.md#105-multi-rate-execution-sweeps-spans-and-the-clock
-[s10-6]: ../spec.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
-[s10-7]: ../spec.md#107-real-time-pacing
-[s11-2]: ../spec.md#112-outbound-snapshot-publication
-[s11-5]: ../spec.md#115-inbound-the-input-trace
-[s11-8]: ../spec.md#118-diagnostics-and-liveness-the-per-writer-diagnostic-cell
-[s12-1]: ../spec.md#121-control-plane
-[s12-2]: ../spec.md#122-loop-scheduling-wait-primitive-yields-thread-budget
-[s12-3]: ../spec.md#123-the-next-snapshot-wait
-[s12-6]: ../spec.md#126-run-lifecycle-and-partial-advance
-[s13-4]: ../spec.md#134-runtime-failures-one-catch-site-an-execution-cursor
-[s13-5]: ../spec.md#135-termination-is-a-state-not-an-exception
-[s14-5]: ../spec.md#145-boundary-zero-an-ordinary-boundary-with-authored-incoming-transitions
-[s2-1]: ../spec.md#21-time-and-boundaries
-[s5-3]: ../spec.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
-[s6-3]: ../spec.md#63-rates-down-the-hierarchy
+[s10-2]: ../design.md#102-the-stepper-seam
+[s10-4]: ../design.md#104-localization-mechanics
+[s10-5]: ../design.md#105-multi-rate-execution-sweeps-spans-and-the-clock
+[s10-6]: ../design.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
+[s10-7]: ../design.md#107-real-time-pacing
+[s11-2]: ../design.md#112-outbound-snapshot-publication
+[s11-5]: ../design.md#115-inbound-the-input-trace
+[s11-8]: ../design.md#118-diagnostics-and-liveness-the-per-writer-diagnostic-cell
+[s12-1]: ../design.md#121-control-plane
+[s12-2]: ../design.md#122-loop-scheduling-wait-primitive-yields-thread-budget
+[s12-3]: ../design.md#123-the-next-snapshot-wait
+[s12-6]: ../design.md#126-run-lifecycle-and-partial-advance
+[s13-4]: ../design.md#134-runtime-failures-one-catch-site-an-execution-cursor
+[s13-5]: ../design.md#135-termination-is-a-state-not-an-exception
+[s14-5]: ../design.md#145-boundary-zero-an-ordinary-boundary-with-authored-incoming-transitions
+[s2-1]: ../design.md#21-time-and-boundaries
+[s5-3]: ../design.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
+[s6-3]: ../design.md#63-rates-down-the-hierarchy

@@ -1,16 +1,16 @@
 # The linear systems: `TransferFunction`, `StateSpace` and why they are two
 
-*A companion record, not normative text. The ground truth is `spec.md`
+*A companion record, not normative text. The ground truth is `design.md`
 [§13.7][s13-7] (the library), [§5.3][s5-3] and [§5.4][s5-4] (feedthrough and artificial loops),
 [§7.2][s7-2] (numeric genericity) and [§14.10][s14-10] (linearization), with decisions
-[D-226][d-226], [D-263][d-263] and [D-313][d-313]. If this document and the spec ever disagree, the
-spec wins. It was written on 2026-10-07, when the inventory's one
+[D-226][d-226], [D-263][d-263] and [D-313][d-313]. If this document and the design document ever disagree,
+the design document wins. It was written on 2026-10-07, when the inventory's one
 `LinearSystem` row was split into two components, to keep the reasoning behind
 the split, the realization a transfer function goes through, and the
 initial-condition and naming rulings that came with it. Section 9, added the
 same day, mirrors the pair onto the discrete tier and adds the component
-discretized per tick from a continuous system. That was a pair too, one per form,
-until the one wrapper `Discretized` took its place on 2026-12-24.*
+discretized per tick from a continuous system. That was a pair too, one per
+form, until the one wrapper `Discretized` took its place on 2026-12-24.*
 
 The inventory listed one candidate, `LinearSystem` holding `A`, `B`, `C`
 and `D` as static matrices, and said it "covers transfer functions and
@@ -445,12 +445,12 @@ section 7 discussed, so none of the three names collides.
 [d-276]: ../log.md#d-276--address-a-leaf-inside-a-port-value-by-a-dotted-leaf-address
 [d-313]: ../log.md#d-313--admit-a-library-block-by-judgement-against-three-guidelines
 [d-438]: ../log.md#d-438--name-a-bare-stores-leaf-by-the-declarations-letter-x-s-or-m
-[s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library
-[s14-10]: ../spec.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
-[s5-3]: ../spec.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
-[s5-4]: ../spec.md#54-artificial-loops-and-the-escape-hatch
-[s7-2]: ../spec.md#72-numeric-genericity-eltype
-[s7-3]: ../spec.md#73-discrete-state-modes-and-workspace
-[s8-3]: ../spec.md#83-visibility-the-contract-is-the-interface
-[s8-6]: ../spec.md#86-paths-wiring-and-faces
-[s9-3]: ../spec.md#93-probing-and-input-synthesis
+[s13-7]: ../design.md#137-tooling-consequences-face-routes-and-the-component-library
+[s14-10]: ../design.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
+[s5-3]: ../design.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
+[s5-4]: ../design.md#54-artificial-loops-and-the-escape-hatch
+[s7-2]: ../design.md#72-numeric-genericity-eltype
+[s7-3]: ../design.md#73-discrete-state-modes-and-workspace
+[s8-3]: ../design.md#83-visibility-the-contract-is-the-interface
+[s8-6]: ../design.md#86-paths-wiring-and-faces
+[s9-3]: ../design.md#93-probing-and-input-synthesis

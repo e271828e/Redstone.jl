@@ -1,11 +1,11 @@
 # The standard component library: the admission guidelines and the inventory
 
-*A companion record, not normative text. The ground truth is `spec.md`
+*A companion record, not normative text. The ground truth is `design.md`
 [§13.7][s13-7] (the library and the rig), [§6.2][s6-2] (junctions), [§5.5][s5-5] (loop breaking)
 and [§2.3][s2-3] (events), with decisions [D-311][d-311], [D-312][d-312] and [D-313][d-313]. If this
-document and the spec ever disagree, the spec wins. It was written on
-2026-10-06, when the first tranche was briefed, to keep the reasoning that
-pruned Simulink's base library down to the components worth shipping and to
+document and the design document ever disagree, the design document wins. It was
+written on 2026-10-06, when the first tranche was briefed, to keep the reasoning
+that pruned Simulink's base library down to the components worth shipping and to
 hold the candidates for later tranches.*
 
 ## 1. Why Simulink's granularity does not transfer
@@ -503,18 +503,18 @@ qualifies the two they share, `StateSpace` and `TransferFunction`.
 [d-566]: ../log.md#d-566--declare-an-events-detection-policy-and-hold-its-guard-to-it
 [d-599]: ../log.md#d-599--warn-at-the-deployment-of-a-pinned-output-that-can-hide-a-dependence-from-an-implicit-method
 [d-600]: ../log.md#d-600--take-an-implicit-methods-derivative-by-the-time-from-the-same-seeded-passes-and-let-source-walk
-[s10-6]: ../spec.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
-[s13-5]: ../spec.md#135-termination-is-a-state-not-an-exception
-[s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library
-[s2-3]: ../spec.md#23-events-two-detection-policies
-[s3-1]: ../spec.md#31-continuous-component-the-hybrid-primitive
-[s4-3]: ../spec.md#43-table-mechanics-and-port-granularity
-[s5-3]: ../spec.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
-[s5-5]: ../spec.md#55-algebraic-loop-policy-reject-at-build-time
-[s6-1]: ../spec.md#61-connections-and-hierarchy
-[s6-2]: ../spec.md#62-aggregation-explicit-summing-junctions
-[s6-3]: ../spec.md#63-rates-down-the-hierarchy
-[s8-2]: ../spec.md#82-the-declaration-inventory
-[s8-7]: ../spec.md#87-rate-scopes
-[s9-7]: ../spec.md#97-the-compiled-executor
-[sA]: ../spec.md#appendix-a-taught-contracts-the-author-facing-index
+[s10-6]: ../design.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
+[s13-5]: ../design.md#135-termination-is-a-state-not-an-exception
+[s13-7]: ../design.md#137-tooling-consequences-face-routes-and-the-component-library
+[s2-3]: ../design.md#23-events-two-detection-policies
+[s3-1]: ../design.md#31-continuous-component-the-hybrid-primitive
+[s4-3]: ../design.md#43-table-mechanics-and-port-granularity
+[s5-3]: ../design.md#53-structural-feedthrough-stage-roles-execution-order-and-step-boundaries
+[s5-5]: ../design.md#55-algebraic-loop-policy-reject-at-build-time
+[s6-1]: ../design.md#61-connections-and-hierarchy
+[s6-2]: ../design.md#62-aggregation-explicit-summing-junctions
+[s6-3]: ../design.md#63-rates-down-the-hierarchy
+[s8-2]: ../design.md#82-the-declaration-inventory
+[s8-7]: ../design.md#87-rate-scopes
+[s9-7]: ../design.md#97-the-compiled-executor
+[sA]: ../design.md#appendix-a-taught-contracts-the-author-facing-index

@@ -9,10 +9,10 @@ local combined = false
 
 local function link(el)
   if combined then
-    el.target = el.target:gsub("^log%.md#", "#"):gsub("^spec%.md#", "#")
+    el.target = el.target:gsub("^log%.md#", "#"):gsub("^design%.md#", "#")
   else
     el.target = el.target:gsub("^log%.md#", "log.pdf#")
-                         :gsub("^spec%.md#", "spec.pdf#")
+                         :gsub("^design%.md#", "design.pdf#")
   end
   return el
 end
