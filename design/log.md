@@ -30589,8 +30589,8 @@ Annotation (2026-12-31): amended by [D-604][d-604]. The framework files the warn
 backend its Jacobian as the substep opens, before the starting estimate where there is one.
 
 Annotation (2026-12-31): amended by [D-605][d-605]. The second pass is rejected for good, and `nansafe_mode` is the
-cure. The region of the last fault is wider than stated here, it is reached in mid-run, and the cost of the
-preference is not settled.
+cure. The region of the last fault is wider than stated here, and it is reached in mid-run. The preference does
+have a cost, about 5% of a run at most on the three models timed.
 
 **Rejected.**
 - *Refusing the run:* it stops models that every explicit method runs, on the false ground that no
@@ -30907,8 +30907,10 @@ At the point, `nansafe_mode` is exact and no heuristic. Since ForwardDiff 1.2.2 
 at zero, one partial at a time, and since 1.5.0 in `fma` and `muladd` too, which is the version the package
 asks for. A lag of `1e-4` s behind the airspeed of a parked body, kicked every 10 ms, took 1,379,587
 evaluations of the flow at `1e-6`, 29,974 under the preference, and 89,506 with `BS3`. An angle of attack,
-an empty tank and the relative speed of two bodies both at 10 m/s gave the same counts. Its cost in time is not
-settled. One study measured nothing, and another 30% on the Jacobian of 13 states.
+an empty tank and the relative speed of two bodies both at 10 m/s gave the same counts. It costs 31%
+of a Jacobian on a dense model of 13 states and 3 to 4% on a small one and on a chain of 40. A whole run of
+`Rodas5P` took 1 to 5% longer on these three models, all of them cheap to evaluate. `linearize` and `BS3` showed no cost
+(`design/increments/20261228_implicit_fable/studies/singular_slopes/cost.txt`).
 
 Julia reads the preference only in a project that names ForwardDiff, and says nothing where it ignores it.
 A user who named Redstone alone would have followed the old message in vain. The docstring therefore
