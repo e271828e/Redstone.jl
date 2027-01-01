@@ -7,7 +7,7 @@ handover of the session that did it, and it holds what is left. The rules themse
 ## Read first, in this order
 
 1. `AGENTS.md`, then `design/rules/design_rules.md`, whole.
-2. §13.4 of `design/design.md`, the one section rewritten so far and the model for the rest.
+2. §13.4 to §13.6 of `design/design.md`, the sections rewritten so far. §13.4 is the model for the rest.
 3. `what_went_where_13_4.md` beside this file, the list that a rewrite comes with.
 4. The two pages that the user read, private to them:
    the draft of §13.4 with its definitions in pop-ups,
@@ -65,9 +65,13 @@ They rejected nothing. The name first agreed, `description.md`, fell to the clas
    made to them, and not ruled, was to go on with the rest of §13 and Appendix C. Parts II to IV are
    about 131,000 words, and Part I about 21,000, which already suits its reader.
 
-   The order proposed is §13.5 with §13.6, §13.1 with §13.2, Appendix C, then §13.3 and §13.7 to §13.9.
-   The user put the rewrite first in the work order on 2027-01-01, and looks at the order again after
-   §13.5.
+   §13.5 and §13.6 are done, with their list in `what_went_where_13_5_13_6.md`. The user read the draft
+   and found that the style of §13.4 works for a section with several topics too. The order proposed
+   for the rest is §13.1 with §13.2, Appendix C, then §13.3 and §13.7 to §13.9. The user put the rewrite
+   first in the work order on 2027-01-01.
+
+   The user reads a draft on their phone, as one HTML file sent to them. It holds the web pages built
+   from the draft, with the list and the old text as two more tabs.
 
    *Appendix B, ruled on 2027-01-01.* The API page defines what is public. "A name is public if the API
    page lists it. Its docstring says what it promises." The promise binds from the first release. B's

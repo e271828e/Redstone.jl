@@ -13606,353 +13606,202 @@ throw in a device's `shutdown!` or `unblock!` is reported as `DeviceHookFailure`
 
 ### 13.5 Termination is a state, not an exception
 
-This section specifies how a model ends its own run, how an advance chooses
-which stop requests to honour, and what the run records when it ends.
-**The framework defines no termination exception type** ([D-060][d-060]).
-**Graceful termination is model state, never an exception** ([D-060][d-060]). It reaches the loop
-through declared machinery. The discipline is that **exceptions from model code
-are always abnormal** ([D-060][d-060]).
+A run can end because its time is up, because somebody stops it, or because something fails. It can also
+end because the model has reached a point where going on makes no sense. A landing gear breaks, or a
+mission reaches its goal. Only the model can know that. This section explains how a model asks for the
+end, when the loop listens, how the caller overrules it, and how to find out afterwards why a run ended.
 
-The wall-clock channel, through a front end's stop button ([D-310][d-310]), a
-device handle or code, is orthogonal and untouched. That is the operator path
-of the [control plane](#g-control-plane) (the separate atomic surface carrying
-pause, pace and stop). The sim-time, model-detected channel specified here
-meets it at [§12.4][s12-4] and nowhere else.
-
-The section covers, in order, detection and publication, placement and
-requesters, the policy per advance, the scan and the source order, unbounded
-runs, the termination record, ignored requests and post-terminal dynamics, and
-the rejected mechanisms beside the reads a run acts on.
-
-#### Detection and publication
-
-Detection is ordinary [guard](#g-guard) (the declared function defining an event's
-predicate), handler and mode machinery ([D-060][d-060]). If the stop should be localized,
-declare the [predicate](#g-predicate) (a `Bool`-valued form, or the sign of a continuous
-function) as a sign-form event. Such an event is [localized](#g-localized) (the crossing instant
-bracketed by root-finding over trial sweeps). Take an illustrative
-landing-gear strut, the sprung leg an aircraft lands on. Its touchdown
-overload (the load rising through a structural limit) is precisely a
-zero-crossing. The [boundary](#g-boundary) (a published consistency
-point) is localized to the crossing, and the handler sets the strut's mode
-flag `m.crashed`. The
-[snapshot](#g-snapshot) (the per-boundary publication) at the crossing instant
-carries the touchdown state.
-
-Publication is a [stop request](#g-stop-request), an output [port](#g-port) (the addressable unit of the
-model) of the framework enum `StopFlag`, declared where the stop's `Bool` is
-detected. **A port whose type is exactly `StopFlag` is a stop request**, whoever
-publishes it ([D-316][d-316]). The enum is `@enum StopFlag NO_STOP STOP_REQUESTED`. An
-enum is one leaf, pinned at every activation ([§4.3][s4-3]), and [cells](#g-cell) (typed entries of
-the signal table) are stored per element type ([§9.7][s9-7]), so every request in the
-model lands in one `StopFlag` block. The stop's `Bool` is gathered at the
-boundary of the assembly that owns it, in one visible junction. Take the
-illustrative landing-gear assembly `Ldg` of [§6.1][s6-1], whose three legs
-are struts like the one above, each with its own overload `Bool`. `Ldg` ORs
-the three through a junction (the ownership idiom, [§6.2][s6-2]; the library,
-[§13.7][s13-7]). It wires the result into a `StopRequest` child named `stop`,
-described below. No level above it re-exports anything,
-because the loop reads the request where it is.
-
-**The library spelling is `StopRequest`** ([D-316][d-316]). It is a stateless
-continuous primitive in the mould of `Constant` ([§13.7][s13-7]). Its one input is
-the stop's `Bool`, its one output the flag, and its reason is instance data.
+The example is a robot that balances on two wheels, with its controller switched off. It starts a little
+off the vertical and falls. Past 45° of tilt its equations of motion describe nothing real.
 
 ```julia
-# StopRequest — a stateless continuous primitive; its reason is instance data
-struct StopRequest <: AbstractComponent
-    reason::String
-end
-StopRequest(; reason = "") = StopRequest(reason)
-x_init(::StopRequest) = nothing
-u_types(::StopRequest) = Bool                   # bare contracts: one port each, the faces u and y (§8.2)
-y_types(::StopRequest) = StopFlag
-y_feedthrough(::StopRequest, (; u)) = u ? STOP_REQUESTED : NO_STOP
-stop_reason(c::StopRequest) = c.reason
+struct Robot <: AbstractComponent end
+x_init(::Robot) = (; tilt = 0.05, rate = 0.0)        # radians, radians per second
+m_init(::Robot) = (; fallen = false)
+y_types(::Robot) = (; fallen = Bool)
+y_state(::Robot, (; m)) = (; fallen = m.fallen)
+x_deriv(::Robot, (; x, m)) =
+    m.fallen ? (; tilt = 0.0, rate = 0.0) : (; tilt = x.rate, rate = 9.81 * sin(x.tilt))
+
+past_45(::Robot, (; x)) = x.tilt - π / 4             # the event fires as this reaches zero
+lie_down(::Robot, _) = (; m = (; fallen = true))
+state_events(::Robot) = (; falls = StateEvent(past_45, lie_down; localized = true))
+
+world = Group((; robot = Robot(), stop = StopRequest(reason = "fell over"));
+              local_wires = ("robot/fallen" => "stop/u",))
 ```
 
-Its output is consumed by nobody, which [§6.1][s6-1] allows silently ([D-084][d-084]).
-`StopRequest` is continuous, so it refreshes at every boundary, `t*` included
-([§10.4][s10-4], [D-316][d-316]). Assemblies are virtual for execution and rate scopes touch
-discrete children only, so one primitive sits anywhere in the tree ([§6.3][s6-3],
-[D-019][d-019]). Fed by a discrete detector, it sees the tick at the tick's own boundary,
-because the boundary sweep walks the full execution order in topological order
-([§10.5][s10-5], [D-147][d-147]). `StopRequest` holds no privilege. Any [component](#g-component) (the unit of
-modeling, a primitive or an assembly of components) may publish a `StopFlag` port
-directly.
-
-#### Placement and requesters
-
-Placement is checked at build. **Two placements are `IllegalPortType`** ([D-316][d-316]). A
-`StopFlag` leaf nested inside a port of another type is refused with reason
-`:stop_flag_nested`, and a root input whose type carries a `StopFlag` anywhere
-with reason `:stop_flag_at_root`. The first is refused because the build lists
-requests per port, so a request inside a struct field or a static array would
-have no listing of its own. The second is refused because a request is the
-model's, never an operator's. A `StopFlag` input port places nothing and is left
-alone.
-
-**The build records one `Requester(path, port, reason)` per `StopFlag` output
-port**, as the `requesters` of the activation's cell layout, index-aligned with
-the `StopFlag` block ([D-316][d-316]). This list is the [requester roster](#g-requester-roster) (the build's
-list of stop requests, one `Requester(path, port, reason)` per `StopFlag` output
-port, in build order), and it names every request. The requester at index `i`
-owns the block's offset `i - 1`. The reason is the publishing component's
-`stop_reason`, an optional declaration with default `""` ([§8.2][s8-2]). One reason
-serves all of a component's requests. It is instance data on the component,
-never a port value. A bare `StopFlag` port's requester carries the port name
-`y` ([D-437][d-437]).
-
-#### The policy per advance
-
-[§12.6][s12-6] declares the stop policy per advance, with `t_end` and
-`ignore_stop_requests` as keywords of `run!` and `step!`, and gives
-the value's lifetime. Each of the two calls takes `Inf` and `()` as the
-defaults ([D-255][d-255]). The defaults belong to the calls that take the policy. With no
-constructor defaults the [trace header](#g-trace-header) (the trace's fixed preamble) has no policy
-to record ([§11.5][s11-5]). The [termination record](#g-termination-record) (the stopped-sim value naming how the
-run ended) carries the policy that actually ended the run. The ignore list,
-`ignore_stop_requests`, sits beside `t_end` at the same declaration site.
-
-**Every request is honoured unless the advance ignores it** ([D-316][d-316]).
-`ignore_stop_requests = :all` ignores every requester. An iterable of
-strings names requesters by component path. Each path is validated against
-the requester roster on every call, and duplicates collapse, in the order
-given. A path naming no requester is `StopRequestInvalid`, collected over the
-given paths ([Appendix C][sC]). A `t_end` that is not a
-non-negative real is `ArgumentInvalid`, refused before the
-ignore list is read ([D-413][d-413]); an ignore list that is a bare string, or a
-symbol other than `:all`, is `ArgumentInvalid` too.
-
-Each advance builds a [`StopPolicy`](#g-stop-policy) (the immutable value of `t_end` plus the
-ignored requester paths), and **the loop reads the ignored paths as the policy
-holds them** ([D-547][d-547]). It looks a requester up among them only when that
-requester's flag reads `STOP_REQUESTED`. A hit at a `t*` reaches the loop
-as the return value of the `Model`'s `step!`, a `Bool` saying whether an honoured
-request holds, never as a field of the policy or of the [execution cursor](#g-execution-cursor) (the
-field recording where execution stands) ([D-261][d-261], [D-317][d-317]). The loop then reads the
-requester off the snapshot it just published.
-
-#### The scan and the source order
-
-**After *every* published boundary the loop scans the `StopFlag` block of the
-snapshot it just published**, in requester roster order ([D-316][d-316]).
-Steps' ends, `t*` ([§10.4][s10-4]) and [boundary zero](#g-boundary-zero)
-(the initialization boundary at `t₀`) ([§14.5][s14-5]) all count. The first
-honoured request reading `STOP_REQUESTED` initiates [§12.4][s12-4] shutdown
-with *this* snapshot as the final one. The terminal snapshot is the terminal
-state. There is no roll-back, and nothing [§12.4][s12-4] does not already do.
-That terminal snapshot's status carries the run's final cumulative diagnostic
-counters ([§11.8][s11-8]).
-
-Every advance checks the latest snapshot for an honoured request before its
-first step ([D-413][d-413]). After `init!` that snapshot is boundary zero's, so an
-authored [condition](#g-condition) (the path-addressed sparse overlay that sets a build's state)
-already terminal ends the run at `t₀` with that snapshot final, integrating
-nothing. A run that starts later ends where it started, taking no step.
-
-**The sources are consulted in a fixed order** ([D-203][d-203]). The loop checks the
-stop word at the step's start, then `t_end`, then the stop requests at each
-publication. A boundary's publication precedes the step's start that follows it, so
-a request holding at a boundary is recorded over a stop word or a `t_end` met
-there ([D-268][d-268], [D-413][d-413]).
-
-Authors are taught that stop requests are sampled at completed boundaries, and
-that a stop that must be localized needs a sign-form event. Both shapes of the
-stop's `Bool` feeding a request work without framework latching. A handler-set
-`m` flag is sticky by nature. A transient stage-2 Bool is caught because the
-loop reacts to the first request it reads holding. Compound stop logic composes
-in-model, as a monitor component reading the relevant [signals](#g-signal)
-(the values that cells hold) and feeding one request. That is the same move
-[§12.5][s12-5] made for scripts.
-
-#### Unbounded runs
-
-**An unbounded run is allowed** ([D-255][d-255]). `run!(sim)` with `t_end = Inf` and no
-honoured request is the interactive session's ordinary shape, and the [operator
-interrupt](#g-operator-interrupt) (Ctrl-C, read as a control-plane stop) is its escape ([§12.4][s12-4]). The
-model may have no requester, or the advance may ignore them all. `run!` raises
-`UnboundedRun` before the loop starts, into the loop's own [diagnostic cell](#g-diagnostic-cell) (the
-per-writer cell for runtime diagnostics and liveness), and the status record
-carries it ([§11.8][s11-8], [D-255][d-255], [D-316][d-316]). Its message says which of the two cases holds.
-The advisory fires in `:live` only. A `run!` in `:replay` is bounded by the
-recording, whatever its policy says ([§12.7][s12-7], [D-218][d-218]).
+The run is given ten seconds. It ends at the fall, and it says so.
 
 ```julia
-sim = Simulation(world; h_max = 1//50)   # no policy here: the deployment has none
-
-init!(sim, cond); run!(sim; t_end = 60)                     # every request honoured
-init!(sim, cond); run!(sim; t_end = 60,
-                        ignore_stop_requests = ("ldg/stop",))  # the gear's request ignored, by path
-init!(sim, cond); step!(sim; steps = 100)                   # Inf and (), the defaults
-init!(sim, cond); run!(sim; ignore_stop_requests = :all)    # unbounded: UnboundedRun, then fly
+sim = Simulation(world; h_max = 1//10)
+init!(sim)
+run!(sim; t_end = 10)
+termination(sim)
+# TerminationRecord(ModelRequestedStop at t = 1.1046867804994172, by stop/y, reason "fell over")
 ```
 
-#### The termination record
+No exception is involved. **The end of a run is part of the model's state, never an exception** ([D-060][d-060]).
+The fall is an ordinary event that sets a mode, and the mode is what ends the run. The
+framework has no exception type for the purpose. **An exception from model code always means a failure**
+([D-060][d-060]), and [§13.4][s13-4] follows one.
 
-**The termination record names the source, as a typed value** ([D-203][d-203]). The run's
-termination record carries its *outcome*, and the `StopPolicy` of the advance that
-ended it ([D-255][d-255], [D-260][d-260]). The record holds four things, the final boundary time,
-the terminating policy, the source and the tail residue (the post-account
-diagnostics the run's-end sweep folds in). [§11.8][s11-8] specifies that sweep. **The time
-is always present**, because boundary zero precedes every record and a throw
-inside boundary zero writes none ([§12.6][s12-6], [D-233][d-233]). The source follows the
-diagnostic convention, so its type is its identity and its payload is plain data
-([§13.2][s13-2], [D-203][d-203]). There are five source types.
+#### How a model asks for the end
 
-- `EndTimeReached` means the clock reached `t_end`. It has no payload. A step that
-  would cross `t_end` is cut there ([§10.5][s10-5]), so the record's own `t` is `t_end`, or
-  the end of a step within 4 ulps of it. An advance whose clock has already
-  reached `t_end` takes no step and records its clock. The bound that was
-  configured is in the record's own policy.
-- `ModelRequestedStop` means an honoured stop request read `STOP_REQUESTED`.
-  The payload is the requester's component path, its port and its reason.
-  When two requests hold at one boundary, the record names the first in
-  requester roster order ([D-316][d-316]).
-- `ControlRequestedStop` means a control-plane stop. The payload is its
-  issuer, the requesting device, `:code` or `:interrupt` ([§12.1][s12-1]).
-- `DeviceDeparted` means a [`required`](#g-required) device (one the run needs, as
-  by default) left the run ([§12.4][s12-4]). **A departure is a source of its
-  own** ([D-570][d-570]), since nobody requested a stop. The payload is the
-  device and how it left, `:returned`, `:crashed`, `:init_failed` or `:unavailable`, the
-  last for a device that an old task held out of the run ([D-571][d-571]). The cause of a
-  crash or a failed `init!` is in the device's `DeviceCrash`. A device that calls `stop!` and
-  then returns is recorded as the `ControlRequestedStop` it issued first.
-- `LoopError` means the abnormal entry of [§13.6][s13-6]. The payload is the
-  propagated cause. A throw inside the step reaches the record with the
-  `Model` already marked not consistent by its own catch, and the simulation
-  reads `errored`. A loop fault outside the step, in the pacer, a yield or
-  the [tail](#g-tail) (the ordered shutdown sequence every stop takes), closes the run as
-  `stopped` with the `Model` consistent at its last settled boundary, since only the
-  `Model`'s own catch sites mark it ([D-317][d-317]). The clock's limit is of the first
-  kind ([§10.5][s10-5]). The record covers both exactly alike.
+Noticing the moment is the work of an ordinary event, with its [guard](#g-guard) and its handler. The
+event of the example is [localized](#g-localized), so the run ends at the crossing itself, in the middle
+of a step. With a `Bool` guard it would have ended at 1.2 s, where the step that contains the crossing
+ends.
 
-A `stopped` simulation therefore answers "why did it stop?" without its
-consumer reconstructing the answer from the clock. It answers "how did the
-stop go?" from the same value. **The operator interrupt is a tag on an
-ordinary stop**, not a source type of its own, because nothing failed
-([D-203][d-203]). [Appendix C][sC] gains nothing from it.
+The model then has to tell the loop. **An output port whose type is exactly `StopFlag` is a
+[stop request](#g-stop-request), whichever component publishes it** ([D-316][d-316]). [`StopFlag`](../src/leaves.jl)
+is an enum with two values, `NO_STOP` and `STOP_REQUESTED`. Most models never write one, because **the
+library's [`StopRequest`](../src/library/junctions.jl) makes the request from a `Bool`** ([D-316][d-316]) and
+carries the reason. A component that publishes the port itself gives its reason with the optional
+declaration `stop_reason` ([§8.2][s8-2]).
 
-#### Ignored requests and post-terminal dynamics
+A request needs no wiring to the root. `StopRequest` stands next to what it watches, at any depth, and the
+loop finds it there. A stop that depends on several things is built from ordinary components. The
+landing gear of [§6.1][s6-1] has three legs, each with an overload `Bool`. A junction takes the *or* of the three
+and feeds one `StopRequest`. Since `StopRequest` is continuous, its output is fresh at every
+[boundary](#g-boundary), and a discrete detector's tick reaches it at the tick's own boundary ([D-147][d-147]).
 
-An ignored request is still a cell in every snapshot, so a log that keeps the
-cell records when validity broke even on a run that continued ([D-316][d-316]). Two uses share
-the mechanism, validity breakdown and scenario completion. The reason string
-is what tells a reader which, and the framework never will ([D-412][d-412]).
+The build lists the requests it finds, with the path, the port and the reason of each. That list is the
+[requester roster](#g-requester-roster), and its order is the build's. **A `StopFlag` may not stand inside
+a port of another type, nor in a root input** ([D-316][d-316]). The list has one entry per port, so a flag hidden in
+a struct would have none. A root input is written from outside, and an operator who wants to stop a run
+has `stop!` ([§12.1][s12-1]). Both are refused as `IllegalPortType`.
 
-Post-terminal dynamics are the model's job, and that is a feature. Take an
-illustrative self-balancing robot, a body kept upright by feedback. Past 45°
-of tilt it has fallen, and its dynamics are no longer meaningful. A model
-with no terminal state could only say so by throwing. This one declares the
-fall as an event, switches to a frozen mode, and feeds `fallen` to a stop
-request. The frozen mode
-is a mode-dependent `x_deriv`, machinery the model already has. Honoured, the
-request ends the sim at the fall. Ignored, the sim integrates a frozen robot,
-which is well-defined, unlike an uncaught throw. The discipline forces models to
-have well-defined terminal states, which is better modeling ([D-060][d-060]).
+#### When the loop listens
 
-#### Rejected mechanisms and the reads a run acts on
+**The loop looks at the requests after every boundary it publishes** ([D-316][d-316]). Those are the ends of steps,
+the instants of localized events, and [boundary zero](#g-boundary-zero). The first request that it finds and honours ends
+the run, and the [snapshot](#g-snapshot) just published is the final one. Nothing is rolled back.
 
-The rejected mechanisms, litigated in [D-060][d-060] and [D-316][d-316], are predicate closures
-such as `stop_when = snap -> …`, root-type-declared stop policy, `terminal`
-event flags, a control-plane capability for components, observation-by-path (an
-advance naming a deep path into any public output), and the `Bool` face
-re-exported level by level to the root and named by the advance. The per-advance
-policy is not the root-type-declared one, and the re-exported face fell to stop
-requests. [D-060][d-060] also rejected [blessed](#g-blessed) (explicitly sanctioned where a neighboring
-practice is forbidden) terminal types scanned from the tree, an arm the stop
-request supersedes on its own terms.
+Two things follow for the author of a model. A request is seen at boundaries only, so a stop that must
+fall on the exact instant needs a localized event. And one boundary is enough, so the `Bool` behind a
+request need not stay true.
 
-Rejecting observation-by-path separates inspection from the reads a run acts on,
-a line [D-316][d-316] narrows ([D-409][d-409]). Inspection is human-facing, has no effect on run
-semantics, and legitimately sees every public cell. The log retaining any cell
-of the table, a front end's panels rendering a component's ports, and inspection under
-[replay](#g-replay) (the ordinary loop re-driven from a recorded trace) are all inspection. A
-read the run acts on changes what the run *does*, and it reads only what the model
-declared for it, never an arbitrary cell. The stop scan is the one such read. It
-reads the `StopFlag` block, which holds nothing but the requests their authors
-declared by type. [§13.3][s13-3] scopes path resolution by client, on a line of its own.
-The ignore list addresses the `Build`'s requester roster, a build product like
-the root-input list. It binds at an advance, a [stopped-sim](#g-stopped-sim) point where
-conditions already address state by path ([§14.1][s14-1]). The requester is loud at
-inspection, since the requester roster and the termination record name it. A
-substitution that changes when runs end is answered by the ignore list ([D-060][d-060]),
-and disabling is one keyword. The trigger is the author's knowledge and the
-ignore list the integrator's. Output devices are the other half of the same
-doctrine. Their reads are inspection on snapshot paths ([§11.2][s11-2]), though attach
-resolves them strictly, as [§13.3][s13-3]'s service clients ([D-406][d-406]).
+**Every call that advances a run first looks at the latest snapshot** ([D-413][d-413]). If the initial
+[condition](#g-condition) has the robot lying on the floor already, `run!` takes no step, and the record
+says `t = 0.0`.
+
+Several reasons to end can meet at one instant. **They are consulted in a fixed order** ([D-203][d-203]), which is
+the order in which the loop meets them. The requests come first, as the boundary is published. Then the
+next step starts, and the loop looks for a stop from outside, and after that at the end time. A robot that
+falls exactly at `t_end` is recorded as having fallen.
+
+#### Ignoring a request
+
+The caller may want to see what happens next. **Every request is honoured unless the call ignores it** ([D-316][d-316]).
+
+```julia
+init!(sim)
+run!(sim; t_end = 10, ignore_stop_requests = ("stop",))
+termination(sim)
+# TerminationRecord(EndTimeReached at t = 10.0)
+```
+
+The keyword takes the paths of the components to ignore, or `:all`. A path that publishes no request is
+refused, and the message lists the ones that do. The ignored paths and `t_end` form the
+[stop policy](#g-stop-policy). **It belongs to the one call that states it** ([D-255][d-255]). The next `run!` or
+`step!` starts again from the defaults, no end time and nothing ignored ([§12.6][s12-6]).
+
+Here the robot fell at 1.1 s and then lay still for nine seconds, because its `x_deriv` is zero once it has
+fallen. **What a model does after its end is the model's job** ([D-060][d-060]). That is a useful discipline. A
+model that says what happens past its limit can be run past it, and one that throws there cannot. The
+ignored request still reads `STOP_REQUESTED` in every later snapshot, so a log that keeps the port shows
+since when the results mean nothing.
+
+Some requests mark the limit of a model's validity, and others the success of a scenario. **The reason is
+what tells a reader which, and the framework never does** ([D-412][d-412]).
+
+**A run with no end at all is allowed** ([D-255][d-255]). It has no `t_end`, and no request that it honours. An
+interactive session is such a run, and a button or Ctrl-C ends it ([§12.4][s12-4]). Since it can also be a mistake,
+`run!` warns `UnboundedRun`, except in a [replay](#g-replay), which ends with its recording ([§12.7][s12-7]).
+
+There is no way to pass `run!` a condition of one's own, such as a function of the snapshot. **What a run
+acts on is declared by the model** ([D-409][d-409]). Looking is free. A log, a display or a
+script may read any port, and such a read is called [inspection](#g-inspection-read). Ending the run
+changes the result, so the author of the model decides what can do it, and the caller chooses among those ([D-060][d-060], [D-316][d-316]).
+
+#### Why a run ended
+
+`termination(sim)` returns the [termination record](#g-termination-record) of a run that has ended. It holds the
+time of the final snapshot, the stop policy in force, what ended the run, and any diagnostics that came in
+after the final snapshot ([§11.8][s11-8]). **The time is always there** ([D-233][d-233]), since a run has published boundary
+zero before anything can end it.
+
+**What ended the run is a value with a type of its own, its source** ([D-203][d-203]). A script asks for it by type, as in
+`termination(sim).source isa ModelRequestedStop`. There are five.
+
+| Source | What happened | What it carries |
+|---|---|---|
+| `EndTimeReached` | the clock reached `t_end` | nothing, since the policy has the time |
+| `ModelRequestedStop` | an honoured request was found | its path, port and reason |
+| `ControlRequestedStop` | code or a [device](#g-device) called `stop!`, or the user pressed Ctrl-C | who asked |
+| `DeviceDeparted` | a [`required`](#g-required) device left the run | the device, and how it left |
+| `LoopError` | something failed ([§13.6][s13-6]) | the exception |
+
+**Ctrl-C is an ordinary stop whose issuer is `:interrupt`** ([D-203][d-203]), because nothing has failed. **A device
+that leaves is a source of its own** ([D-570][d-570]), because nobody asked for a stop. The first to act is the one
+recorded. A device that calls `stop!` and then leaves has stopped the run, and of two requests at
+one boundary the first in the roster is named.
+
+A `step!` that has taken its steps has ended nothing. The run is still open, and `termination(sim)` is
+`nothing` ([§12.6][s12-6]).
 
 ### 13.6 Abnormal shutdown: one tail, two entries
 
-A failure on the loop's side can arrive in the middle of a
-[boundary](#g-boundary) (a published consistency point). The run must still
-end through the shutdown [tail](#g-tail) of [§12.4][s12-4], which starts from a final
-[snapshot](#g-snapshot) (the per-boundary publication). This
-section gives the abnormal path, the reason it is safe, the two entries
-charted, the record it writes, tail hygiene, and what an errored simulation
-keeps and refuses.
+A run that fails can still have devices attached. One holds a socket open, and another waits for the next
+snapshot. They must be let go as after any other stop. [§12.4][s12-4] describes how, in a fixed sequence called the
+[tail](#g-tail). The tail starts from a final [snapshot](#g-snapshot), and a step that failed halfway has
+none to give. This section explains which one is used, why that is safe, and what is left of the
+simulation.
 
-**The abnormal path discards the failed boundary, promotes the previous snapshot
-to final, and rejoins the ordinary tail** ([D-030][d-030], [D-408][d-408]). The protocol becomes one
-tail with two entry points. Graceful entry follows a *completed* final boundary,
-and abnormal entry follows a *discarded* one. Everything downstream of "final
-snapshot" runs identically. That covers sticky stopped, waiters woken through
-the boundary-counter plus `Condition` path, the hooks `unblock!` and
-`shutdown!`, and named joins with timeout. Those waiters observe stopped rather
-than a new boundary, so no [device](#g-device) (an attached participant in the periphery) is
-left with a hanging task.
-
-The abnormal path is safe because the boundary is all-or-nothing outside the
-loop ([D-030][d-030]). That is why a `StepError` cannot break [§12.4][s12-4]. [Sweeps](#g-sweep) (passes
-through the execution order) write into table blocks. Integration intermediates
-live in framework-owned integrator buffers, never in the scratch of a [component](#g-component)
-(the unit of modeling, a primitive or an assembly of components). That scratch
-is its [workspace](#g-workspace) (declared by allocation and excluded from state semantics), as
-[§7.3][s7-3] defines it. The only externally visible act is snapshot publication at the
-very end of the sequence. A boundary that throws has published nothing. The last
-*published* snapshot is a complete, consistent boundary by construction, and it
-is still the newest thing any device, logger or waiter has seen.
+**The failed [boundary](#g-boundary) is discarded, and the last published snapshot becomes the final one**
+([D-408][d-408]). From there on the tail is the same.
 
 ```
-  graceful entry                      abnormal entry
-  final boundary completes            failed boundary discarded
-  final snapshot published            previous snapshot promoted to final
+  ordinary stop                       failure
+  boundary completed                  boundary discarded
+  its snapshot is published           the previous snapshot stands
              |                                   |
              +-----------------+-----------------+
                                |
-                       "final snapshot"
+                        final snapshot
                                |
-       sticky stopped → waiters woken → unblock! and shutdown!
-                     → named joins with timeout
+       stopped status set → waiters woken → `unblock!` and `shutdown!`
+                     → devices joined, with a timeout
 ```
 
-This fills the seat [§12.4][s12-4] reserved for it. A loop-side failure runs
-the same protocol from the catch path ([D-030][d-030]). The
-[termination record](#g-termination-record) (the stopped-sim value naming how
-the run ended) covers this entry too. Its source is `LoopError`, and the
-payload is the propagated cause ([§13.5][s13-5], [D-203][d-203]).
+The tank of [§13.4][s13-4] fails in the step from 0.4 s to 0.5 s. Its final snapshot is the one at 0.4 s, and its
+record says the same.
 
-Tail hygiene follows from the hooks being user code too. Each is individually
-caught and reported as `DeviceHookFailure` ([§12.4][s12-4]). Shutdown therefore runs to completion even if a device's
-hook throws. The join timeout bounds a loop or a `shutdown!` that hangs on the
-device's task. A hook that runs on the calling task is outside that bound, and
-keeping it prompt is the author's charge. Those hooks are `unblock!` and a
-`shutdown!` released with no task spawned ([§12.4][s12-4]). A hanging
-`unblock!` holds `run!` until an interrupt releases it.
+```julia
+termination(sim)
+# TerminationRecord(LoopError at t = 0.4, StepError)
+```
 
-What is lost is quarantined. A throw inside the step leaves the [stores](#g-store) (the
-framework-owned homes of a component's `x`, `s` and `m`) possibly holding
-mid-boundary values, such as a half-written `m` or integration intermediates.
-They are retained on the errored simulation for post-mortem inspection. An
-errored simulation is terminal, not resumable, and the reproduction tool is
-[trace](#g-trace) [replay](#g-replay) (the ordinary loop re-driven from a recorded trace), not
-resurrection ([§12.6][s12-6], [D-059][d-059], [D-387][d-387]). A trace is a session's record of its drained
-inputs. The [stopped-sim](#g-stopped-sim) services enforce the non-resumability by refusing an
-errored simulation outright (`ServiceLifecycle`, [§14][s14], [D-560][d-560]). Operations on the
-[roster](#g-roster) (the list of attached device entries) refuse it with them ([§11.3][s11-3], [D-232][d-232]).
-Inspection is reading, but `attach!` configures a run that cannot follow. The
-published record (snapshot chain, log, trace) ends at the last consistent
-boundary. Nothing downstream of the sim ever sees half a boundary.
+This is safe because publishing is the last thing a boundary does ([D-030][d-030]). Everything before it happens in
+the model's own [stores](#g-store) and buffers, which no device can see. The newest snapshot is therefore
+always complete, whatever went wrong after it. A device that was waiting for the next one wakes up and
+finds the run stopped.
+
+A device's own hooks can fail on the way out too. Each is caught on its own and reported as
+`DeviceHookFailure`, so one bad `shutdown!` does not keep the other devices from being released ([§12.4][s12-4]).
+
+What is left depends on where the failure was. A failure inside a step may leave the state half written.
+**The simulation is then `errored`, for good** ([D-059][d-059]). It keeps its stores for inspection, and every
+service refuses it ([§14][s14]), as do `attach!` and `detach!` ([§11.3][s11-3]). **The way back to the failure is a
+[replay](#g-replay) on a fresh simulation** ([D-387][d-387]), as [§13.4][s13-4] shows. The snapshots and the log end at the
+last complete boundary. The [trace](#g-trace) goes one step further, since it also holds the inputs of the
+step that failed, and the replay needs them.
+
+A failure of the loop between two steps, such as one in the pacer ([§10.7][s10-7]), leaves nothing half written.
+There is no boundary to discard, and the simulation ends `stopped` like any other ([D-317][d-317]). The source is
+`LoopError` in both cases.
+
 ### 13.7 Tooling consequences: face routes and the component library
 
 Generic-holding [contracts](#g-contract) (each a component's declared interface) are a
@@ -19472,7 +19321,7 @@ widget's source label. Recovery is between runs ([§11.3][s11-3]).
 model binding them: staged writes inbound, [snapshot](#g-snapshot) reads outbound, control
 on its own surface ([§11][s11], [§12][s12]).
 
-<a id="g-required"></a>**`required`** — the per-attachment failure policy, an
+<a id="g-required"></a>**`required`** — whether a run needs a given device. It is an
 `attach!` keyword, `true` by default. The departure of a required
 [device](#g-device) (loop body returning, crash, a failed `init!`, or an old task that
 still holds it) stops the run. With `required = false` the run continues with the device absent and its
@@ -19500,8 +19349,8 @@ synchronously in the loop, deterministic paced or unpaced and replayed by
 recomputation. The clock is the criterion. Wall-clock interactions are
 [devices](#g-device) ([§12.5][s12-5]).
 
-<a id="g-snapshot"></a>**snapshot** — the per-[boundary](#g-boundary) publication:
-boundary-consistent [signal table](#g-signal-table) ([root inputs](#g-root-input) included), `t`, the boundary's ordinal and [framework status](#g-framework-status). It deliberately carries no state [stores](#g-store),
+<a id="g-snapshot"></a>**snapshot** — the model's values at one [boundary](#g-boundary), published together for
+everyone outside the loop to read. It holds the boundary-consistent [signal table](#g-signal-table) ([root inputs](#g-root-input) included), `t`, the boundary's ordinal and [framework status](#g-framework-status). It deliberately carries no state [stores](#g-store),
 because the state trajectory is derived data ([§11.2][s11-2], [D-261][d-261]). A
 run's **terminal snapshot** is its final one, and its status carries the run's
 final cumulative diagnostic counters ([§12.4][s12-4], [§13.5][s13-5]).
@@ -19511,9 +19360,9 @@ new level on edit, and edge widgets stage on activation, as a level computed
 from the value they display. Held buttons do not re-stage, and no widget stages per render
 pass ([§11.7][s11-7]).
 
-<a id="g-stop-policy"></a>**`StopPolicy`** — the immutable value one advance
-declares, `t_end` plus the requester paths it ignores. `run!` and
-`step!` build and validate it per call and pass it to the loop. Afterwards only
+<a id="g-stop-policy"></a>**`StopPolicy`** — what one call of `run!` or `step!` says about
+when to end, its `t_end` and the stop requests it ignores. It is an immutable value. The
+two build and validate it per call and pass it to the loop. Afterwards only
 the [termination record](#g-termination-record) keeps it. A stop through the
 [stop word](#g-stop-word) sits outside it ([§12.1][s12-1], [§12.6][s12-6],
 [§13.5][s13-5], [D-255][d-255], [D-260][d-260], [D-316][d-316]).
@@ -19826,14 +19675,14 @@ build order ([§13.5][s13-5]).
 not an exception of model code. Its type is `StepError{Kind}`. The catch makes
 one of a `DiagnosticError` that holds a single diagnostic ([§13.4][s13-4], [D-225][d-225]).
 
-<a id="g-stop-request"></a>**stop request / termination is a state** — graceful
-termination is model state, never an exception. A model publishes a stop request
-as an output [port](#g-port) of the framework enum `StopFlag`, anywhere in the tree. One
+<a id="g-stop-request"></a>**stop request / termination is a state** — a model's own way to end
+its run. It is an output [port](#g-port) of the framework enum `StopFlag`, which any component of the
+tree may publish. Graceful termination is model state, never an exception. A request
 reading `STOP_REQUESTED` ends the run unless the advance ignores it.
 `StopRequest` is the library spelling ([§13.5][s13-5], [D-316][d-316]).
 
-<a id="g-termination-record"></a>**termination record** — the [stopped-sim](#g-stopped-sim) value naming how the run ended. It
-holds the final [boundary](#g-boundary) time, the `StopPolicy` of the terminating advance, a
+<a id="g-termination-record"></a>**termination record** — the value that says when a run ended and why. It is read on a
+simulation that is not running, and it holds the final [boundary](#g-boundary) time, the `StopPolicy` of the terminating advance, a
 typed source with its payload, and the [tail](#g-tail) residue. A model-requested stop's
 payload is the requester's path, [port](#g-port) and reason. It lives on the `Run`,
 never on the [control plane](#g-control-plane) ([§12.6][s12-6], [§13.5][s13-5]).
@@ -20355,7 +20204,6 @@ and the steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-543]: log.md#d-543--keep-the-runs-trace-as-bytes-in-mapped-pages-and-decode-it-at-trace
 [d-545]: log.md#d-545--hold-a-staged-batch-in-its-cell-under-a-word-the-loop-only-tries
 [d-546]: log.md#d-546--stage-exact-types-alone-at-no-allocation-on-either-writer-and-withdraw-the-peek
-[d-547]: log.md#d-547--read-the-ignored-stop-requests-off-the-policys-paths-with-no-mask
 [d-548]: log.md#d-548--take-the-wake-lock-at-publication-with-julias-own-lock-which-may-yield
 [d-550]: log.md#d-550--apply-every-condition-through-one-resolved-plan-resolved-again-at-each-trim-evaluation
 [d-551]: log.md#d-551--evaluate-trim-and-linearization-at-one-public-scalar-servicedual-of-eight-directions

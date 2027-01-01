@@ -118,7 +118,7 @@ function sourcelink_fault(text, dest, line, file)
     name === nothing && return "a source link's text is a name in code font"
     source = read(path, String)
     escaped = "\\Q" * name[1] * "\\E(?![\\w!])"
-    occursin(Regex("\\b(?:struct|type|function|macro|const)\\s+(?:\\w+\\.)*" * escaped), source) ||
+    occursin(Regex("(?:\\b(?:struct|type|function|macro|const)|@enum)\\s+(?:\\w+\\.)*" * escaped), source) ||
         occursin(Regex("^(?:@\\w+\\s+)*(?:\\w+\\.)*" * escaped * "(?:\\{[^}\\n]*\\})?\\(", "m"), source) ||
         return "the file does not define the name"
     return nothing

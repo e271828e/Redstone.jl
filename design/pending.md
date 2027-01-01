@@ -13,9 +13,9 @@ explains, those edits are part of the item.
 
 - **The design document, rewritten for a human reader.** The spec became the
   design document on 2027-01-01, and its sections are rewritten one at a time,
-  each with a list of what went where. Stage reached: §13.4 is rewritten, and
-  the web version is live and replaces the published PDF. §13.5 is next. The
-  state, the rulings and the steps left are in
+  each with a list of what went where. Stage reached: §13.4 to §13.6 are
+  rewritten, and the web version is live and replaces the published PDF.
+  §13.1 and §13.2 are next. The state, the rulings and the steps left are in
   `design/increments/20270101_design_document/notes_design_document.md`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
