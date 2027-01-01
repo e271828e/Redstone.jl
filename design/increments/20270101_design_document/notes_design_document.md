@@ -64,6 +64,22 @@ They rejected nothing. The name first agreed, `description.md`, fell to the clas
 3. **The other sections, one at a time**, each with its list. The user reads each one. The suggestion
    made to them, and not ruled, was to go on with the rest of §13 and Appendix C. Parts II to IV are
    about 131,000 words, and Part I about 21,000, which already suits its reader.
+
+   The order proposed is §13.5 with §13.6, §13.1 with §13.2, Appendix C, then §13.3 and §13.7 to §13.9.
+   The user put the rewrite first in the work order on 2027-01-01, and looks at the order again after
+   §13.5.
+
+   *Appendix B, ruled on 2027-01-01.* The API page defines what is public. "A name is public if the API
+   page lists it. Its docstring says what it promises." The promise binds from the first release. B's
+   rewrite amends D-226, whose Position has a name public by standing on B, and the user sees the entry's
+   text first. B keeps its heading, what "public" means and a link to the page. Before that, each line of
+   B is compared with the docstring it repeats. The page lacks `StepError` and `DiagnosticError`. The
+   `public` list in the code waits for the API audit (`design/increments/roadmap_api_audit.md`).
+
+   *Appendix C, proposed and not ruled.* C keeps its heading, that the set is closed, that tests match on
+   kind and payload, and a link to a new docs page of the kinds, generated from their docstrings. All 87
+   kinds have one. What the policies mean goes to §13.1 and §13.2, so C comes after them. Where a kind is
+   raised and under which policy goes to its docstring, which is a change in `src/`, proposed first.
 4. **The mechanism companions.** Whether walkthroughs such as `step_walkthrough.md` move into the
    document was raised and left for after the trial. The user has not ruled.
 5. **The inspector** gets the same web version, if the user wants it, once this one works.

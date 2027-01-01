@@ -351,6 +351,12 @@ lines, so only that sweep finds them.
   And D-226 makes a name public by standing on B, so a diagnostic kind is
   public only where B names it; whether Appendix C's kind set is public
   as a whole is the audit's to settle.
+- **The `public` list.** The user ruled on 2027-01-01 that the API page
+  defines what is public, and the rewrite of Appendix B amends D-226 to say
+  so. Once the names are settled, the module declares them with Julia's
+  `public`, which exports nothing. Documenter's `checkdocs = :public` then
+  reports a public name that the docs leave out. It does not catch a listed
+  name that the code leaves unmarked, so a test of ours compares the two.
 - **`StepError`** (§13.4). The docstrings of `init!`, `step!`, `overlay!`,
   `restore!`, `trim!` and `linearize` tell the user that a throw of model
   code arrives as one, with no link, since the API page does not list it.
