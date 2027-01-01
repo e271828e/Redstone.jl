@@ -1,14 +1,16 @@
 # Gloss table — first-use glosses
 
-One gloss per Appendix D entry, compressed from that entry's own text.
-Column *class*: **A** = applied in the body at section first use (opaque
-coinage); **B** = glossary link alone suffices (near-ordinary or
-domain-standard vocabulary, or core Part-I terms the design document teaches
-head-on and repeats on nearly every page); **—** = entry carries no body link
-(whitelisted in `check_glossary.jl`), gloss recorded for completeness only. *n*
-= body link count, recounted 2026-09-15 at the end of the plain-style rewrite:
-the count of `](#g-…)` links to the anchor in chapters 1–16. The `checkpoint`
-and `trace header` rows were counted on 2026-09-30, after increment 55 added the
+One gloss per Appendix D entry, compressed from that entry's own text. Since
+2027-01-01 the body takes a link and no gloss (`rules/design_rules.md`,
+"Terms"), so column A records only what the sections not yet rewritten still
+carry. Column *class*: **A** = applied in the body at section first use (opaque
+coinage); **B** = glossary link alone suffices (near-ordinary or domain-standard
+vocabulary, or core Part-I terms the design document teaches head-on and repeats
+on nearly every page); **—** = entry carries no body link (whitelisted in
+`check_glossary.jl`), gloss recorded for completeness only. *n* = body link
+count, recounted 2026-09-15 at the end of the plain-style rewrite: the count of
+`](#g-…)` links to the anchor in chapters 1–16. The `checkpoint` and
+`trace header` rows were counted on 2026-09-30, after increment 55 added the
 first, rewrote the second and retired `capture` (D-273, D-274). No other row was
 recounted then. The `local wire` row was counted on 2026-10-02, when D-303 added
 the entry, and the `stop request` row on 2026-10-08, when D-316 replaced
@@ -261,7 +263,7 @@ entries. They added `due instant`, `episode`, `h_max`, `span` and
 | decision entry / `D-nnn` | g-row | 0 | — | a numbered entry of `log.md` |
 | the freeze | g-the-freeze | 2 | A | the roster freeze: `attach!`/`detach!` are stopped-sim operations |
 | guarded addition | g-guarded-addition | 7 | A | a capability the design admits but does not build |
-| normative / index, not a second home | g-normative | 1 | B | the design document norms; its appendices are indices |
+| ruling | g-ruling | 1 | B | a decision that the code must honour |
 | recorded, not built | g-recorded-not-built | 3 | A | a worked-out extension deliberately left unimplemented, its seams named |
 | seam | g-seam | 19 | B | a narrow, named interface kept deliberately thin |
 | state | g-state-single-owner | 1 | A | a value with a single owner, mutated in place |

@@ -1,12 +1,11 @@
 # The feedthrough table: the two margins, the remedy by case and a worked example
 
-*A companion record, not normative text. The ground truth is `design.md`
-[§5.2][s5-2] (the bundles), [§5.3][s5-3] (what each stage may see), [§5.4][s5-4] (artificial loops)
-and [§8.2][s8-2] (the input contract), with decisions [D-006][d-006], [D-493][d-493] and [D-500][d-500]. If this
-document and the design document ever disagree, the design document wins. It was
-written on 2026-12-02, when the mark on a no-feedthrough input was ruled, to
-keep the picture behind the two declarations and one small model that needs
-both.*
+*A companion record. The ground truth is `design.md` [§5.2][s5-2] (the bundles), [§5.3][s5-3]
+(what each stage may see), [§5.4][s5-4] (artificial loops) and [§8.2][s8-2] (the input
+contract), with decisions [D-006][d-006], [D-493][d-493] and [D-500][d-500]. Where the two disagree, the
+design document is right. It was written on 2026-12-02, when the mark on a
+no-feedthrough input was ruled, to keep the picture behind the two declarations
+and one small model that needs both.*
 
 A component declares its instantaneous dependence in two ways. It returns a
 port from `y_state`, or it wraps an input in `NoFeedthrough`. Section 1

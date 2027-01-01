@@ -1,11 +1,11 @@
 # Case studies: grounding the design in Flight.jl
 
-*A companion document, not normative text. The framework began as a
-replacement for `FlightCore`, the simulation core of Flight.jl, and these case
-studies read the design against code that existed there: `FlightPhysics`, its
-physics library, and `FlightApps`, its applications. They are evidence rather
-than rules. Where a measurement here and a rule in `design.md` disagree, the
-rule wins. The migration they feed is outlined in `migration_outline.md`.*
+*A companion document. The framework began as a replacement for `FlightCore`,
+the simulation core of Flight.jl, and these case studies read the design against
+code that existed there: `FlightPhysics`, its physics library, and `FlightApps`,
+its applications. They are evidence rather than rules. Where a measurement here
+and a rule in `design.md` disagree, the rule wins. The migration they feed is
+outlined in `migration_outline.md`.*
 
 Section 1 is the `Vehicle` transliteration that validated the design document's
 [§5][s5]. Section 2 holds torture tests aimed at the [§5.2][s5-2] interfaces. Section 3 reads

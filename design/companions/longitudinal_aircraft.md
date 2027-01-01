@@ -1,15 +1,15 @@
 # The longitudinal aircraft: the physics and the control design
 
-*A companion record, not normative text. It gives the background of the
-first example, `Longitudinal` in `examples/`, whose place and guidelines are
+*A companion record. It gives the background of the first example,
+`Longitudinal` in `examples/`, whose place and guidelines are
 `examples_inventory.md`: the model and its parameters, the trim problem, the
-linearization and its modes, the loops the tutorial builds and the
-approach it flies. The framework mechanisms it leans on are `design.md` [§14.7][s14-7]
-and [§14.8][s14-8] (trim), [§14.10][s14-10] (linearization), [§13.5][s13-5] (termination) and [§13.7][s13-7]
-(the library), and the controllers' design is `pid_anti_windup.md` and
-`lqr_tracker.md`. Written on 2026-10-18 from the prototype that fixed the
-example's numbers, which the testset pins. Sections 4 and 5 were revised on
-2026-11-18 for the loops of the tutorial's chapters 4 to 8.*
+linearization and its modes, the loops the tutorial builds and the approach it
+flies. The framework mechanisms it leans on are `design.md` [§14.7][s14-7] and [§14.8][s14-8]
+(trim), [§14.10][s14-10] (linearization), [§13.5][s13-5] (termination) and [§13.7][s13-7] (the library), and
+the controllers' design is `pid_anti_windup.md` and `lqr_tracker.md`. Written on
+2026-10-18 from the prototype that fixed the example's numbers, which the
+testset pins. Sections 4 and 5 were revised on 2026-11-18 for the loops of the
+tutorial's chapters 4 to 8.*
 
 ## 1. The model
 

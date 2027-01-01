@@ -1,13 +1,12 @@
 # The inbound periphery, from the ground up
 
-*A companion explainer, not normative text. The ground truth is
-`design.md` [§11.3][s11-3] (root inputs, claims, the roster freeze, the harness cell), [§11.4][s11-4] (staging and the
-drain), [§11.7][s11-7] (GUI write path) and decision [D-044][d-044], [D-093][d-093], [D-096][d-096], [D-106][d-106], [D-174][d-174], [D-176][d-176], [D-177][d-177]. Written
-2026-07-31 after the round-3 write-surface settlement; rewritten 2026-08-01 for the roster freeze
-([D-106][d-106]–[D-107][d-107]) and 2026-08-11 for the surface unification ([D-174][d-174]–[D-177][d-177]: the GUI as an ordinary
-enumerated writer, the harness writer as the sole derived surface, uniform sparse trace records,
-declared binding traits). If this document and the design document ever disagree, the design
-document wins.*
+*A companion explainer. The ground truth is `design.md` [§11.3][s11-3] (root inputs, claims, the roster
+freeze, the harness cell), [§11.4][s11-4] (staging and the drain), [§11.7][s11-7] (GUI write path) and decision [D-044][d-044],
+[D-093][d-093], [D-096][d-096], [D-106][d-106], [D-174][d-174], [D-176][d-176], [D-177][d-177]. Written 2026-07-31 after the round-3 write-surface
+settlement; rewritten 2026-08-01 for the roster freeze ([D-106][d-106]–[D-107][d-107]) and 2026-08-11 for the surface
+unification ([D-174][d-174]–[D-177][d-177]: the GUI as an ordinary enumerated writer, the harness writer as the sole
+derived surface, uniform sparse trace records, declared binding traits). Where the two disagree, the
+design document is right.*
 
 Everything in [§11.3][s11-3]–[§11.4][s11-4] answers one question: **how do things outside the loop
 feed values into a simulation that owns its data exclusively?** FlightCore's

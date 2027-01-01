@@ -1,13 +1,12 @@
 # The PID component: anti-windup, the two axes and the variants weighed
 
-*A companion record, not normative text. The ground truth is `design.md`
-[§13.7][s13-7] (the library), [§5.3][s5-3] and [§5.4][s5-4] (feedthrough and artificial loops), [§2.3][s2-3]
-and [§10.4][s10-4] (events and localization) and [§7.3][s7-3] (modes), with decisions [D-566][d-566],
-[D-231][d-231] and [D-313][d-313]. If this document and the design document ever disagree, the
-design document wins. It was written on 2026-10-07, when the PID was promoted
-from an example-first row of the inventory to a component of the library, to
-keep the reasoning that chose its anti-windup design and to record the variants
-it does not carry.*
+*A companion record. The ground truth is `design.md` [§13.7][s13-7] (the library), [§5.3][s5-3]
+and [§5.4][s5-4] (feedthrough and artificial loops), [§2.3][s2-3] and [§10.4][s10-4] (events and
+localization) and [§7.3][s7-3] (modes), with decisions [D-566][d-566], [D-231][d-231] and [D-313][d-313]. Where the
+two disagree, the design document is right. It was written on 2026-10-07, when
+the PID was promoted from an example-first row of the inventory to a component
+of the library, to keep the reasoning that chose its anti-windup design and to
+record the variants it does not carry.*
 
 The inventory listed a PID with anti-windup as *example first*, because the
 design space, the controller's form, the anti-windup scheme and the

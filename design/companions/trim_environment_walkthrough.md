@@ -1,25 +1,20 @@
 # Trim and the environment, from the ground up
 
-*A companion explainer, not normative text. The ground truth is
-`design.md` [§4.4][s4-4] (field handles), [§8.2][s8-2] (the value-level constructor),
-[§14.1][s14-1] (the pre-sweep doctrine), [§14.7][s14-7] and [§14.9][s14-9] (the trim problem and its
-mounting), `flight_case_studies.md` section 4, and decision [D-139][d-139], which settled all of it on
-2026-08-05 during the round-4 dry-run adjudication (commit `f2658bc1`). This
-document records the discussion that produced that row — the alternatives,
-the arguments, and the two shapes that were kept as legitimate options rather
-than decided between. Part II, added 2026-09-24 after decision [D-262][d-262]
-landed the post-commit checks, takes the same problem up again from the
-other end: what a check should check, and how the problem would be posed
-from scratch. If this document and the design document ever disagree, the design
-document wins. On 2026-12-14 [D-518][d-518] changed three things the discussion assumed.
-A handle to bulk data is no longer a signal. A heightmap or a wind grid lives on
-the instance of each component that queries it, so the constant-source rig for
-bulk data that [D-364][d-364] ruled is gone. Every field handle is now isbits. Any of
-them may be a root input, and the walk opens it, so its numbers follow the
-activation scalar. [D-518][d-518] also adopted resource injection for frozen data. The
-section on the rejected shape still calls it rejected, as [D-008][d-008] had it. The
-history below is kept as it was, and two sentences that stated a rule are
-corrected. `bits_only_signals.md` gives the patterns.*
+*A companion explainer. The ground truth is `design.md` [§4.4][s4-4] (field handles), [§8.2][s8-2] (the value-level
+constructor), [§14.1][s14-1] (the pre-sweep doctrine), [§14.7][s14-7] and [§14.9][s14-9] (the trim problem and its mounting),
+`flight_case_studies.md` section 4, and decision [D-139][d-139], which settled all of it on 2026-08-05 during
+the round-4 dry-run adjudication (commit `f2658bc1`). This document records the discussion that
+produced that row — the alternatives, the arguments, and the two shapes that were kept as legitimate
+options rather than decided between. Part II, added 2026-09-24 after decision [D-262][d-262] landed the
+post-commit checks, takes the same problem up again from the other end: what a check should check,
+and how the problem would be posed from scratch. Where the two disagree, the design document is
+right. On 2026-12-14 [D-518][d-518] changed three things the discussion assumed. A handle to bulk data is no
+longer a signal. A heightmap or a wind grid lives on the instance of each component that queries it,
+so the constant-source rig for bulk data that [D-364][d-364] ruled is gone. Every field handle is now isbits.
+Any of them may be a root input, and the walk opens it, so its numbers follow the activation scalar.
+[D-518][d-518] also adopted resource injection for frozen data. The section on the rejected shape still calls
+it rejected, as [D-008][d-008] had it. The history below is kept as it was, and two sentences that stated a
+rule are corrected. `bits_only_signals.md` gives the patterns.*
 
 Everything here answers one question: **the aircraft's trim assignment needs
 to know the air density and the wind before anything has been evaluated —

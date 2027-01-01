@@ -1,11 +1,10 @@
 # Signals are bits types: the patterns that replace a reference
 
-*A companion explainer, not normative text. It was written on 2026-12-14,
-when the user ruled that a signal is a bits type. [D-518][d-518] carries the ruling,
-and [§4.1][s4-1], [§4.3][s4-3], [§4.4][s4-4] and [§7.3][s7-3] state it. The discussion and the inventory
-are in `../reports/20261214_bits_only_signals/report.md`. If this document
-and the design document ever disagree, the design document wins. Every name in
-the sketches is illustrative.*
+*A companion explainer. It was written on 2026-12-14, when the user ruled that a
+signal is a bits type. [D-518][d-518] carries the ruling, and [§4.1][s4-1], [§4.3][s4-3], [§4.4][s4-4] and [§7.3][s7-3]
+state it. The discussion and the inventory are in
+`../reports/20261214_bits_only_signals/report.md`. Where the two disagree, the
+design document is right. Every name in the sketches is illustrative.*
 
 Everything here answers one question. **A port can no longer carry a
 reference, a `Symbol` or a function. What does an author write instead?**

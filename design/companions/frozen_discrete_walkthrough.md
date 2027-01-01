@@ -1,11 +1,10 @@
 # The frozen discrete tier: zero partials as the exact answer
 
-*A companion explainer, not normative text. The ground truth is
-`design.md` [§7.2][s7-2] (genericity scoping), [§6.3][s6-3] (gated tick scheduling),
-[§8.2][s8-2] (the frozen-exact typing rule), [§9.5][s9-5] (the embedding guarantee) and
-[§14.10][s14-10] (linearization and the sampled-data door), with decision [D-070][d-070] and [D-072][d-072]
-scoping the AD consumers. If this document and the design document ever
-disagree, the design document wins. It was written during the 2026-08
+*A companion explainer. The ground truth is `design.md` [§7.2][s7-2] (genericity
+scoping), [§6.3][s6-3] (gated tick scheduling), [§8.2][s8-2] (the frozen-exact typing rule),
+[§9.5][s9-5] (the embedding guarantee) and [§14.10][s14-10] (linearization and the sampled-data
+door), with decision [D-070][d-070] and [D-072][d-072] scoping the AD consumers. Where the two
+disagree, the design document is right. It was written during the 2026-08
 declaration-signature re-adjudication, to preserve the answer to one recurring
 question.*
 

@@ -1,10 +1,10 @@
 # The fused-evaluation lineage: how the stage interfaces came to be
 
-*A companion document, not normative text. It records the simplification arc
-that ended at the stage interfaces of [§5.2][s5-2], and how other causal frameworks
-resolve the same overlap between derivatives and outputs. It is history and
-orientation rather than rules. The decisions it narrates are in the log, and
-where this document and `design.md` disagree, the design document wins.*
+*A companion document. It records the simplification arc that ended at the stage
+interfaces of [§5.2][s5-2], and how other causal frameworks resolve the same overlap
+between derivatives and outputs. It is history and orientation rather than
+rules. The decisions it narrates are in the log, and where this document and
+`design.md` disagree, the design document is right.*
 
 Section 1 gives the four steps of the arc. Section 2 gives the prior art.
 Section 3 gives the measured cost of the alternative the arc rejected.

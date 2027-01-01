@@ -118,10 +118,12 @@ ERROR: DiagnosticError: 1 diagnostics
 
 Redstone has no user manual yet. The
 [documentation](https://e271828e.github.io/Redstone.jl/dev/) holds the
-first chapters of a tutorial, the API reference and a glossary. The design is written down in full:
+first chapters of a tutorial, the API reference and a glossary. The design is
+written down too:
 
 - [`design/design.md`](https://github.com/e271828e/Redstone.jl/blob/master/design/design.md)
-  is the normative specification.
+  explains the design, for readers who want to know how the framework works and
+  why.
 - [`design/log.md`](https://github.com/e271828e/Redstone.jl/blob/master/design/log.md)
   records every design decision and the alternatives it rejected.
 - [`design/companions/`](https://github.com/e271828e/Redstone.jl/tree/master/design/companions)

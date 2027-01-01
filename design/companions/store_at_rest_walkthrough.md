@@ -1,13 +1,13 @@
 # A store read at rest is the next tick's state
 
-*A companion explainer, not normative text. The ground truth is `design.md`
-[§10.6][s10-6] (the boundary's order: sweep, then the due `s_update` calls), [§14.5][s14-5]
-(boundary zero and the interval-alignment table), [§12.6][s12-6] (checkpoints and
-`restore!`), [§14.1][s14-1] (a condition is an initial condition) and [§11.2][s11-2] (what a
-snapshot carries), with decisions [D-067][d-067], [D-205][d-205], [D-273][d-273] and [D-274][d-274]. If this
-document and the design document ever disagree, the design document wins. It was
-written on 2026-10-20, during the [Appendix A][sA] harvest of the readability rewrite,
-to preserve the answer to one question that took a discussion to settle.*
+*A companion explainer. The ground truth is `design.md` [§10.6][s10-6] (the boundary's
+order: sweep, then the due `s_update` calls), [§14.5][s14-5] (boundary zero and the
+interval-alignment table), [§12.6][s12-6] (checkpoints and `restore!`), [§14.1][s14-1] (a
+condition is an initial condition) and [§11.2][s11-2] (what a snapshot carries), with
+decisions [D-067][d-067], [D-205][d-205], [D-273][d-273] and [D-274][d-274]. Where the two disagree, the design
+document is right. It was written on 2026-10-20, during the [Appendix A][sA] harvest
+of the readability rewrite, to preserve the answer to one question that took a
+discussion to settle.*
 
 Everything here answers one question. A model's components tick on a base grid,
 `t_k` is the grid's instant `k`, and boundary `k` is the boundary there. The

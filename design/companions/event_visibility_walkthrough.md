@@ -1,11 +1,10 @@
 # Event visibility at a boundary, from the ground up
 
-*A companion explainer, not normative text. The ground truth is
-`design.md` [§5.3][s5-3] (step-boundary semantics), [§10.6][s10-6] (event iteration)
-and decision [D-154][d-154], which settled the visibility rule below (the table is
-written only by sweeps; a component fires at most one event per round) on
-2026-08-07, superseding the round-3 rule of [D-016][d-016]/[D-100][d-100]/[D-152][d-152]. If this document
-and the design document ever disagree, the design document wins.*
+*A companion explainer. The ground truth is `design.md` [§5.3][s5-3] (step-boundary
+semantics), [§10.6][s10-6] (event iteration) and decision [D-154][d-154], which settled the
+visibility rule below (the table is written only by sweeps; a component fires at
+most one event per round) on 2026-08-07, superseding the round-3 rule of
+[D-016][d-016]/[D-100][d-100]/[D-152][d-152]. Where the two disagree, the design document is right.*
 
 Everything here answers one question: **when several events fire at the same
 boundary, what world does each handler see?** The design document's one-sentence

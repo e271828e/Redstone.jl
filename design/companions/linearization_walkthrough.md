@@ -1,13 +1,12 @@
 # Linearization from scratch: the math, the dual numbers, and the pass through Redstone
 
-*A companion explainer, not normative text. The ground truth is `design.md`
-[§14.10][s14-10] (the tap set, the seeded pass, the frozen tier) and [§14.4][s14-4] (the
-read-selector family), with decisions [D-271][d-271] (the index on `get_input` and
-`get_output`) and [D-272][d-272] (the calling convention). If this document and the
-design document ever disagree, the design document wins. It was written on
-2026-09-28 as the study note for increment 54, which built `src/linearize.jl`,
-and kept because the question it answers, how one evaluation yields four exact
-Jacobians, recurs.*
+*A companion explainer. The ground truth is `design.md` [§14.10][s14-10] (the tap set, the
+seeded pass, the frozen tier) and [§14.4][s14-4] (the read-selector family), with
+decisions [D-271][d-271] (the index on `get_input` and `get_output`) and [D-272][d-272] (the
+calling convention). Where the two disagree, the design document is right. It
+was written on 2026-09-28 as the study note for increment 54, which built
+`src/linearize.jl`, and kept because the question it answers, how one evaluation
+yields four exact Jacobians, recurs.*
 
 *Since 2026-12-24 `linearize` takes no `width`. It runs at `ServiceDual`, eight
 directions at a time, as trim does ([D-551][d-551]), and one `apply!` writes every

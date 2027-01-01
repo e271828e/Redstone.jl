@@ -1,14 +1,13 @@
 # The linear systems: `TransferFunction`, `StateSpace` and why they are two
 
-*A companion record, not normative text. The ground truth is `design.md`
-[§13.7][s13-7] (the library), [§5.3][s5-3] and [§5.4][s5-4] (feedthrough and artificial loops),
-[§7.2][s7-2] (numeric genericity) and [§14.10][s14-10] (linearization), with decisions
-[D-226][d-226], [D-263][d-263] and [D-313][d-313]. If this document and the design document ever disagree,
-the design document wins. It was written on 2026-10-07, when the inventory's one
-`LinearSystem` row was split into two components, to keep the reasoning behind
-the split, the realization a transfer function goes through, and the
-initial-condition and naming rulings that came with it. Section 9, added the
-same day, mirrors the pair onto the discrete tier and adds the component
+*A companion record. The ground truth is `design.md` [§13.7][s13-7] (the library), [§5.3][s5-3]
+and [§5.4][s5-4] (feedthrough and artificial loops), [§7.2][s7-2] (numeric genericity) and
+[§14.10][s14-10] (linearization), with decisions [D-226][d-226], [D-263][d-263] and [D-313][d-313]. Where the two
+disagree, the design document is right. It was written on 2026-10-07, when the
+inventory's one `LinearSystem` row was split into two components, to keep the
+reasoning behind the split, the realization a transfer function goes through,
+and the initial-condition and naming rulings that came with it. Section 9, added
+the same day, mirrors the pair onto the discrete tier and adds the component
 discretized per tick from a continuous system. That was a pair too, one per
 form, until the one wrapper `Discretized` took its place on 2026-12-24.*
 

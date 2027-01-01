@@ -217,23 +217,26 @@ Flight.jl.
 
 #### Scope of this document
 
-This document is the [normative statement](#g-normative) of the design. It
-states what the framework *is*, in the present tense. Part I fixes the
-formalism and the component model. Part II covers authoring and the build,
-Part III execution and the runtime periphery, and Part IV failure handling and
-the stopped-sim services. The appendices index the author-facing contracts,
-the API, the diagnostic kinds and the vocabulary.
+This document explains the design of the framework to a human reader, in the
+present tense. It covers the concepts, what the framework promises, and above
+all the mechanisms that no single place in the code shows. Signatures, lists of
+fields and the exact conditions of a refusal stay with the code, in docstrings
+and comments. Part I gives the formalism and the component model. Part II covers
+authoring and the build, Part III execution and the runtime periphery, and Part
+IV failure handling and the stopped-sim services. The appendices index the
+author-facing contracts, the API, the diagnostic kinds and the vocabulary.
 
-`pending.md` records what the implementation still owes this document and the
-questions the design leaves open. It also lists the release work this document
-does not ask for. The explainers in `companions/` are not normative, and this
-document wins wherever they disagree.
+A bold sentence that cites a `D-nnn` is a [ruling](#g-ruling), a decision that the code must
+honour. `log.md` is the home of the rulings, with the alternatives considered
+and the reasons they were rejected. This document states the rulings that its
+explanations need. Everything else in it is explanation, and follows the code.
+Entry numbers are stable and never reused, so a citation here always names the
+same entry there.
 
-Decision rationale lives in `log.md`, including the alternatives
-considered and the reasons they were rejected. This document cites it
-throughout as linked `D-nnn` entries, one entry per settled decision. Entry
-numbers are stable and never reused, so a citation here always names the same
-entry there.
+`pending.md` records where the code does not yet honour a ruling, the work ahead
+and the questions left open. The explainers in `companions/` go deeper into
+single topics. Where one of them disagrees with this document, this document is
+right.
 
 ---
 
@@ -16983,30 +16986,26 @@ flag day. Until then the declared pins and the visible zero rows suffice.
 
 # Appendices
 
-The appendices are reference matter, not a fifth part. [Appendix A][sA]
-indexes the semantic contracts an author must know and no check can enforce.
-[Appendix B][sB] is the API synopsis. Neither is a second home. Each item is
-normative only where its owning section settles it. [Appendix C][sC] is the
-exception. Its diagnostic kind set is made normative here, and acceptance
-tests match on it. [Appendix D][sD] is the glossary. It is non-normative, and
-the owning section wins wherever the two diverge.
+The appendices are reference matter, not a fifth part. [Appendix A][sA] indexes the
+semantic contracts an author must know and no check can enforce. [Appendix B][sB] is
+the API synopsis. Both are indices, and where an item disagrees with its owning
+section, the section is right. [Appendix C][sC] lists the closed set of diagnostic
+kinds ([D-058][d-058]), and acceptance tests match on it. [Appendix D][sD] is the glossary.
+There too the owning section is right wherever the two disagree.
 
 ## Appendix A. Taught contracts: the author-facing index
 
-The build pipeline enforces structure. It checks declarations, wiring, types
-and conformance. A residue of *semantic* facts remains that no check can
-enforce. A [component](#g-component) or [periphery](#g-periphery) author who
-knows them writes code that comes out right, and so does a service user, who
-writes [conditions](#g-condition), trim problems, [taps](#g-taps) and
+The build pipeline enforces structure. It checks declarations, wiring, types and
+conformance. A residue of *semantic* facts remains that no check can enforce. A
+[component](#g-component) or [periphery](#g-periphery) author who knows them writes code that comes out right,
+and so does a service user, who writes [conditions](#g-condition), trim problems, [taps](#g-taps) and
 linearization calls. An author who does not produces defensive delays,
 duplicated math or mistimed samples, and no diagnostic fires anywhere. The
-boundary-sampling note on the inertial measurement unit (IMU) worked in
-[§8.6][s8-6] is the archetype. This appendix is
-an [index, not a second home](#g-normative). Each contract gets one recall
-line here, and its normative statement stays in the owning section. That
-applies the [one-home-per-datum](#g-one-home-per-datum) rule to the document
-itself. The index has three groups, for component authors, for periphery
-authors and consumers, and for service users.
+boundary-sampling note on the inertial measurement unit (IMU) worked in [§8.6][s8-6] is
+the archetype. This appendix is an index. Each contract gets one recall line
+here, and its full statement stays in the owning section. That applies the
+[one-home-per-datum](#g-one-home-per-datum) rule to the document itself. The index has three groups, for
+component authors, for periphery authors and consumers, and for service users.
 
 For component authors:
 
@@ -17346,17 +17345,16 @@ For service users:
 
 ## Appendix B. API synopsis: the entry points
 
-The user-facing surface on one page, under the same rule as [Appendix A][sA]:
-an [index, not a second home](#g-normative). Each signature is normative only
-where its owning section settles it. A signature here may leave out argument
-annotations and return types, and may name a type by its family. Every name
-here is public by being here, reached by qualified name or by per-name
-`import` ([D-226][d-226]). The holder types are public as a group, the way the library
-is ([D-226][d-226]). They are the values a listed call returns or takes and a user
-never constructs by name, and each heading below names its own. The module
+The user-facing surface on one page. Like [Appendix A][sA] it is an index, and a
+signature's owning section is right where the two disagree. A signature here may
+leave out argument annotations and return types, and may name a type by its
+family. Every name here is public by being here, reached by qualified name or by
+per-name `import` ([D-226][d-226]). The holder types are public as a group, the way the
+library is ([D-226][d-226]). They are the values a listed call returns or takes and a
+user never constructs by name, and each heading below names its own. The module
 exports nothing until the exported-name audit (`pending.md`) fixes the list
-([D-226][d-226]). The author-side declaration surface comes first, then the
-operator surface by lifecycle.
+([D-226][d-226]). The author-side declaration surface comes first, then the operator
+surface by lifecycle.
 
 #### Authoring
 
@@ -17882,15 +17880,14 @@ Authoring list above carries it.
 
 ## Appendix C. The diagnostic kind set
 
-The kinds below are the closed set [D-058][d-058] commits to, made normative.
-**Tests match on kind plus payload fields, never on message text**
-([§13.2][s13-2]). So the entries below, not any message, are the
-acceptance-test contract. Adding a kind is a decision-log entry. Every
-entry's payload is *in addition to* what [§13.2][s13-2] requires of all
-diagnostics: paths and names, never instances; the list-in-hand
-wherever a did-you-mean renders; the didactic style (state the fix).
-Owning sections stay the normative home of each rule. This appendix is an
-index of the values, in the manner of Appendices A and B.
+The kinds below are the closed set [D-058][d-058] commits to. **Tests match on kind plus
+payload fields, never on message text** ([§13.2][s13-2]). So the entries below, not any
+message, are the acceptance-test contract. Adding a kind is a decision-log
+entry. Every entry's payload is *in addition to* what [§13.2][s13-2] requires of all
+diagnostics: paths and names, never instances; the list-in-hand wherever a
+did-you-mean renders; the didactic style (state the fix). Each rule's home stays
+its owning section. This appendix is an index of the values, in the manner of
+Appendices A and B.
 
 Each entry names the kind, then its owning sections in parentheses, then
 severity · raised · policy, then the payload. Three fields place each kind.
@@ -18652,14 +18649,12 @@ activation):
 
 ## Appendix D. Glossary
 
-*Non-normative. Each entry compresses the meaning its owning section fixes
-and cites that section. Where an entry and its owning section diverge, the
-owning section wins. That is the same precedence rule the companion
-walkthrough explainers carry. The glossary's job is to route a reader to the
-normative text and to make drift visible, never to be a second source of
-truth. Entries are grouped by subject and alphabetical within each group. A
-term appears once, in the group that owns it, with a "not to be confused
-with" clause wherever a neighboring term is genuinely close.*
+*Each entry compresses the meaning its owning section fixes and cites that
+section. Where the two disagree, the section is right. The glossary's job is to
+send a reader to the section and to make drift visible, never to be a second
+source of truth. Entries are grouped by subject and alphabetical within each
+group. A term appears once, in the group that owns it, with a "not to be
+confused with" clause wherever a neighboring term is genuinely close.*
 
 ### D.1 Component model and declaration layer
 
@@ -19998,19 +19993,17 @@ admits but does not build. The design weighs each one against the criteria of
 attach ([§11.3][s11-3]). Not to be confused with [recorded, not
 built](#g-recorded-not-built).
 
-<a id="g-normative"></a>**normative / index, not a second home** — the design
-document is the normative statement of the design ([§1][s1]). Appendices A and B are
-indices, normative only where an owning section settles an item ([Appendix A][sA]).
-[Appendix C][sC] makes its [kind](#g-kind) set normative. The `companions/` explainers are not
-normative, and the design document wins over them ([§1][s1]). The glossary's lead says
-the same of the glossary.
-
 <a id="g-recorded-not-built"></a>**recorded, not built** — the disposition of a
 worked-out extension deliberately left unimplemented, with its seams named so
 adoption is additive (the closed-loop trim, [§14.7][s14-7]; the sampled-data
 `Dual` [activation](#g-activation) and the tooling over declared non-participation,
 [§14.10][s14-10]). Not to be confused with a [guarded
 addition](#g-guarded-addition).
+
+<a id="g-ruling"></a>**ruling** — a decision that the code must honour. `log.md`
+records it under a `D-nnn`, with the alternatives it rejected. A bold sentence
+of this document that cites an entry states one. Every other sentence is
+explanation, and follows the code ([§1][s1]).
 
 <a id="g-seam"></a>**seam** — a narrow, named interface kept deliberately thin so what sits
 behind it can be replaced or measured: the stepper seam ([§10.2][s10-2]),

@@ -1,15 +1,14 @@
 # The examples package: the admission guidelines and the inventory
 
-*A companion record, not normative text. The ground truth is `design.md`
-[§13.7][s13-7] (the library, whose packaging question the examples share), [§8.1][s8-1] (the
-extension-only surface) and [§9.7][s9-7] (the precompile workload), with decisions
-[D-226][d-226] and [D-313][d-313]. If this document and the design document ever disagree, the
-design document wins. It was written on 2026-10-15, when the first release's
-work order was settled, and revised on 2026-10-18, when the examples moved out
-of the package into an environment of their own. It keeps the reasoning behind
-that placement, the guidelines that keep the examples examples, and the sketch
-of the first one. The physics and the control design of the first example are
-`longitudinal_aircraft.md`.*
+*A companion record. The ground truth is `design.md` [§13.7][s13-7] (the library, whose
+packaging question the examples share), [§8.1][s8-1] (the extension-only surface) and
+[§9.7][s9-7] (the precompile workload), with decisions [D-226][d-226] and [D-313][d-313]. Where the two
+disagree, the design document is right. It was written on 2026-10-15, when the
+first release's work order was settled, and revised on 2026-10-18, when the
+examples moved out of the package into an environment of their own. It keeps the
+reasoning behind that placement, the guidelines that keep the examples examples,
+and the sketch of the first one. The physics and the control design of the first
+example are `longitudinal_aircraft.md`.*
 
 ## 1. Why the examples live in their own environment
 

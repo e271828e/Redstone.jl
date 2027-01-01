@@ -1,12 +1,11 @@
 # The standard component library: the admission guidelines and the inventory
 
-*A companion record, not normative text. The ground truth is `design.md`
-[§13.7][s13-7] (the library and the rig), [§6.2][s6-2] (junctions), [§5.5][s5-5] (loop breaking)
-and [§2.3][s2-3] (events), with decisions [D-311][d-311], [D-312][d-312] and [D-313][d-313]. If this
-document and the design document ever disagree, the design document wins. It was
-written on 2026-10-06, when the first tranche was briefed, to keep the reasoning
-that pruned Simulink's base library down to the components worth shipping and to
-hold the candidates for later tranches.*
+*A companion record. The ground truth is `design.md` [§13.7][s13-7] (the library and the
+rig), [§6.2][s6-2] (junctions), [§5.5][s5-5] (loop breaking) and [§2.3][s2-3] (events), with decisions
+[D-311][d-311], [D-312][d-312] and [D-313][d-313]. Where the two disagree, the design document is right. It
+was written on 2026-10-06, when the first tranche was briefed, to keep the
+reasoning that pruned Simulink's base library down to the components worth
+shipping and to hold the candidates for later tranches.*
 
 ## 1. Why Simulink's granularity does not transfer
 

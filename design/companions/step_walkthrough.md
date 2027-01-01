@@ -1,9 +1,9 @@
 # One step, end to end: the loop mapped to the implementation
 
-*Companion explainer, non-normative. The design document ([§2.1][s2-1], [§10.4][s10-4], [§10.5][s10-5] and
-[§10.6][s10-6]; the seam in [§10.2][s10-2], publication in [§11.2][s11-2]) wins wherever the two disagree.
-Every function named here is the implementation's, and the code moves more often
-than the design document. Function names are given without line numbers for that
+*A companion explainer. The design document ([§2.1][s2-1], [§10.4][s10-4], [§10.5][s10-5] and [§10.6][s10-6]; the
+seam in [§10.2][s10-2], publication in [§11.2][s11-2]) is right wherever the two disagree. Every
+function named here is the implementation's, and the code moves more often than
+the design document. Function names are given without line numbers for that
 reason, and `grep` finds them. The figures come from
 `design/increments/20261227_step_loop/probes/step_walkthrough.jl`, run on Julia
 1.13.5.*

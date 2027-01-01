@@ -1,18 +1,16 @@
 # Code rules
 
-The rules `src/` and `test/` are written to, read whole before editing
-either: what holds across every file, the traps the code does not warn
-about, the comment rules, the naming rules, how the suite runs, and how
-performance is held. What the code still owes the design document is
-`pending.md`.
+The rules `src/` and `test/` are written to, read whole before editing either:
+what holds across every file, the traps the code does not warn about, the
+comment rules, the naming rules, how the suite runs, and how performance is
+held. What the code still owes the rulings is `pending.md`.
 
 ## Every file
 
-- **Nothing deviates silently.** Every construct a reader could mistake for
-  the design's is in `pending.md`: in its two work lists, or in its
-  deviation list, naming the shape in the design document it replaces. No tool
-  can see a deviation nobody wrote down, so the diff review is what holds the
-  rule.
+- **Nothing deviates silently.** Every construct that departs from a ruling is
+  in `pending.md`: in its two work lists, or in its deviation list, naming the
+  entry it departs from. No tool can see a deviation nobody wrote down, so the
+  diff review is what holds the rule.
 - **`test/` does not mirror `src/`**, and the remainder is not to be
   "finished": `src/` is cut by layering, `test/` by property. `sim.jl` gets
   no `test_sim.jl`; `log`, `lifecycle`, `failures`, `localization` and the
@@ -275,9 +273,10 @@ Traps the code does not warn about, each hit more than once while building.
 
 ## Comments
 
-Rules for comments and for the docstrings of unexported names, applied to
-new and touched code and checked by the cold review. The reader has the code
-open. The design document carries the design and the log its reasons.
+Rules for comments and for the docstrings of unexported names, applied to new
+and touched code and checked by the cold review. The reader has the code open.
+The design document explains the design, and the log holds the rulings and their
+reasons.
 
 - **a comment says what the code cannot.** It restates neither the code
   under it, the design document, the log nor another comment. It carries no

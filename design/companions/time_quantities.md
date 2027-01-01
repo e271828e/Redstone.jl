@@ -1,11 +1,11 @@
 # The base tick and the step bound: choosing a deployment's time quantities
 
-*A companion explainer, not normative text. The ground truth is `design.md`
-[§9.2][s9-2] (the deployment's time quantities), [§6.3][s6-3] (rates down the hierarchy),
-[§10.5][s10-5] (spans, steps and the clock) and [§10.7][s10-7] (pacing), with decisions
-[D-445][d-445], [D-449][d-449], [D-577][d-577], [D-578][d-578] and [D-579][d-579]. If this document and the design document
-ever disagree, the design document wins. It answers one question. What does each
-time quantity decide, and which one does a run change to get a shorter step?*
+*A companion explainer. The ground truth is `design.md` [§9.2][s9-2] (the deployment's
+time quantities), [§6.3][s6-3] (rates down the hierarchy), [§10.5][s10-5] (spans, steps and the
+clock) and [§10.7][s10-7] (pacing), with decisions [D-445][d-445], [D-449][d-449], [D-577][d-577], [D-578][d-578] and [D-579][d-579].
+Where the two disagree, the design document is right. It answers one question.
+What does each time quantity decide, and which one does a run change to get a
+shorter step?*
 
 ## 1. What each quantity is for
 

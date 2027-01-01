@@ -1,15 +1,15 @@
 # Coinage inventory
 
 The working list of the design document's coined terms. It governs the first-use
-gloss + glossary link per section and feeds `tools/check_glossary.jl`. A working
+glossary link per section and feeds `tools/check_glossary.jl`. A working
 document: the initial list came from the Appendix D extraction plus a heuristic
 head-noun sweep of the body ("the X rule/sweep/law/…"), and it grows as later
 reading uncovers coinages the sweep missed.
 
 **Triage rule.** A coinage used in three or more places, or used far from its
 definition, gets a glossary entry (bucket C until approved). A one- or two-use
-local coinage gets an inline gloss at the use site only (bucket D). Aliases of
-an existing entry link to that entry (bucket B).
+local coinage is explained at the use site only (bucket D). Aliases of an
+existing entry link to that entry (bucket B).
 
 ## A. Canonical terms
 

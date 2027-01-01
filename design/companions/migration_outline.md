@@ -1,10 +1,9 @@
 # Migrating FlightPhysics and FlightApps
 
-*A companion outline, not normative text. It records how the `FlightPhysics`
-and `FlightApps` packages of Flight.jl move onto this framework, and it is an
-outline rather than a specification. The ground truth is `design.md`, and the
-case studies of `flight_case_studies.md` are the outline's evidence. If this document and the
-design document ever disagree, the design document wins.*
+*A companion outline. It records how the `FlightPhysics` and `FlightApps` packages of Flight.jl move
+onto this framework, and it is an outline rather than a specification. The ground truth is
+`design.md`, and the case studies of `flight_case_studies.md` are the outline's evidence. Where the
+two disagree, the design document is right.*
 
 The table carries one row per item: the item, the disposition recorded for it,
 the section owning the machinery it touches, and the governing decision entry.

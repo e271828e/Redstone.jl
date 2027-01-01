@@ -144,14 +144,12 @@ closed(run::Run) = run.termination !== nothing
 ## Vocabulary
 
 25. **The first mention of a glossary term links to the glossary page**, as
-    `[term](@ref g-id)` with Appendix D's anchor id, "the
-    [snapshot](@ref g-snapshot)". A docstring is read alone, so each one links
-    its own first mentions, the summary included. The page is generated from
-    Appendix D and skips its meta-vocabulary group, so a term there, such as
-    "artifact", takes no link. The design document keeps its glosses, since its
-    readers cannot follow a link where a docstring's reader is one link from the
-    page. A link follows the sense, so a word used otherwise than its entry,
-    such as "the log" for Julia's logging, takes none.
+    `[term](@ref g-id)` with Appendix D's anchor id, "the [snapshot](@ref g-snapshot)". A docstring is read
+    alone, so each one links its own first mentions, the summary included. The
+    page is generated from Appendix D and skips its meta-vocabulary group, so a
+    term there, such as "artifact", takes no link. A link follows the sense, so
+    a word used otherwise than its entry, such as "the log" for Julia's logging,
+    takes none.
 26. **A docstring never defines a term inline, and coins none.** The glossary
     carries the definitions, and a term it does not carry is unwound into plain
     words.

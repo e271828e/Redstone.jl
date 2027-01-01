@@ -1,16 +1,15 @@
 # A model at a `Dual`: sensitivities along a trajectory
 
-*A companion explainer, not normative text. The ground truth is `design.md`
-[§9.2][s9-2] (the `Model` at another scalar and what it computes across steps), [§9.4][s9-4]
-(the executable set of a `Dual` activation), [§8.2][s8-2] (where partials enter),
-[§10.2][s10-2] (the step sequence under a `Dual`) and [§14.10][s14-10] (the sampled-data
-extension), with decisions [D-317][d-317] (the public model at another scalar), [D-481][d-481]
-(its `init!`), [D-461][d-461] (the error norm) and [D-598][d-598] (the partials under an implicit
-method). If this document and the design document ever
-disagree, the design document wins. It was written on 2026-11-26, after the
-increment that made `init!` establish the frozen cells at a `Dual`, to record
-what a user can do with such a model and where it stops. Every number below is
-the output of `design/prototypes/dual_model_uses.jl`.*
+*A companion explainer. The ground truth is `design.md` [§9.2][s9-2] (the `Model` at
+another scalar and what it computes across steps), [§9.4][s9-4] (the executable set of a
+`Dual` activation), [§8.2][s8-2] (where partials enter), [§10.2][s10-2] (the step sequence under
+a `Dual`) and [§14.10][s14-10] (the sampled-data extension), with decisions [D-317][d-317] (the
+public model at another scalar), [D-481][d-481] (its `init!`), [D-461][d-461] (the error norm) and
+[D-598][d-598] (the partials under an implicit method). Where the two disagree, the
+design document is right. It was written on 2026-11-26, after the increment that
+made `init!` establish the frozen cells at a `Dual`, to record what a user can
+do with such a model and where it stops. Every number below is the output of
+`design/prototypes/dual_model_uses.jl`.*
 
 `trim!` and `linearize` differentiate the model at one instant. They build
 their own `Dual` scratch, and the caller never sees it. This note is about

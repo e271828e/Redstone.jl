@@ -1,16 +1,15 @@
 # Pending
 
-What `src/` and `test/` still owe the design, the release work the design document
-does not ask for, and the questions the design leaves open, in two lists:
-the work order, and the items with no order. Every item here is known and
-recorded; none is abandoned. `check_refs.jl` and `check_rows.jl` read this
-file, so every `§N` and `D-nnn` below resolves or the tools go red.
+What `src/` and `test/` still owe the rulings of the log, the release work, and the questions the
+design leaves open, in two lists: the work order, and the items with no order. Every item here is
+known and recorded; none is abandoned. `check_refs.jl` and `check_rows.jl` read this file, so every
+`§N` and `D-nnn` below resolves or the tools go red.
 
 ## The work order
 
-The bullets stand in working order, the first one next. The first release
-is an item of the list, and the items after it are ordered too. Where an
-item changes what the design document says, the design document edit is part of the item.
+The bullets stand in working order, the first one next. The first release is an item of the list,
+and the items after it are ordered too. Where an item changes a ruling or what the design document
+explains, those edits are part of the item.
 
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
@@ -256,8 +255,7 @@ may benefit from user feedback first.
 
 ## Deviations
 
-What is built in a shape the design document's is not. Transactional: the commit
-introducing a deviation adds its bullet, and the one retiring it deletes it.
-Where the code's shape is coherent and the design document may be what moves, the call
-is the user's. The ruling lands by the route its change takes
+What is built otherwise than a ruling says. Transactional: the commit introducing a deviation adds
+its bullet, and the one retiring it deletes it. Where the code's shape is coherent and the ruling
+may be what moves, the call is the user's. The ruling lands by the route its change takes
 (`design/rules/increment_rules.md`), and the bullet retires with it.

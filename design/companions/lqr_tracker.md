@@ -1,13 +1,12 @@
 # The LQR tracker: the law, the cascade and the two tiers
 
-*A companion record, not normative text. The ground truth is `design.md`
-[§13.7][s13-7] (the library), [§5.3][s5-3] and [§5.4][s5-4] (feedthrough and artificial loops), [§7.3][s7-3]
-(the discrete store), [§14.8][s14-8] (trim) and [§14.10][s14-10] (linearization), with decisions
-[D-313][d-313] and [D-383][d-383]. If this document and the design document ever disagree, the
-design document wins. It was written on 2026-10-14, when the tracker was
-admitted to the library, to keep the derivation the tracker implements, the
-cascade architecture it serves, and the reasoning that chose what the tracker
-carries and what it leaves to the design script.*
+*A companion record. The ground truth is `design.md` [§13.7][s13-7] (the library), [§5.3][s5-3]
+and [§5.4][s5-4] (feedthrough and artificial loops), [§7.3][s7-3] (the discrete store), [§14.8][s14-8]
+(trim) and [§14.10][s14-10] (linearization), with decisions [D-313][d-313] and [D-383][d-383]. Where the two
+disagree, the design document is right. It was written on 2026-10-14, when the
+tracker was admitted to the library, to keep the derivation the tracker
+implements, the cascade architecture it serves, and the reasoning that chose
+what the tracker carries and what it leaves to the design script.*
 
 The tracker descends from the `LQR` model of Flight.jl's FlightPhysics and the
 notes written for it. The law is the same. What the framework replaces is

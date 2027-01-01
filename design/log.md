@@ -1,9 +1,9 @@
 # Framework Design Decisions
 
-The decision log for the modeling & simulation framework specified in
-`design.md`. Each entry records a settled decision and — the reason
-this file exists — the alternatives that were considered and rejected, with
-the reasoning that rejected them.
+The decision log of the modeling & simulation framework that `design.md`
+explains, and the home of its rulings. Each entry records a settled decision and
+— the reason this file exists — the alternatives that were considered and
+rejected, with the reasoning that rejected them.
 
 Entries are identified as `D-nnn`. Identifiers are stable and never reused;
 they preserve the row numbers of this log's earlier table form. The design document and

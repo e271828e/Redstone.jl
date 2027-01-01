@@ -46,13 +46,14 @@ external tool's behavior (Simulink/MATLAB/Modelica does X; we do Y; because Z).
   period. For superseded entries, title the *topic*, not the dead position.
 - **Status.** `ratified`, or `superseded → D-0NN` when a later entry replaced
   it. Nothing else; no dates.
-- **Position.** The headline ruling, one or two sentences. Everything else goes
-  to Rationale — a finding's narrative, its discovery story and its dead ends
-  are Rationale, not Position. Where an entry bundles parallel rulings, the
-  headline sentence is followed by a bulleted list, one ruling per bullet: the
-  rulings stay in the ruling field, and the reader gets a headline instead of a
-  semicolon chain. No history — which review round or finding raised a
-  decision belongs to this file's git history, not to the Position.
+- **Position.** The headline ruling, one or two sentences. It states the ruling
+  in full, since the design document may not repeat it. Everything else goes to
+  Rationale — a finding's narrative, its discovery story and its dead ends are
+  Rationale, not Position. Where an entry bundles parallel rulings, the headline
+  sentence is followed by a bulleted list, one ruling per bullet: the rulings
+  stay in the ruling field, and the reader gets a headline instead of a
+  semicolon chain. No history — which review round or finding raised a decision
+  belongs to this file's git history, not to the Position.
 - **Sections.** The sections where the decided mechanism lives, sorted and
   deduplicated. Omit the field entirely if there are none.
 - **Rationale.** The recorded reasoning and any adjudication narrative. Where
@@ -130,11 +131,11 @@ external tool's behavior (Simulink/MATLAB/Modelica does X; we do Y; because Z).
    admission rule was rewritten so on 2026-10-06. Supersession stays for
    design positions. Policy is written as weighed guidelines, not as gates
    that park work behind preconditions.
-10. **The design document and the latest entry beat an older entry's contrary
-    reading.** When the design document and the latest entry ruling an issue
-    agree, their position wins over an older entry that reads it the other way.
-    The older entry gets an annotation, and a new entry states the position if
-    none does. Such a conflict is not a finding to escalate. Escalate only when
-    a reason against the position holds, such as the latest entry stating the
-    point in passing while older entries argue it. §8.1 and D-267 settled
-    D-146's Rationale so on 2026-10-02, recorded as D-301.
+10. **The latest entry on a matter holds, read with its annotations.** Its
+    position wins over an older entry that reads it the other way. The older
+    entry gets an annotation, and a new entry states the position if none does.
+    Such a conflict between entries is not a finding to escalate. Escalate only
+    when a reason against the position holds, such as the latest entry stating
+    the point in passing while older entries argue it. §8.1 and D-267 settled
+    D-146's Rationale so on 2026-10-02, recorded as D-301. A conflict with the
+    design document is settled by `design_rules.md`, "Authority".

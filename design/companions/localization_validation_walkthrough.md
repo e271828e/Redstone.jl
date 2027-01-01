@@ -1,11 +1,11 @@
 # The θ = 0 validation: input drains, epochs, and the localization trigger
 
-*Companion explainer, non-normative. The design document ([§10.4][s10-4], [§10.6][s10-6]; context in [§2.3][s2-3], [§11.4][s11-4]) wins
-wherever the two disagree. Here tₙ and tₙ₊₁ are the ends of one substep, the stretch the
-integrator advances in one accepted attempt, and tₙ is taken to be a step's start, since
-only a step's start has a drain. Written against the design as of [D-180][d-180]–[D-182][d-182] and [D-566][d-566]: detection
-policy declared on the event, honest priors under budgeted re-firing,
-`localization_budget`/`firing_budget` as the two event budgets.*
+*A companion explainer. The design document ([§10.4][s10-4], [§10.6][s10-6]; context in [§2.3][s2-3], [§11.4][s11-4]) is right wherever
+the two disagree. Here tₙ and tₙ₊₁ are the ends of one substep, the stretch the integrator advances
+in one accepted attempt, and tₙ is taken to be a step's start, since only a step's start has a
+drain. Written against the design as of [D-180][d-180]–[D-182][d-182] and [D-566][d-566]: detection policy declared on the
+event, honest priors under budgeted re-firing, `localization_budget`/`firing_budget` as the two
+event budgets.*
 
 This document explains one small mechanism — a single extra guard evaluation at the
 start of every localization — and why it matters: it closes a correctness hole

@@ -1,17 +1,16 @@
 # A grid under the walk: static terrain, a moving deck, one consumer
 
-*A companion explainer, not normative text. The ground truth is `design.md`
-[§4.4][s4-4] (field handles and bulk data), [§6.1][s6-1] (the two wire clauses), [§7.3][s7-3]
-(the frozen instance), [§8.2][s8-2] (the `Pinned` marker and the split of a bulk
-field), [§9.5][s9-5] (the embedding guarantee), [§13.7][s13-7] (the `Freeze` component) and
-[§14.10][s14-10] (the local rule), with decisions [D-263][d-263], [D-265][d-265], [D-266][d-266] and [D-518][d-518]. If
-this document and the design document ever disagree, the design document wins.
-It was written on 2026-09-25, when the two rulings on the marker landed, to keep
-the worked example that grounded them. It was rewritten on 2026-12-14 for [D-518][d-518],
-which moved the grid out of the signal and onto the component that queries it.
-The earlier version, with the grid inside a handle, is in the history of this
-file. `bits_only_signals.md` gives the patterns that replace a reference in a
-port.*
+*A companion explainer. The ground truth is `design.md` [§4.4][s4-4] (field handles and
+bulk data), [§6.1][s6-1] (the two wire clauses), [§7.3][s7-3] (the frozen instance), [§8.2][s8-2] (the
+`Pinned` marker and the split of a bulk field), [§9.5][s9-5] (the embedding guarantee),
+[§13.7][s13-7] (the `Freeze` component) and [§14.10][s14-10] (the local rule), with decisions
+[D-263][d-263], [D-265][d-265], [D-266][d-266] and [D-518][d-518]. Where the two disagree, the design document is
+right. It was written on 2026-09-25, when the two rulings on the marker landed,
+to keep the worked example that grounded them. It was rewritten on 2026-12-14
+for [D-518][d-518], which moved the grid out of the signal and onto the component that
+queries it. The earlier version, with the grid inside a handle, is in the
+history of this file. `bits_only_signals.md` gives the patterns that replace a
+reference in a port.*
 
 Everything here answers one question. A landing-gear component computes its
 clearance above a surface. Trim and linearization run `Dual` activations

@@ -1,13 +1,12 @@
 # The limited integrator: the exact-zero defect, the variants weighed, and the two policies
 
-*A companion record, not normative text. The ground truth is `design.md`
-[§2.3][s2-3] (events and edge semantics), [§10.4][s10-4] (detection policy, the gate form
-and localization), [§10.6][s10-6] (priors and quiescence) and [§13.7][s13-7] (the library),
-with decisions [D-566][d-566] and [D-313][d-313]. If this document and the design document ever
-disagree, the design document wins. It was written on 2026-10-07, when the
-integrator's second detection policy was briefed, to keep the reasoning that
-found a defect in the first shipped form, ruled out every continuous remedy, and
-settled on two policies.*
+*A companion record. The ground truth is `design.md` [§2.3][s2-3] (events and edge
+semantics), [§10.4][s10-4] (detection policy, the gate form and localization), [§10.6][s10-6]
+(priors and quiescence) and [§13.7][s13-7] (the library), with decisions [D-566][d-566] and [D-313][d-313].
+Where the two disagree, the design document is right. It was written on
+2026-10-07, when the integrator's second detection policy was briefed, to keep
+the reasoning that found a defect in the first shipped form, ruled out every
+continuous remedy, and settled on two policies.*
 
 The integrator is the inventory's demonstrator for modes and events
 (`library_inventory.md`, section 2): a limited integrator is not a clamp
