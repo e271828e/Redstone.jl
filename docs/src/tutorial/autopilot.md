@@ -259,8 +259,7 @@ Simulation(autopilot(solution); h_max = 1//400)
 
 The message lists the model's sixteen discrete components, which are the
 noises, the measurements, the controllers and the limiters. None of them has a
-period in seconds until you pass [`Δt_base`](@ref g-dt_base). The loop of
-chapter 4 needed none, because its one `Absolute` entry fixed the base tick.
+period in seconds until you pass [`Δt_base`](@ref g-dt_base), as in chapter 4.
 
 Two time quantities now describe the deployment. The base tick is 5 ms, so the
 IMU and the pitch-rate loop run at 200 Hz, the INS and the attitude loop at

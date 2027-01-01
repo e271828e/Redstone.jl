@@ -23,6 +23,11 @@ deleted when the guide covers it.
   `D₀(s)` base ticks at phase `Φ₀(s)` ticks every `D·D₀(s)` at phase `Φ₀(s) + Φ·D₀(s)`, and a phase
   leaves `Δt` alone. A design ratio or an instrument's own rate belongs to the assembly's type, and
   a preference of the deployment is a field that `sample_times` reads.
+- **`Absolute` or `Δt_base`** (§8.7, §9.2, R46 of `roadmap_tutorial.md`). An `Absolute` entry is for
+  a rate that is a fact about the modeled system, such as a sensor that delivers at 50 Hz whatever
+  runs around it. Two entries of one period are two clocks that agree by arithmetic. Children that
+  must tick together share a grid and take `Relative` entries, and the deployment passes `Δt_base`.
+  The tutorial shows no `Absolute` entry.
 - **Workspaces** (§7.3, §8.2). In-place work goes in `ws`, and an isbits copy is returned as the
   state. A random generator lives in `ws`, and the words that fix its next draw in `s`.
 - **`condition` across packages** (§14.2). A method written without `import Redstone: condition`

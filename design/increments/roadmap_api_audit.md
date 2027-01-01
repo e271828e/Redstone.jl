@@ -47,6 +47,11 @@ Conditions, initialization and trim:
 - **F3.** `trim!` requires `baseline` even when the problem writes the
   whole state and every root input. Shown by
   `trim!(sim, level_flight(); baseline = set())`. Source 2.6.
+- **F53.** The library's components take their initial state in two ways. A
+  `RateLimiter` and a `FirstOrderLag` take it as a parameter, `s0` and `x0`, and a
+  controller through a condition. So `actuators(solution)` needs the trim to build
+  the model, and `cruise(solution)` needs it again for the controllers. Source P, the
+  reading of chapters 4 and 5.
 
 Assembly and nesting:
 
@@ -94,8 +99,9 @@ Rates and the deployment:
   of `sample_times` names, where the glossary defines a rate scope as the
   declaring assembly's `sample_times`. So nothing in the deployment says
   that `sensing` and `cascade` share the root's grid. Sources 1b.5, 3.R.
-- **F16.** The discrete pitch hold's deployment lists anchors `A₀` and
-  `A₁`, both `1//50`, for one anchor. Source 3.5.
+- **F16.** A deployment whose base tick comes from one `Absolute` entry lists
+  anchors `A₀` and `A₁`, both `1//50`, for one anchor. Shown by the discrete pitch
+  hold until R46 of `roadmap_tutorial.md`. Source 3.5.
 
 Staged writes and stepping:
 
@@ -229,7 +235,8 @@ behavior. The review rules whether that is enough.
   model, at the cost of up to two ticks of the slowest rate. Chapters 6
   and 9 build it. Source 1.19.
 - **F43.** A derived base tick prints exactly like a passed one. Chapter 4
-  says the framework derived it. Source 3.4.
+  said that the framework derived it, and since R46 of `roadmap_tutorial.md` it
+  passes the tick, so no page explains a derived one. Source 3.4.
 
 ### Settled before the review
 

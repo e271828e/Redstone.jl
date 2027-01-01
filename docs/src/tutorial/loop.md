@@ -4,17 +4,17 @@ CurrentModule = Redstone
 
 # A first loop
 
-This chapter puts the aircraft under its first controller, a PID that holds
-the pitch angle with the elevator. You build the loop as a tree of three
-[components](@ref g-component), design it in continuous time, and check its
-margins with the matrices of [chapter 3](linearize.md). You then run the same
-law as a flight computer would, once every 20 ms, and measure what the
-sampling costs. The chapter ends with the two step responses on one plot,
-0.002 rad apart.
+This chapter puts the aircraft under its first controllers. A fast loop damps
+the pitching motion with the elevator, and a slower loop around it holds the
+pitch angle. You build the two as a tree of [components](@ref g-component),
+design them in continuous time, and check them against the matrices of
+[chapter 3](linearize.md). You then run the same laws as a flight computer
+would, once every 20 ms, and measure what the sampling costs. The chapter ends
+with the two step responses on one plot, 0.0005 rad apart.
 
 ## The operating point
 
-The loop holds the aircraft about the level flight of [chapter 2](trim.md), so
+The loops hold the aircraft about the level flight of [chapter 2](trim.md), so
 the chapter starts by trimming the aircraft alone. The simulation `sim` stays
 at that trim, and a later section linearizes it there.
 
@@ -26,66 +26,100 @@ sim = Simulation(Longitudinal(); h_max = 1//100)
 solution = trim!(sim, level_flight()).solution
 ```
 
-## The loop as a group
+## The two loops
 
-The controller is a PID with no derivative term. It reads the pitch angle `θ`
-and a reference `θ_ref`, and its command `u` moves the elevator.
+Chapter 3 found the short period, the aircraft's fast pitching motion, with a
+damping ratio of 0.57. A controller that moved the elevator from the pitch angle
+alone would make that motion faster and less damped. So the first loop is a pitch
+damper. It reads the pitch rate `q` and moves the elevator to hold the rate at a
+reference. The second loop goes around it. It reads the pitch angle `θ` and
+commands the first loop's reference.
+
+Each controller is a PID with no derivative term. The outer one turns the error
+of the pitch angle into a pitch rate, and the inner one turns the error of the
+pitch rate into a command `u` for the elevator.
 
 ```math
 \begin{aligned}
-u &= K_p\, (\theta_{ref} - \theta) + K_i \int (\theta_{ref} - \theta)\, dt \\
+q_{ref} &= K_{p\theta}\, (\theta_{ref} - \theta) + K_{i\theta} \int (\theta_{ref} - \theta)\, dt \\
+u &= K_{pq}\, (q_{ref} - q) + K_{iq} \int (q_{ref} - q)\, dt \\
 \delta_e &= -u
 \end{aligned}
 ```
 
-The gains are ``K_p = 2`` and ``K_i = 1`` per second, those of the
-[aircraft's companion](https://github.com/e271828e/Redstone.jl/blob/master/design/companions/longitudinal_aircraft.md#4-the-closed-loop).
-Both are positive, so the controller commands nose up. A positive elevator
-pitches the nose down, so the command changes sign on its way to the elevator.
+The gains are 2.0 and 0.5 for the pitch angle, and 0.4 and 1.2 for the pitch
+rate. Such gains usually come from a linear model like chapter 3's, by a design
+technique, and [ControlSystems](https://github.com/JuliaControl/ControlSystems.jl)
+is a Julia package for that work. Here they are given, by the
+[aircraft's companion](https://github.com/e271828e/Redstone.jl/blob/master/design/companions/longitudinal_aircraft.md#4-the-closed-loop),
+and the chapter checks what they do. All four are positive, so the inner
+controller commands nose up. A positive elevator pitches the nose down, so the
+command changes sign on its way to the elevator.
 
-You do not write this law. The standard library, `Redstone.Library`, ships it
-as [`PID`](@ref Redstone.Library.PID), a
+You do not write these laws. The standard library, `Redstone.Library`, ships
+them as [`PID`](@ref Redstone.Library.PID), a
 [library component](@ref g-library-component) made of the same declarations as
 your aircraft. Its inputs are the reference `r` and the measurement `y`, and
 its output is the command `u`. Its integral term is a state named `u_int`. The
 library also ships the sign change. [`Fn`](@ref Redstone.Library.Fn) applies a
-function to one signal, its input `u`, and its output is `y`.
+function to one signal, its input `u`, and its output is `y`. `Fn{Float64}(-)`
+negates a signal of type `Float64`.
+
+## The loops as a group
 
 Until now the aircraft was the whole model. To put several components in one
 model you need an [assembly](@ref g-assembly), a component that holds children
 and wires them together and has no dynamics of its own. [`Group`](@ref) builds
 one from a `NamedTuple` of children. A child's name is its path under the
-group, here `"plant"`, `"θ_ctl"` and `"to_elevator"`, and a
-[port](@ref g-port) of a child is written `"plant/θ"`.
+group, as `"plant"` and `"q_ctl"` are here, and a [port](@ref g-port) of a child
+is written `"plant/θ"`.
 
 Two lists of wires connect the children. The [`local_wires`](@ref) join an
-output of one child to an input of another. Here they close the loop. One
-takes the aircraft's pitch angle to the controller's measurement, and the
-other two take the controller's command to the elevator through the sign
-change. The
+output of one child to an input of another. Two of them take the aircraft's
+pitch angle and pitch rate to the controllers that measure them. One takes the
+outer controller's command to the inner one's reference, and the last two take
+the inner command to the elevator through the sign change. The
 [`input_wires`](@ref) lead from the group's own inputs to its children. This
 group is the root, so its inputs are the model's
 [root inputs](@ref g-root-input), the reference `θ_ref` and the throttle `δt`.
-The elevator is no longer one of them, since the controller feeds it. Every
+The elevator is no longer one of them, since a controller feeds it. Every
 input of every child must be fed by one wire, and a model that leaves one open
 is refused.
 
 ```@example loop
-import Redstone: Group
+import Redstone: Group, Deployment
 import Redstone.Library: PID, Fn
 
-gains = (Kp = 2.0, Ki = 1.0)
-model = Group((; plant = Longitudinal(), θ_ctl = PID(; gains...), to_elevator = Fn{Float64}(-));
+θ_gains = (Kp = 2.0, Ki = 0.5)
+q_gains = (Kp = 0.4, Ki = 1.2)
+model = Group((; plant = Longitudinal(), θ_ctl = PID(; θ_gains...), q_ctl = PID(; q_gains...),
+                 to_elevator = Fn{Float64}(-));
               input_wires = ("θ_ref" => "θ_ctl/r", "δt" => "plant/δt"),
-              local_wires = ("plant/θ" => "θ_ctl/y", "θ_ctl/u" => "to_elevator/u", "to_elevator/y" => "plant/δe"))
+              local_wires = ("plant/θ" => "θ_ctl/y", "plant/q" => "q_ctl/y", "θ_ctl/u" => "q_ctl/r",
+                             "q_ctl/u" => "to_elevator/u", "to_elevator/y" => "plant/δe"))
 
-loop = Simulation(model; h_max = 1//200)
+deployment = Deployment(model; h_max = 1//200)
 ```
 
-The group is the simulation's root, where the aircraft alone used to be. The
-simulation takes steps of 5 ms. Later in the chapter a controller acts every
-20 ms, and the log then holds four [boundaries](@ref g-boundary) for each of
-its actions.
+The group takes the place of the aircraft as the root of the deployment. The
+longest step is 5 ms. Later in the chapter the controllers act every 20 ms, and
+the log then holds four [boundaries](@ref g-boundary) for each of their actions.
+
+Draw the model, as in [chapter 1](aircraft.md).
+
+```julia
+import RedstoneInspector: inspect
+inspect(deployment)
+```
+
+The picture has a box for each child and a line for each wire, so it is the block
+diagram of the two loops. The inner one runs from `q_ctl` through the sign change
+and the aircraft and back by the pitch rate. The outer one goes around it, from
+`θ_ctl` and back by the pitch angle. The two tags at the left are the root inputs.
+
+```@example loop
+loop = Simulation(deployment)
+```
 
 ## A condition on a tree
 
@@ -98,24 +132,25 @@ write the same value.
 
 The condition below has three parts. At the root, `set(u = …)` gives the two
 root inputs. Under `"plant"` it sets the trim pitch angle and leaves the other
-states at their defaults, which are level flight at 50 m/s. Under `"θ_ctl"` it
-sets the controller's integral term. In level flight the error is zero, so the
-integral term alone commands the elevator, and it must start at the trim
+states at their defaults, which are level flight at 50 m/s. Under `"q_ctl"` it
+sets the inner controller's integral term. In level flight both errors are zero, so
+that integral term alone commands the elevator, and it must start at the trim
 elevator with its sign changed. Left at zero, it would start the flight with
-the elevator centered.
+the elevator centered. The outer controller commands a pitch rate, which is zero
+in level flight, so its integral term keeps its default.
 
-The function takes the reference. With the trim pitch angle it gives the loop
-at rest, and later in the chapter it gives the loop a step to follow.
+The function takes the reference. With the trim pitch angle it gives the loops
+at rest, and later in the chapter it gives them a step to follow.
 
 ```@example loop
 import Redstone: init!, at, combine, state
 
 trim_point(θ_ref) = combine(set(u = (; θ_ref, δt = solution.δt)),
                             at("plant", set(x = (θ = solution.θ,))),
-                            at("θ_ctl", set(x = (u_int = -solution.δe,))))
+                            at("q_ctl", set(x = (u_int = -solution.δe,))))
 
 init!(loop, trim_point(solution.θ))
-state(loop, "θ_ctl")
+state(loop, "q_ctl")
 ```
 
 [`state`](@ref) reads the controller's state at its path. The integral term
@@ -124,31 +159,80 @@ the derivative term, which this controller does not use.
 
 ## The closed loop's modes
 
-With the loop at rest on the trim you can linearize it, as chapter 3
+With the loops at rest on the trim you can linearize the model, as chapter 3
 linearized the aircraft. The [tap set](@ref g-taps) now selects each state at
-its component's path. It takes four of the aircraft's states and the
-controller's integral term `u_int`. The altitude is left out. It feeds
-nothing back, and its zero eigenvalue would make `A` singular, where the gain
-computed below needs the inverse of `A`. The one input is the reference, and
+its component's path. It takes the integral terms of the two controllers, the
+outer one first, and four of the aircraft's states. The altitude is left out. It
+feeds nothing back, and its zero eigenvalue would make `A` singular, where the
+gain computed below needs the inverse of `A`. The one input is the reference, and
 the one output is the pitch angle.
 
 ```@example loop
 import Redstone: linearize, labeled, taps, get_state, get_input, get_output
 import ComponentArrays
 
-loop_taps = taps(x = (; get_state("plant", (:V, :γ, :θ, :q))..., u_int = get_state("θ_ctl", :u_int)),
+loop_taps = taps(x = (; θ_int = get_state("θ_ctl", :u_int), q_int = get_state("q_ctl", :u_int),
+                        get_state("plant", (:V, :γ, :θ, :q))...),
                  u = (θ_ref = get_input("", :θ_ref),),
                  y = (θ = get_output("plant", :θ),))
 closed = labeled(linearize(loop, loop_taps))
 ```
 
-The `ẋ₀` column confirms that the loop is at rest. Its largest entry is 1e-15,
+The `ẋ₀` column confirms that the loops are at rest. Its largest entry is 1e-15,
 a residual of the trim.
 
-The matrices show the controller. Row `q` of `A` holds 24.5 in the `u_int`
-column, the command's effect on the pitching acceleration. Row `u_int` holds −1
-in the `θ` column. That is `-Ki`, since the integral term accumulates `Ki` times
-the error.
+You can assemble the same matrices without the framework, from the aircraft's
+own `A` and `B` and the four gains. Each controller is a small linear system too.
+Its state is the integral term ``\xi``, its input the error ``e``, and
+
+```math
+\dot \xi = K_i\, e, \qquad u = \xi + K_p\, e .
+```
+
+Two textbook formulas do the rest. They are in section 3.9 of *Aircraft Control
+and Simulation*, by Stevens, Lewis and Johnson. The first chains two systems, the
+output of system 1 driving the input of system 2, whose ``D`` is zero here. The
+second closes unity feedback around a chain, so that its input becomes a
+reference less its output.
+
+```math
+\begin{aligned}
+A &= \begin{bmatrix} A_1 & 0 \\ B_2 C_1 & A_2 \end{bmatrix} &
+B &= \begin{bmatrix} B_1 \\ B_2 D_1 \end{bmatrix} &
+C &= \begin{bmatrix} 0 & C_2 \end{bmatrix} \\
+A_{cl} &= A - B\, C & B_{cl} &= B
+\end{aligned}
+```
+
+Chain the inner controller to the aircraft and close the loop, and the result is
+one system again, from the rate reference to the aircraft's states. Chain the outer
+controller to that and close once more. The elevator's column of `B` changes its
+sign, as the command does. A labeled matrix takes a vector of labels as an index,
+which selects the four states by name.
+
+```@example loop
+controller(; Kp, Ki) = (A = [0.0;;], B = [Ki;;], C = [1.0;;], D = [Kp;;])
+
+chain(one, two) = (A = [one.A             zero(one.B * two.C)
+                        two.B * one.C     two.A],
+                   B = [one.B; two.B * one.D],
+                   C = [zero(one.C) two.C])
+close_loop(chained) = (A = chained.A - chained.B * chained.C, B = chained.B)
+
+open_loop = labeled(linearize(sim, longitudinal_taps()))
+states = [:V, :γ, :θ, :q]
+aircraft = (A = open_loop.A[states, states], B = -open_loop.B[states, :δe])
+
+q_chain = chain(controller(; q_gains...), (; aircraft..., C = [0 0 0 1]))
+q_loop = close_loop(q_chain)
+θ_chain = chain(controller(; θ_gains...), (; q_loop..., C = [0 0 0 1 0]))
+θ_loop = close_loop(θ_chain)
+
+(maximum(abs, θ_loop.A - closed.A), maximum(abs, θ_loop.B - closed.B))
+```
+
+The two pairs of matrices agree to round-off. The linearization of the tree is
+the one you would assemble by hand from its parts.
 
 The eigenvalues of `A` are the modes of the closed loop.
 
@@ -158,20 +242,25 @@ using LinearAlgebra: eigvals
 λ = eigvals(closed.A)
 ```
 
-All five lie in the left half plane, so the loop is stable. The complex pair
-is the short period.
+All six lie in the left half plane, so the model is stable. The fastest pair is
+the short period. The steps of the assembly show what each loop does to it.
 
 ```@example loop
-[(ωn = abs(s), ζ = -real(s) / abs(s)) for s in λ if imag(s) > 0]
+function short_period(A)
+    λ = eigvals(A)
+    s = λ[argmax(imag.(λ))]
+    (ωn = abs(s), ζ = -real(s) / abs(s))
+end
+
+(aircraft = short_period(aircraft.A), q_loop = short_period(q_loop.A), θ_loop = short_period(θ_loop.A))
 ```
 
-The controller moved it. Chapter 3 found the short period at 5.43 rad/s with a
-damping ratio of 0.57. The loop makes it faster, at 8.32 rad/s, and much less
-damped, at 0.25. The three real eigenvalues replace the phugoid and the
-integral term.
+The pitch damper earns its name. It raises the damping ratio from 0.57 to 0.91 and
+the frequency from 5.4 to 8.2 rad/s. The attitude loop around it gives back a little
+of the damping, to 0.82.
 
 A constant reference should be followed with no steady error, which is the
-integral term's job. The steady response of a linear model to a constant input
+integral terms' job. The steady response of a linear model to a constant input
 is ``D - C A^{-1} B``.
 
 ```@example loop
@@ -182,71 +271,40 @@ The gain from the reference to the pitch angle is 1.
 
 ## The margins
 
-The closed loop is the aircraft and two gains, so you can assemble its
-matrices without the framework. Take the aircraft's own `A` and `B` from the
-tap set of chapter 3. Keep the four states. Let `b` be the elevator's column
-with its sign changed, the column of the command `u`, and let the row vector
-`c` pick the pitch angle. The controller then adds one state and two equations.
+The eigenvalues say that the loops are stable, and the margins say by how much.
+Cut a loop at its error and follow a sinusoid once around it. What comes back is
+the loop transfer, and the chains above already hold it. A chain runs from the error
+to the measurement, so its transfer is ``L(s) = C\, (sI - A)^{-1} B``. `q_chain` is the
+inner loop cut open, and `θ_chain` is the outer one cut open with the inner one
+closed.
 
-```math
-\begin{aligned}
-u &= K_p\, (\theta_{ref} - c\, x) + \xi \\
-\dot \xi &= K_i\, (\theta_{ref} - c\, x)
-\end{aligned}
-```
-
-A labeled matrix takes a vector of labels as an index, which selects the four
-states by name.
-
-```@example loop
-(; Kp, Ki) = gains
-open_loop = labeled(linearize(sim, longitudinal_taps()))
-states = [:V, :γ, :θ, :q]
-A = open_loop.A[states, states]
-b = -open_loop.B[states, :δe]
-c = [0 0 1 0]
-
-A_hand = [A - Kp * b * c  b
-          -Ki * c         0]
-B_hand = [Kp * b; Ki]
-(maximum(abs, A_hand - closed.A), maximum(abs, B_hand - closed.B))
-```
-
-The two pairs of matrices agree entry for entry. The linearization of the tree
-is the one you would write by hand from its parts.
-
-The eigenvalues say that the loop is stable, and the margins say by how much.
-Cut the loop at the command and follow a sinusoid once around it. It passes
-through the aircraft from the command to the pitch angle,
-``G(s) = c\, (sI - A)^{-1} b``, and through the controller,
-``K(s) = K_p + K_i / s``. The product ``L = K G`` is the loop transfer. The
-crossover frequency ``\omega_c`` is where its magnitude falls through 1. The
-phase margin is the distance of its phase from −180° there. The delay margin
-is the pure delay that would use that phase up, the phase margin over
-``\omega_c``. The block evaluates `L` on a fine grid of frequencies.
+The crossover frequency ``\omega_c`` is where the magnitude of ``L`` falls through
+1. The phase margin is the distance of its phase from −180° there. The function
+evaluates ``L`` on a fine grid of frequencies.
 
 ```@example loop
 using LinearAlgebra: I
 
-G(s) = (c * ((s * I - A) \ b))[1]
-K(s) = Kp + Ki / s
-L(s) = K(s) * G(s)
+ω = exp10.(range(-2, 2; length = 40001))
+function margins(chained)
+    (; A, B, C) = chained
+    L = [(C * ((im * w * I - A) \ B))[1] for w in ω]
+    k = findfirst(l -> abs(l) < 1, L)
+    (ω_c = ω[k], phase_margin = 180 + rad2deg(angle(L[k])), phase_range = extrema(l -> rad2deg(angle(l)), L))
+end
 
-ω = exp10.(range(-1, 2; length = 30001))
-ω_c = ω[findfirst(w -> abs(L(im * w)) < 1, ω)]
-phase_margin = 180 + rad2deg(angle(L(im * ω_c)))
-(ω_c = ω_c, phase_margin = phase_margin, delay_margin = deg2rad(phase_margin) / ω_c,
- phase_range = extrema(w -> rad2deg(angle(L(im * w))), ω))
+(q_loop = margins(q_chain), θ_loop = margins(θ_chain))
 ```
 
-The loop crosses over at 7.4 rad/s with a phase margin of 38.7°. A delay of
-92 ms anywhere in the loop would bring it to the edge of instability. Over the
-whole grid the phase never reaches −180°, so raising the gain alone cannot
-destabilize this loop.
+The inner loop crosses over at 11.1 rad/s with a phase margin of 98°, and the outer
+one at 1.5 rad/s with 65°. Over the whole grid neither phase reaches −180°, so raising
+either gain alone cannot destabilize its loop. The outer loop is seven times slower
+than the inner one. To the attitude loop the pitch rate therefore follows its
+reference almost at once.
 
 ## The step
 
-Now fly the nonlinear loop. The reference starts 0.05 rad above the trim and
+Now fly the nonlinear model. The reference starts 0.05 rad above the trim and
 everything else starts at rest, so the step is part of the condition.
 `init!` starts the same simulation again from it.
 
@@ -255,7 +313,7 @@ import Redstone: run!, series, reads
 
 init!(loop, trim_point(solution.θ + 0.05))
 run!(loop; t_end = 9.0)
-continuous = series(loop, reads(θ = get_output("plant", :θ)))
+continuous = series(loop, reads(get_output("plant", (:θ, :V))))
 ```
 
 ```@example loop
@@ -268,63 +326,65 @@ hlines!(ax, solution.θ + 0.05; color = :seagreen, linestyle = :dash)
 fig
 ```
 
-The pitch angle overshoots its reference, drawn dashed, and rings for about
-two seconds. It then closes the last of the gap slowly, at the pace of the
-slowest eigenvalue above, −0.05 rad/s.
-
 ```@example loop
 peak = maximum(continuous.θ)
-(peak = peak, at = continuous.t[argmax(continuous.θ)], overshoot = (peak - solution.θ) / 0.05 - 1)
+from_reference(θ) = (θ - solution.θ) / 0.05 - 1
+(peak = peak, at = continuous.t[argmax(continuous.θ)], overshoot = from_reference(peak),
+ at_the_end = from_reference(continuous.θ[end]), slowest = -1 / maximum(real, λ))
 ```
 
-It peaks at 0.0799 rad after 0.42 s, an overshoot of 20% of the step.
+The pitch angle overshoots its reference, drawn dashed, by 16% of the step, and
+peaks at 0.0778 rad after 2.2 s. It does not ring. At 9 s it is still 1.2% of the
+step above the reference. The last of that gap closes slowly, since the slowest
+eigenvalue above is a time constant of 19 s.
 
 ## The discrete tier
 
-A flight computer does not compute its law continuously. It runs it at fixed
+A flight computer does not compute its laws continuously. It runs them at fixed
 instants, its [ticks](@ref g-tick), and holds each command until the next one.
 This is the discrete [tier](@ref g-tier) of the framework, and the library
 ships the same law for it as
 [`DiscretePID`](@ref Redstone.Library.DiscretePID).
 
-A discrete component takes its rate from the assembly that holds it, through
-the declaration [`sample_times`](@ref). An [`Absolute`](@ref) entry gives a
-period in seconds. Here it says that this controller runs every 20 ms,
-whatever else the model holds.
-
 The function below is the chapter's model in one definition. Its keyword picks
-the tier, and the rest is the group you built above.
+the tier of both controllers, and the rest is the group you built above.
 
 ```@example loop
-import Redstone: Absolute
 import Redstone.Library: DiscretePID
 
 function pitch_hold(; discrete = false)
-    gains = (Kp = 2.0, Ki = 1.0)
-    Group((; plant = Longitudinal(), θ_ctl = discrete ? DiscretePID(; gains...) : PID(; gains...),
+    pid(; gains...) = discrete ? DiscretePID(; gains...) : PID(; gains...)
+    Group((; plant = Longitudinal(), θ_ctl = pid(Kp = 2.0, Ki = 0.5), q_ctl = pid(Kp = 0.4, Ki = 1.2),
              to_elevator = Fn{Float64}(-));
           input_wires = ("θ_ref" => "θ_ctl/r", "δt" => "plant/δt"),
-          local_wires = ("plant/θ" => "θ_ctl/y", "θ_ctl/u" => "to_elevator/u", "to_elevator/y" => "plant/δe"),
-          sample_times = discrete ? (θ_ctl = Absolute(1//50),) : (;))
+          local_wires = ("plant/θ" => "θ_ctl/y", "plant/q" => "q_ctl/y", "θ_ctl/u" => "q_ctl/r",
+                         "q_ctl/u" => "to_elevator/u", "to_elevator/y" => "plant/δe"))
 end
 ```
 
-Build the discrete loop with the same `h_max`.
+The model says that its controllers are discrete and not how often they run.
+Deployed as before, it is refused.
 
-```@example loop
-discrete_loop = Simulation(pitch_hold(discrete = true); h_max = 1//200)
+```@repl loop
+Simulation(pitch_hold(discrete = true); h_max = 1//200)
 ```
 
-The deployment line has a new entry, [`Δt_base`](@ref g-dt_base). Every
-discrete component ticks on one grid of instants, the base ticks, and
-`Δt_base` is the grid's spacing. You passed none, so the framework derived it
-from the one rate the model states, a fiftieth of a second. The base tick is
-independent of `h_max`. No step crosses a tick, so the framework divides the
-20 ms between two ticks into the fewest equal steps that `h_max` allows. The
-aircraft still takes a step every 5 ms, and the controller ticks at every
-fourth.
+All discrete components tick on one grid of instants, the base ticks. The spacing of
+that grid is the [base tick](@ref g-dt_base), `Δt_base`, and the framework does not
+guess it. The message names the two controllers that wait for it. The period of a
+control law is a choice of the computer that runs it, so it belongs to the deployment,
+beside `h_max`, and not to the model.
 
-The condition of the continuous loop no longer fits.
+```@example loop
+discrete_loop = Simulation(pitch_hold(discrete = true); h_max = 1//200, Δt_base = 1//50)
+```
+
+Both controllers now tick every 20 ms. The two quantities are independent. No step
+crosses a tick, so the framework divides the 20 ms between two ticks into the fewest
+equal steps that `h_max` allows. The aircraft still takes a step every 5 ms, and the
+controllers tick at every fourth.
+
+The condition of the continuous model no longer fits.
 
 ```@repl loop
 init!(discrete_loop, trim_point(solution.θ + 0.05))
@@ -339,11 +399,11 @@ The discrete controller keeps its integral term there, so the condition says
 ```@example loop
 discrete_point(θ_ref) = combine(set(u = (; θ_ref, δt = solution.δt)),
                                 at("plant", set(x = (θ = solution.θ,))),
-                                at("θ_ctl", set(s = (u_int = -solution.δe,))))
+                                at("q_ctl", set(s = (u_int = -solution.δe,))))
 
 init!(discrete_loop, discrete_point(solution.θ + 0.05))
 run!(discrete_loop; t_end = 9.0)
-discrete = series(discrete_loop, reads(θ = get_output("plant", :θ), δe = get_output("to_elevator")))
+discrete = series(discrete_loop, reads(θ = get_output("plant", :θ), δe = get_output("to_elevator", :y)))
 ```
 
 The series also reads the elevator, which shows the sampling.
@@ -358,19 +418,19 @@ The log holds a boundary every 5 ms, and the command changes only every 20 ms,
 
 ## Linearizing the discrete loop
 
-The discrete loop is the one that flies, so try to linearize it with the same
+The discrete model is the one that flies, so try to linearize it with the same
 tap set.
 
 ```@repl loop
 linearize(discrete_loop, loop_taps)
 ```
 
-Both taps that touch the controller are refused, the reference it reads and
-the integral term it keeps. A linearization describes how the model responds
-to small changes at one instant. A discrete component does not respond within
-an instant. It holds its outputs until its next tick, and the linearization
-holds it frozen. So you design on the continuous loop and deploy the discrete
-one. What remains is to measure how far apart the two are.
+The three taps that touch a controller are refused, the reference that the outer one
+reads and the two integral terms. A linearization describes how the model's
+derivatives respond to small changes at one instant. Between two ticks a discrete
+controller responds to nothing. It holds its command, and the linearization holds it
+frozen. So you design on the continuous model and deploy the discrete one. What
+remains is to measure how far apart the two are.
 
 ## The gap between the tiers
 
@@ -382,45 +442,38 @@ lines!(ax, discrete.t, discrete.θ; color = :black, linestyle = :dash)
 fig
 ```
 
-The discrete loop, drawn dashed in black, overshoots a little more.
+At this scale the discrete response, drawn dashed in black, lies on the continuous
+one. Measure the largest gap between the two, and then fly the same model on slower
+computers. Only the deployment changes.
 
 ```@example loop
-(peaks = (continuous = maximum(continuous.θ), discrete = maximum(discrete.θ)),
- gap = maximum(abs, continuous.θ - discrete.θ))
+function gap(Δt_base)
+    slower = Simulation(pitch_hold(discrete = true); h_max = 1//200, Δt_base)
+    init!(slower, discrete_point(solution.θ + 0.05))
+    run!(slower; t_end = 9.0)
+    maximum(abs, series(slower, reads(θ = get_output("plant", :θ))).θ - continuous.θ)
+end
+
+[(; Δt_base, gap = gap(Δt_base)) for Δt_base in (1//50, 1//20, 1//10)]
 ```
 
-The peak rises from 0.0799 to 0.0820 rad, and the two responses never differ
-by more than 0.0021 rad.
+At 20 ms the two never differ by more than 0.0005 rad, a hundredth of the step. The gap
+grows with the period, a little faster than in proportion, to 0.0027 rad at 100 ms. A
+sampled controller acts on a measurement that is up to one period old, and its
+integral term advances in steps of one period. Both errors grow with the period.
 
-The margins explain the difference. A controller that samples every ``T`` and
-holds its command delivers, on average, a command that is ``T/2`` old. To
-signals much slower than the sampling it looks like the continuous law behind
-a delay of 10 ms. That is a ninth of the delay margin.
+## The airspeed
 
-You can check this on the hand-built loop. Put a delay ``\tau = T/2`` between
-the controller and the aircraft, in its first-order Padé form
-``(1 - s\tau/2) / (1 + s\tau/2)``, which costs one more state `z`. With `v`
-the controller's command, the delayed command is ``2z - v``, and
-``\dot z = 2\, (v - z) / \tau``. The response of a linear model at rest to a
-step is ``C A^{-1} (e^{At} - I) B`` times the step.
+One thing is left without a controller. The throttle stayed at its trim value through
+the step.
 
 ```@example loop
-τ = 1 / 100
-A_delay = [A + Kp * b * c    -b      2b
-           -Ki * c           0       0
-           -2Kp / τ * c      2 / τ   -2 / τ]
-B_delay = [-Kp * b; Ki; 2Kp / τ]
-C_delay = [c 0 0]
-step_delay(t) = 0.05 * (C_delay * (A_delay \ ((exp(A_delay * t) - I) * B_delay)))[1]
-
-(phase_cost = rad2deg(ω_c * τ), continuous = maximum(continuous.θ),
- delayed = solution.θ + maximum(step_delay, 0:0.001:9), discrete = maximum(discrete.θ))
+(start = continuous.V[1], at_the_end = continuous.V[end])
 ```
 
-The delay costs 4.2° of the 38.7° of phase margin. The delayed linear loop
-peaks at 0.08205 rad and the discrete flight at 0.08200 rad, where the
-continuous flight peaked at 0.07991 rad. Half a sample of delay accounts for
-what the sampling cost.
+With its nose held up the aircraft climbs, and the climb costs airspeed. After 9 s it has
+lost 3.5 m/s and is still slowing down. To climb at a constant airspeed the throttle
+needs a loop of its own, which [chapter 5](autopilot.md) adds.
 
 ## Where this chapter ends
 
@@ -430,7 +483,7 @@ discrete step on the shipped function gives the same pitch angle, bit for bit.
 ```@example loop
 import RedstoneExamples
 
-shipped = Simulation(RedstoneExamples.pitch_hold(discrete = true); h_max = 1//200)
+shipped = Simulation(RedstoneExamples.pitch_hold(discrete = true); h_max = 1//200, Δt_base = 1//50)
 init!(shipped, discrete_point(solution.θ + 0.05))
 run!(shipped; t_end = 9.0)
 series(shipped, reads(θ = get_output("plant", :θ))).θ == discrete.θ

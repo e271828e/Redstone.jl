@@ -528,6 +528,33 @@ that `make_ex_param.sh` makes, outside the repository.
 - The docs site was not built with any change.
 - The chapters were not run as pages with the new `pitch_hold`.
 
+#### The state, 2027-01-01
+
+Steps 1 and 2 below are done, and chapter 4's page is written for the user to
+read. The arc's rulings are R45 to R48 of `../roadmap_tutorial.md`.
+
+- The examples package, its tests, the companion, the inventory and the numbers
+  of chapters 5 to 9 landed as `c78ec824`. The testset has 370 checks.
+  `mutants_chapters_4_5/` has seven faults on the new pins, all caught.
+- `probes_chapters_4_5/figures.jl` recomputes, under the pitch-rate gains it is
+  given, every figure that the testset's comments, the companion and the pages
+  quote for chapters 5 to 9. Its two outputs are the old gains and the new. On
+  the old ones it gave the figures as they were quoted, but for two that were
+  stale before the retune, the drift at rest and the companion's times on the
+  limit under the hold. `hold.jl` does the same for the pitch hold.
+- Beside the pins, the retune changed three sentences of chapter 9, on the dip of
+  the airspeed, the bend in the climb and the noise under each controller, and it
+  opened a second standby gap. The cascade answers the step at the altitude loop's
+  next tick, where its command leaves the standby tracker's by 0.18 rad for 20 ms.
+  The testset pins it.
+- Chapter 4's page shows the `inspect` call and no image. The hosted
+  `pitch_hold_deployment` is still the loop of one PID, so the page takes the
+  image and its link once the inspector's release with ruling 3 is out.
+- In chapter 5 only the numbers, `cruise` and the sentence on chapter 4's base
+  tick have changed. Its rewrite by the plan above is next, after the user has
+  read chapter 4.
+- The baseline stands at `5bdf20be`, the commit before the examples package's.
+
 #### The next step
 
 1. The examples package: the retune, `pitch_hold` as the pair, `yf` out of

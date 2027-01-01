@@ -2,7 +2,7 @@
 
 The live roadmap for the tutorial, settled in discussion on 2026-11-17 and
 amended on 2026-11-18, 2026-11-19, 2026-11-27, 2026-11-30, 2026-12-01,
-2026-12-02, 2026-12-10 and 2026-12-11. It
+2026-12-02, 2026-12-10, 2026-12-11 and 2027-01-01. It
 states the tutorial's aim and arc, names the rulings the discussion
 settled, stages the work in six increments, lists the decisions each
 increment still needs, and holds the draft rules the pages are written to.
@@ -15,7 +15,9 @@ ruled. Those of 2026-12-10 on the inspector, R39 to R42, amend rows 1, 4,
 6, 7 and 9 of the arc and rule 16 in place. That of 2026-12-11 on the
 deployment's constructor, R43, amends R40, and that of the same day on the
 closing imports, R44, ends the exception R30 left. The second pass's
-ruling on package links, of the same day, amends rule 19 in place.
+ruling on package links, of the same day, amends rule 19 in place. Those of
+2027-01-01 on chapters 4 and 5, R45 to R48, amend rows 4 and 5 of the arc, R25
+and R28 in place.
 Its
 `pending.md` bullet carries the state of the
 work; this file carries the plan. The probes behind the rulings are
@@ -49,8 +51,8 @@ component, so a reader who skipped a chapter imports its end state.
 | 1 | The aircraft | `Longitudinal`, run off trim | five ODEs | continuous primitive, declarations, the primitive as the model's root, a condition, the step and `h_max`, the deployment, the inspector's diagram, `run!`, `series` | the phugoid plot |
 | 2 | Trim | the level-flight problem | equilibrium, three unknowns | conditions, `TrimProblem`, the report | the solver within 1% of the hand estimate |
 | 3 | Linearize | the tap set | modes as eigenvalues | taps, `labeled`, exact Jacobians, the choice of `h_max`, an adaptive method's tolerance | the Jacobian against finite differences, the eigenvalues against chapter 1's period |
-| 4 | A first loop | pitch hold, continuous then discrete | one PID on pitch attitude | `Group`, wires, the path `"plant"`, `at` and `combine`, sample time, the store, the base tick, the inspector's diagram | margins from `A` and `B`, the gap between the tiers |
-| 5 | The autopilot | the cascade, actuators, sensing | cascade, actuator, sensor noise | hierarchy, faces, a discrete primitive, the library, three rates as `Relative` multipliers, the base tick, the deployment's schedule, `override`, the inspector's diagram | the altitude step |
+| 4 | A first loop | pitch hold, continuous then discrete | a pitch-rate loop inside a pitch-attitude loop | `Group`, wires, the path `"plant"`, `at` and `combine`, the store, the base tick, the inspector's diagram | margins from `A` and `B`, the gap between the tiers |
+| 5 | The autopilot | the cascade, actuators, sensing | cascade, actuator, sensor noise | hierarchy, faces, a discrete primitive, the library, three rates as `Relative` multipliers of the base tick, the deployment's schedule, `override`, the inspector's diagram | the altitude step |
 | 6 | Hands on and off | the engage switch, the tracking wires | bumpless engage | `stage!`, `NoFeedthrough`, `UnitDelay`, the inspector's diagram | a bumpless engage |
 | 7 | Approach and touchdown | the ground and a stop request | a descent to the ground | localized event, `StopRequest`, the termination record, a boundary computed by `input_passthrough` through a function of the `Group`, the inspector's diagram | `h = 0` at the stop |
 | 8 | The flight, again | nothing new in the model | none | trace and replay, checkpoint and restore | a bit-identical replay of the whole flight, a second approach from a checkpoint |
@@ -290,8 +292,8 @@ declares no `Absolute` entry. Today every discrete component has one:
 the form the design document's §8.7 rejects as the default, where an anchor is
 for a rate that is a fact about the modeled system. Two `Absolute` entries of
 one period tick together because the numbers agree. A `Relative` entry locks a
-child to its scope by construction. `pitch_hold` keeps its `Absolute(1//50)`:
-chapter 4 has one device at one rate, and teaches the form there. Rejected:
+child to its scope by construction. `pitch_hold` kept its `Absolute(1//50)`
+until R46, which leaves no `Absolute` entry in the tutorial. Rejected:
 retiming the model in the inspector's fixture script alone, which would picture
 a model the tutorial does not build.
 
@@ -325,9 +327,11 @@ included, although their multiplier is 1 and an omitted key means
 `Relative(1)`. The omitted key would fix that pair at 1 whatever the
 constant says. `sensing` spells its three entries as the cascade spells
 its four, so each controller reads beside its sensor. The root, and the
-children inside each sensor, still show the default. Rejected: `map` over
-the constant for the sensing's entries, shorter but unlike the cascade's
-form.
+children inside each sensor, still show the default. (Amended on 2027-01-01:
+since `9eff5f36` `sensing` writes `map(Relative, sensor_multipliers)`, which this
+ruling had rejected for a form unlike the cascade's. The sensors bear the
+constant's own names, so the `map` cannot pair an entry wrongly. The cascade's
+controllers bear other names, and their entries stay written out.)
 
 ## Ruled on 2026-11-30
 
@@ -552,6 +556,44 @@ chapters 4 to 7 use, "From here on, import the shipped name." Chapter 1
 already imported `Longitudinal` alone, and it takes the sentence. R30 kept
 the three cumulative lists until a pass over them, and this is that pass.
 R30 holds the alternative it rejected.
+
+## Ruled on 2027-01-01, on chapters 4 and 5
+
+The user's rulings on the critical reading of the two chapters. The figures
+behind them are in the last subsection of
+`20261209_tutorial_review/notes_tutorial_review.md`.
+
+**R45. Chapter 4's loop is the cascade's two inner loops.** The pitch hold is a
+pitch-rate loop on the elevator and an attitude loop around it, with the gains
+that chapter 5 keeps. The user asked that the pitch damper come first and that
+chapter 5 preserve it, so that the tutorial's sense of progression is not broken.
+Rejected: the single PID from the pitch angle to the elevator, which halves the
+short period's damping and which chapter 5 then discarded; and the damper alone,
+whose closed `A` is singular and whose held rate reference settles nowhere.
+
+**R46. Chapter 4 passes the base tick and declares no rate.** The discrete pitch
+hold has two controllers at one rate, so two `Absolute(1//50)` entries would be
+the pattern R25 rejects, two clocks that agree by arithmetic. The model states no
+`sample_times`, and the deployment passes `Δt_base = 1//50`. The refusal of a
+deployment without a base tick moves from chapter 5 to chapter 4, and chapter 5
+keeps the multipliers. `Absolute` leaves the tutorial. The quick start uses it, and
+`roadmap_user_guide.md` holds an item on it.
+
+**R47. The cascade's pitch-rate gains are 0.4 and 1.2.** They replace 0.2 and 0.4,
+which B2 of `20261127_tutorial_rates/notes_tutorial_rates.md` had kept. Chapter 5
+says that each loop is several times slower than the one inside it, and with the
+old gains the two inner loops crossed over at the same 1.1 rad/s. Rejected:
+dropping the claim and explaining the wobble in the climb; attitude gains of 2.5
+and 0.5, which put the attitude loop on its limit in the 50 m step; and pitch-rate
+gains of 0.3 and 0.8, whose slow mode is damped 0.35.
+
+**R48. Chapter 4 closes its loops by the two textbook formulas.** The closed loop
+assembled by hand comes from the general formulas for a chain of two systems and
+for the feedback around it, and not from matrices written out for this loop. They
+are equations (3.9-2) and (3.9-7) of Stevens, Lewis and Johnson. The margins use the
+chain that the same formulas build, one cut per loop. The Padé check of the
+sampling delay goes, and with it C6 of
+`20261130_tutorial_chapters/notes_tutorial_chapters.md`.
 
 ## Open decisions
 

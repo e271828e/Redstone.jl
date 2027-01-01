@@ -33,14 +33,16 @@ explains, those edits are part of the item.
   reached: the Introduction and chapters 1 to 3 are closed, with the
   inspector and the deployment brought into the first two by R39 to R43 of
   the roadmap and chapters 1 to 3 closed on their own ends by R44, and
-  the baseline stands at `d1050b7d`. The agent also read each of the
+  the baseline stands at `5bdf20be`. The agent also read each of the
   three critically at the user's request, chapters 1 and 2 in a
   reopening, and its findings are applied. Chapters 4 and 5
   are read and discussed, and the user has ruled a retune of the cascade's
-  pitch-rate loop and a pitch hold of two loops, which chapter 5 keeps.
-  Nothing of it is built. The examples package is next, then chapter 4.
-  The rulings, the plan and the figures are the last subsection of the notes
-  below. The inspector's
+  pitch-rate loop and a pitch hold of two loops, which chapter 5 keeps
+  (R45 to R48 of the roadmap). The examples package has both, as `c78ec824`,
+  and chapter 4's page is written for the user to read. Chapter 5's page is
+  next. The inspector owes a release whose hosted pitch hold is the continuous
+  loop, for chapter 4's image. The rulings, the plan and the state are the last
+  subsection of the notes below. The inspector's
   v0.1.8 hosts the six models and their images, which the user approved
   on 2026-12-10, so each later chapter of R39 takes its image and link
   with its passage. The workflow and the rulings are in
