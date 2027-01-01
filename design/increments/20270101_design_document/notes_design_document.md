@@ -80,6 +80,17 @@ They rejected nothing. The name first agreed, `description.md`, fell to the clas
    kind and payload, and a link to a new docs page of the kinds, generated from their docstrings. All 87
    kinds have one. What the policies mean goes to §13.1 and §13.2, so C comes after them. Where a kind is
    raised and under which policy goes to its docstring, which is a change in `src/`, proposed first.
+
+   *Their retirement, ruled on 2027-01-01.* Both appendices go once every section that links to them is
+   rewritten. Until then each is the short introduction above. What "public" means goes to the opening of
+   the API page. That the set of kinds is closed, and that tests match on kind and payload, goes to
+   §13.2. One sweep repoints `src/` and `test/`, which mentioned B 38 times and C 51 times that day. The
+   old entries of the log keep their words. The tools treat B and C as retired names, so an old link to C
+   leads to §13.2 and one to B to the API page, and `check_refs.jl` refuses both names outside the log
+   and the older records. A and D keep their letters.
+
+   *Appendix A, open.* It calls itself an index too, of the rules that an author follows. Whether it
+   belongs in the user guide is to be looked at, and nobody has yet.
 4. **The mechanism companions.** Whether walkthroughs such as `step_walkthrough.md` move into the
    document was raised and left for after the trial. The user has not ruled.
 5. **The inspector** gets the same web version, if the user wants it, once this one works.
