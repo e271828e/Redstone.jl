@@ -11,7 +11,7 @@ the run changes as it goes, and at 30 s you engage the autopilot. An autopilot
 that sat idle until then would take over with a jolt, so it must follow the
 pilot while it waits. The wires that let it follow close no
 [algebraic loop](@ref g-algebraic-loop), and the chapter shows how to tell.
-The chapter ends with an engage that moves the elevator command by 0.0006 rad.
+The chapter ends with an engage that moves the elevator command by 0.0013 rad.
 
 ## The cascade on standby
 
@@ -72,7 +72,7 @@ function cascade(; standby = false)
     negations = standby ? (to_elevator = Fn{Float64}(-), from_elevator = Fn{Float64}(-)) : (; to_elevator = Fn{Float64}(-))
     Group((; h_ctl = pid(Kp = 0.01, Ki = 0.001, u_min = -0.26, u_max = 0.26, saturation = AsPort()),
              θ_ctl = pid(Kp = 2.0, Ki = 0.5, u_min = -0.5, u_max = 0.5, saturation = AsPort()),
-             q_ctl = pid(Kp = 0.2, Ki = 0.4, u_min = -0.5, u_max = 0.5),
+             q_ctl = pid(Kp = 0.4, Ki = 1.2, u_min = -0.5, u_max = 0.5),
              V_ctl = pid(Kp = 0.2, Ki = 0.05, u_min = 0.0, u_max = 1.0), negations...);
           input_wires = ("h_ref" => "h_ctl/r", "h_meas" => "h_ctl/y", "θ_meas" => θ_readers, "q_meas" => q_readers,
                          "V_ref" => "V_ctl/r", "V_meas" => "V_ctl/y", standby_wires...),
@@ -297,7 +297,7 @@ airspeed that the pull starts.
  δt = maximum(abs, (flight.δt_auto - flight.δt)[window(5, 30)]))
 ```
 
-From 8 s on, the cascade's elevator command stays within 0.005 rad of the
+From 8 s on, the cascade's elevator command stays within 0.01 rad of the
 pilot's. Its throttle command stays within 0.026 of the pilot's, where 1 is
 full throttle. These gaps bound what the engage can do.
 
@@ -327,9 +327,9 @@ k = findfirst(flight.engaged)
  δe_steady = maximum(abs, diff(flight.δe[window(80, 90)])))
 ```
 
-At the latch's tick the elevator command moves by 0.0006 rad and the throttle
+At the latch's tick the elevator command moves by 0.0013 rad and the throttle
 command by 0.011. In steady flight under the autopilot, the elevator command
-changes by up to 0.0024 rad from one snapshot to the next. The engage is
+changes by up to 0.0047 rad from one snapshot to the next. The engage is
 smaller than the autopilot's own noise.
 
 ## The recapture
@@ -354,7 +354,7 @@ autopilot brings the aircraft back to its reference.
 ```
 
 By hand the altitude ranges from 988 to 1017 m. Over the last ten seconds the
-autopilot holds it within 0.06 m of the reference.
+autopilot holds it within 0.05 m of the reference.
 
 ## Where this chapter ends
 

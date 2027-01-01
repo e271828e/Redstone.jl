@@ -9,7 +9,8 @@ flies. The framework mechanisms it leans on are `design.md` [§14.7][s14-7] and 
 the controllers' design is `pid_anti_windup.md` and `lqr_tracker.md`. Written on
 2026-10-18 from the prototype that fixed the example's numbers, which the
 testset pins. Sections 4 and 5 were revised on 2026-11-18 for the loops of the
-tutorial's chapters 4 to 8.*
+tutorial's chapters 4 to 8, and on 2027-01-01 for the faster pitch-rate loop
+and the pitch hold of two loops.*
 
 ## 1. The model
 
@@ -179,7 +180,8 @@ rises 46 m above the start.
 ## 4. The closed loop
 
 The tutorial closes the loop in three steps, each a function of the
-example's file. `pitch_hold` is one PID on the pitch angle. `autopilot` is
+example's file. `pitch_hold` is a pitch-rate loop inside a pitch-attitude loop,
+the cascade's two inner loops on the bare plant. `autopilot` is
 the cascade with its actuators and its sensing. `piloted` puts an engage
 switch between the cascade and the actuators. All three are built from
 library components ([§13.7][s13-7]) and one leaf of the example's own,
@@ -202,34 +204,50 @@ airspeed loops at 10 Hz. The rates this section quotes are those. The last
 part of this section is `flight_modes`, the model of the tutorial's
 optional last chapter, which flies an LQR tracker beside the cascade.
 
-**The pitch hold**, `pitch_hold`. One PID reads the pitch angle `θ` and
-commands the elevator, with `Kp = 2.0` and `Ki = 1.0`, under the root
-inputs `θ_ref` and `δt`. The PID commands nose up. A positive elevator pitches
-the nose down, so the group negates that command into `δe`. The controller is the continuous `PID`, or
-with `discrete = true` the `DiscretePID` at 50 Hz, the same law on the
-discrete tier. At trim the error is zero, so the integral term alone
-carries the elevator and starts at `-δe`. It is the state
-`x.u_int` of the `PID` and the store `s.u_int` of the `DiscretePID`.
+**The pitch hold**, `pitch_hold`. The inner PID reads the pitch rate `q` and
+commands the elevator, with `Kp = 0.4` and `Ki = 1.2`. The outer PID reads the
+pitch angle `θ` and commands the inner one's reference, with `Kp = 2.0` and
+`Ki = 0.5`. The root inputs are `θ_ref` and `δt`. The inner PID commands nose
+up. A positive elevator pitches the nose down, so the group negates that command
+into `δe`. The controllers are continuous `PID`s, or with `discrete = true`
+`DiscretePID`s, the same laws on the discrete tier. The group declares no rate,
+so both discrete controllers tick at the deployment's base tick, 20 ms in the
+tutorial. At trim both errors are zero, so the inner integral term alone carries
+the elevator and starts at `-δe`. It is the state `x.u_int` of the `PID` and the
+store `s.u_int` of the `DiscretePID`. The outer one commands a pitch rate, zero at
+trim, and keeps its default.
+
+The pitch-rate loop damps the short period. It moves the pair from
+`ωn = 5.43 rad/s` and `ζ = 0.566` to 8.19 rad/s and 0.908, and the attitude loop
+around it leaves the pair at 8.41 rad/s and 0.820. A single PID from the pitch
+angle to the elevator, with `Kp = 2.0` and `Ki = 1.0`, has nothing that acts on the
+rate and lowers the damping to 0.246. The pitch-rate loop alone holds no attitude.
+Its controller integrates `q`, as the plant's `θ` does, so its closed `A` has a zero
+eigenvalue, and a held rate reference settles nowhere. The pitch-rate loop crosses
+over at 11.1 rad/s with a phase margin of 98°, and the attitude loop around it at
+1.5 rad/s with 65°.
 
 The continuous loop linearizes from `θ_ref` at the trim ([§14.10][s14-10]).
-The taps are the plant's `V`, `γ`, `θ` and `q` and the integral term. The
+The taps are the two integral terms and the plant's `V`, `γ`, `θ` and `q`. The
 altitude is left out, since its pure integrator would make `A` singular.
 The eigenvalues are
 
-    −2.047 ± 8.064i     −1.392     −0.642     −0.052
+    −6.898 ± 4.810i     −0.927 ± 0.982i     −0.279     −0.053
 
-and the DC gain from `θ_ref` to `θ` is 1. The fast pair is the short
-period, moved from `ωn = 5.43 rad/s` and `ζ = 0.566` to `ωn = 8.32 rad/s`
-and `ζ = 0.246`. The discrete loop refuses the same call. The discrete
-tier holds the integral term and the reference the controller reads, so
-each of the two taps comes back as a `TapResolution`. The loop is
-therefore designed in continuous time and deployed in discrete time.
+and the DC gain from `θ_ref` to `θ` is 1. The slowest one is a time constant of
+19 s, at which the airspeed settles under the fixed throttle. The matrices equal those of the
+two loops closed by hand on the plant's `A` and `B`, by equations (3.9-2) and
+(3.9-7) of Stevens, Lewis and Johnson, *Aircraft Control and Simulation*. The
+discrete loop refuses the same call. The discrete tier holds the two integral
+terms and the reference the outer controller reads, so each of the three taps
+comes back as a `TapResolution`. The loop is therefore designed in continuous
+time and deployed in discrete time.
 
-From the trim with the reference 0.05 rad above it, at 0.0699 rad, and
-with the plant stepping at 5 ms, the
-pitch angle peaks at 0.0799 rad under the continuous controller and at
-0.0820 rad under the discrete one. The two responses stay within
-0.0021 rad of each other.
+From the trim with the reference 0.05 rad above it, at 0.0699 rad, and with the
+plant stepping at 5 ms, the pitch angle peaks at 0.0778 rad under the continuous
+controllers, 2.24 s after the step and 16% over it. The discrete response departs
+from it by at most 0.00047 rad at a base tick of 20 ms, 0.0012 rad at 50 ms and
+0.0027 rad at 100 ms.
 
 **The actuators**, `actuators`. Each control passes through a discrete
 `RateLimiter` and a continuous `FirstOrderLag`: the elevator at 1 rad/s and
@@ -263,14 +281,14 @@ The altitude's density is that of 0.3 m per sample at 50 Hz, so the
 sensor's band ends at its loop's Nyquist frequency. An air data system at
 50 Hz read by loops at 10 Hz is decimated with no anti-aliasing. The
 altitude loop then holds one 0.3 m sample for five of the sensor's periods,
-and the late altitude error more than doubles. On the 50 m step described
+and the late altitude error grows by two thirds. On the 50 m step described
 below, with the late errors read once the transient is over:
 
 | Air data and its loops | Late altitude error (m) | Late airspeed error (m/s) | Peak (m) |
 |---|---|---|---|
-| air data at 50 Hz, its loops at 10 Hz | 0.1693 | 0.0509 | 1050.141 |
-| air data and its loops at 50 Hz | 0.0589 | 0.0191 | 1050.059 |
-| air data and its loops at 10 Hz | 0.0795 | 0.0235 | 1050.063 |
+| air data at 50 Hz, its loops at 10 Hz | 0.1191 | 0.0422 | 1050.105 |
+| air data and its loops at 50 Hz | 0.0545 | 0.0174 | 1050.055 |
+| air data and its loops at 10 Hz | 0.0722 | 0.0212 | 1050.056 |
 
 **The cascade**, `cascade`. Four `DiscretePID`s, each at the rate of the sensor
 it reads. The two outer ones take the hold (`pid_anti_windup.md`, section 4), the
@@ -278,19 +296,29 @@ code of the PID inside them:
 
 | Loop | Rate | Reads | Commands | `Kp`, `Ki` | Limits |
 |---|---|---|---|---|---|
-| pitch rate | 200 Hz | `q_meas` | elevator, negated | 0.2, 0.4 | ±0.5 rad |
+| pitch rate | 200 Hz | `q_meas` | elevator, negated | 0.4, 1.2 | ±0.5 rad |
 | pitch attitude | 50 Hz | `θ_meas` | pitch rate | 2.0, 0.5 | ±0.5 rad/s |
 | altitude | 10 Hz | `h_meas` | pitch attitude | 0.01, 0.001 | ±0.26 rad |
 | airspeed | 10 Hz | `V_meas` | throttle | 0.2, 0.05 | 0 to 1 |
 
 Every gain is positive, so a larger command raises what its loop measures.
 The pitch-rate loop commands nose up. A positive elevator pitches down, since
-`Cmδe < 0`, so the group negates that command into `δe`. The inner loop's crossover sits near the
-short period's frequency, where `|24.5 Kp| ≈ 5 rad/s`, and each outer loop
-is slower by a factor of three to ten, the usual spacing that lets each be
-designed as if the loop inside it were ideal. The altitude loop closes
-through `ḣ ≈ V γ`, so one metre of error asks for 0.01 rad of pitch and
-the loop's bandwidth is about 0.5 rad/s.
+`Cmδe < 0`, so the group negates that command into `δe`.
+
+With the actuators' lags and the airspeed loop in place, the pitch-rate loop crosses
+over at 10.1 rad/s, where `24.5 Kp ≈ 10 rad/s`, the attitude loop at 1.5 rad/s and
+the altitude loop at 0.54 rad/s. Each loop is slower than the one inside it by a
+factor of about three to seven, the usual spacing that lets each be designed as if
+the loop inside it were ideal. The altitude loop closes through `ḣ ≈ V γ`, so one
+metre of error asks for 0.01 rad of pitch. The cascade's slow oscillation has a
+period of 6.5 s and a damping of 0.45.
+
+The spacing is what the pitch-rate gains buy. At `Kp = 0.2` and `Ki = 0.4` that loop
+crosses over at 1.1 rad/s, as the attitude loop around it does. The damping falls to 0.19, and
+the 50 m step loses 2.4 m of altitude on its way up. The price of the faster
+loop is twice the noise on the elevator command. In steady flight the command
+changes by up to 0.0063 rad between two ticks, where the actuator's rate limit
+passes 0.005, and the limiter clips 5 ticks in 9001.
 
 Each outer PID's `saturation` is wired from the PID inside it. The attitude
 loop reads the rate loop's `saturated` code and the altitude loop the
@@ -304,11 +332,11 @@ the flag `engaged`, and the two commands it publishes as `δe` and `δt`.
 
 The chain works across the three rates. On the 50 m step the attitude loop
 never reaches its limits. With those limits cut to ±0.05 rad/s it stays
-limited for 1.76 s at the three rates, and for 1.92 s with every loop, the
+limited for 0.84 s at the three rates, and for 0.94 s with every loop, the
 IMU and the INS at 50 Hz and the air data still at 10 Hz, and nothing winds
-or stalls. With no hold it stays limited for 2.14 s. The figure counts the
+or stalls. With no hold it stays limited for 1.00 s. The figure counts the
 samples on the limit, and the sensors' noise knocks the command off the
-limit and back. With every noise off the three read 2.20, 2.24 and 2.98 s.
+limit and back. With every noise off the three read 1.30, 1.34 and 1.54 s.
 
 `cascade(standby = true)` gives each PID the ports `engaged` and `v`, the tracking
 reference of `pid_anti_windup.md` section 11, so that a cascade not in
@@ -326,7 +354,8 @@ the plant's trim pitch angle beside its level state and the root inputs at
 the trim references, 1000 m and 50 m/s, and seeds the stores of three of
 the four PIDs through `at` and `set(s = …)`. A `DiscretePID`'s store
 is `(u_int, yf)`, the integral term and the derivative filter's state, both
-zero by default. At trim every loop's error is
+zero by default, and the seeds name `u_int` alone. With `Kd = 0` the filter never
+reaches the output. At trim every loop's error is
 zero: `h_ref = h`, the attitude reference is the altitude loop's output,
 which equals `θ`, the rate reference is the attitude loop's output, which
 equals `q = 0`, and `V_ref = V`. With `b = 1` and `Kd = 0` the law
@@ -337,13 +366,9 @@ airspeed loop's at `δt`; the attitude loop commands a pitch rate, zero at
 trim, and keeps its default. Without the
 seeds the rate loop would command zero elevator, the actuator would slew
 away from the trim and the integrators would wind until they found it
-again, a transient of many seconds. `yf` is set to its fixed point, the
-measurement each PID reads, 1000 for the altitude loop, 0 for the rate
-loop and 50 for the airspeed loop; with `Kd = 0` it never reaches the
-output, and the seed only spares the filter the start-up jump that
-`pid_anti_windup.md` section 9 lists. A store overlay merges onto `s_init`
-([§14.3][s14-3]), and `cruise` names both of its fields, `u_int` and `yf`. The loop then starts at rest at the trim: with the noise off
-the altitude drifts by less than 3e-10 m over 60 s. `hand_flown(solution)`
+again, a transient of many seconds. A store overlay merges onto `s_init`
+([§14.3][s14-3]), so the field a seed does not name keeps its default. The loop then
+starts at rest at the trim: with the noise off the altitude does not move in 60 s. `hand_flown(solution)`
 is `piloted`'s, `cruise`'s with the pilot's commands at the trim and
 `engage` false.
 
@@ -378,30 +403,31 @@ nominal time. A staged batch applies at the start of the next step, and a
 discrete component reads it at its next tick.
 
 Under `autopilot`, a 50 m step in the altitude reference, written in the
-initial condition, is within 1 m by 24.3 s and peaks at 1050.06 m. The
-airspeed strays from 50 m/s by up to 3.92 m/s, at 3.73 s. After 75 s the
-altitude stays within 0.080 m of the reference and the airspeed within
-0.024 m/s.
+initial condition, is within 1 m by 25.8 s and peaks at 1050.06 m, and the
+altitude never falls on its way. The airspeed strays from 50 m/s by up to
+3.44 m/s, at 3.2 s. After 75 s the altitude stays within 0.073 m of the reference
+and the airspeed within 0.022 m/s.
 
 Under `piloted` the pilot holds the trim, pulls the elevator 0.02 rad
 over `[5, 7)` s and engages the autopilot at 30 s. By hand the altitude
 runs between 988.0 and 1016.7 m. Meanwhile the standby cascade stays
-within 0.0048 rad of the pilot's elevator over `[8, 30)` s, and within
+within 0.0096 rad of the pilot's elevator over `[8, 30)` s, and within
 0.0255 of the throttle over `[5, 30)` s, whose loop ticks at 10 Hz and
 reads the airspeed's noise through its `Kp`. At
 30.2 s, when the latch engages the cascade, the selected elevator command
-jumps by 0.00063 rad and the throttle command by 0.0106, which its rate
+jumps by 0.00126 rad and the throttle command by 0.0106, which its rate
 limiter passes in five ticks of 0.0025. Behind its actuator the elevator
-moves by 3.1e-5 rad in the 2.5 ms after the switch. For scale, the
+moves by 6.1e-5 rad in the 2.5 ms after the switch. For scale, the
 elevator command's largest change between two of its ticks
-over `[80, 90)` s is 0.0024 rad. The autopilot then
-recaptures 1000 m and holds it within 0.060 m over `[80, 90)` s.
+over `[80, 90)` s is 0.0047 rad. The autopilot then
+recaptures 1000 m and holds it within 0.050 m over `[80, 90)` s.
 
-The testset pins the eigenvalues, the DC gain, the refusal and the step of
-the pitch hold. Under `autopilot` it pins the rest at the trim, that no
+The testset pins the eigenvalues, the DC gain, the refusals, the margins and the
+step of the pitch hold, its agreement with the loops closed by hand, and its
+departure from the continuous loop at the three base ticks. Under `autopilot` it pins the rest at the trim, that no
 model from there on holds an anchor, the schedule's multipliers in each
 of them, the three rates as the log shows them, the hold after 75 s, the
-peak, the airspeed excursion, each sensor's grid and noise, and that the
+peak, that the climb loses no altitude, the airspeed excursion, each sensor's grid and noise, and that the
 five noises are pairwise uncorrelated. With the noise off, each model's
 measurements equal the plant's outputs at their sensors' ticks. Under
 `piloted` it pins that the tracking wires add no feedthrough edge into a
@@ -421,8 +447,7 @@ root inputs are `h_ref`, `V_ref`, `δe_pilot`, `δt_pilot` and `mode`, a
 `manual(solution)` is its initial condition, `cruise`'s with the pilot's
 commands at the trim and the mode `MANUAL`. The tracker carries `x_trim`,
 `u_trim` and `z_trim` as parameters, so its integral state is zero at
-trim. With the noise off the altitude drifts by less than 1e-8 m over 60 s
-under each mode. The rest of this section is about this model.
+trim. With the noise off the altitude does not move in 60 s under any mode. The rest of this section is about this model.
 
 **The LQR tracker**, `tracker`. A `DiscreteLQRTracker` over the full state
 `x = (V, γ, θ, q, h)` commanding both controls, with the command vector
@@ -505,30 +530,32 @@ five controllers act at one tick, and a mode staged at 30 s acts at
 A handover between the two controllers is bumpless in steady flight. On
 the 50 m step with the cascade in command, the standby tracker peaks
 0.527 rad off the elevator command right after the step, which moves its
-own law in one tick, and is back under 0.1 rad 50 ms after the step. It then stays
-within 0.033 rad over `[5.5, 60)` s and 0.011 rad over `[15, 60)` s, and
-within 0.017 of the throttle. With the tracker in command, the standby
-cascade's pitch-rate loop stays within 0.010 rad of the elevator command
+own law in one tick, and is back under 0.1 rad 50 ms after the step. The cascade
+answers the step at the altitude loop's next tick, 0.1 s after it. Its command then
+leaves the tracker's by 0.18 rad, back under 0.1 rad 20 ms later. The tracker then
+stays within 0.029 rad over `[5.5, 60)` s and 0.0083 rad over `[15, 60)` s, and
+within 0.014 of the throttle. With the tracker in command, the standby
+cascade's pitch-rate loop stays within 0.0082 rad of the elevator command
 over `[15, 60)` s and its airspeed loop within 0.015 of the throttle. At a
 handover to the tracker at 60 s, in steady flight, the elevator command
-jumps by 0.0036 rad, and behind its actuator the elevator changes by at
-most 2.3e-4 rad between two snapshots in the tenth of a second that
-follows. Back to the cascade the command jumps by 0.0028 rad. For scale, in steady flight the tracker's own command moves by
+jumps by 0.0041 rad, and behind its actuator the elevator changes by at
+most 2.4e-4 rad between two snapshots in the tenth of a second that
+follows. Back to the cascade the command jumps by 0.0042 rad. For scale, in steady flight the tracker's own command moves by
 up to 0.010 rad from one snapshot to the next, against the cascade's
-0.0024, and the surface by 4.4e-4 against 1.3e-4. The tracker multiplies
+0.0050, and the surface by 4.4e-4 against 2.7e-4. The tracker multiplies
 each measurement by its entry of `K_fbk` 200 times a second, with no
 filter and no estimator before the gains, so the sensors' noise reaches
 the elevator command.
 
 In the middle of the climb, at 10 s, the handover to the tracker jumps the
-elevator command by 0.0137 rad and the throttle command by 0.018, and the
-surface changes by at most 6.8e-4 rad between two snapshots. Back to the cascade there the elevator command
-jumps by 2.7e-4 rad and the throttle by 0.018. During the pull-up itself,
-at 7 s, the jumps are 0.028 rad into the tracker and 0.004 rad back to the
+elevator command by 0.0063 rad and the throttle command by 0.016, and the
+surface changes by at most 3.2e-4 rad between two snapshots. Back to the cascade there the elevator command
+jumps by 0.0028 rad and the throttle by 0.018. During the pull-up itself,
+at 7 s, the jumps are 0.021 rad into the tracker and 0.007 rad back to the
 cascade. A standby controller matches the value of the command in force
 and not its slope. After a handover in a climb the command therefore moves
-on at the new law's pace, about 0.026 rad in the tenth of a second after
-the tour's handover at 65.2 s, where the tick's jump is 0.0026 rad. A
+on at the new law's pace, about 0.013 rad in the tenth of a second after
+the tour's handover at 65.2 s, where the tick's jump is 0.0043 rad. A
 hand-back to the pilot jumps by the gap between the controller's command
 and the pilot's, which is the pilot's to close.
 
@@ -536,16 +563,16 @@ and the pilot's, which is the pilot's to close.
 are root inputs, so the scenario belongs to the run. The testset flies two
 of them. In the first the mode goes in the initial condition, and the
 altitude reference steps to 1050 m at 5 s. The cascade peaks at 1050.06 m
-and is within 1 m from 24.4 s after the step. The tracker peaks at
+and is within 1 m from 25.4 s after the step. The tracker peaks at
 1052.64 m and is within 1 m from 31.1 s after it. At the step both of the
 tracker's commands meet their limits. The elevator command sits at −0.5 rad,
 where the law asks for −0.88, and the throttle reaches 1, as the cascade's
 does. The two climbs are therefore flown with the limits in play, and the
 eigenvalues above describe the loop only inside them. During the climb the
-airspeed strays from 50 m/s by up to 3.90 m/s under the cascade and by
+airspeed strays from 50 m/s by up to 3.45 m/s under the cascade and by
 1.32 m/s under the tracker, which commands both controls from both errors.
-After 75 s the altitude stays within 0.080 m of the reference under the
-cascade and 0.051 m under the tracker, and the airspeed within 0.024 and
+After 75 s the altitude stays within 0.073 m of the reference under the
+cascade and 0.051 m under the tracker, and the airspeed within 0.022 and
 0.008 m/s.
 
 The second is a tour. The pilot pulls the elevator over `[5, 7)` s as
@@ -553,9 +580,9 @@ under `piloted`, the cascade takes command at 30 s, the reference steps to
 1050 m at 60 s, the tracker takes command at 65 s in the middle of the
 climb, the cascade at 120 s, the tracker at 150 s and the pilot at 180 s.
 The latch moves at 30.2, 65.2, 120.2, 150.2 and 180.2 s. Between the two
-controllers the elevator command jumps by 0.0026, 0.0027 and 0.0058 rad,
-and the throttle command most at 65.2 s, by 0.020. Behind its actuator the
-elevator changes by at most 6.4e-4 rad between two snapshots in the tenth
+controllers the elevator command jumps by 0.0043, 0.0050 and 0.0058 rad,
+and the throttle command most at 65.2 s, by 0.019. Behind its actuator the
+elevator changes by at most 2.5e-4 rad between two snapshots in the tenth
 of a second after a handover.
 
 The testset pins the gains, their independence of the taps' order and the
@@ -579,10 +606,10 @@ by 0.15 m every 0.1 s, one write per tick of the altitude loop. That is a
 sink rate of 1.5 m/s at 50 m/s, a glide angle of
 `sin γ = −1.5 / 50 = −0.03`. The reference is a root input, so the run
 stages the descent and the model carries no ramp. The cascade follows the
-descending reference within 0.26 m from 160 s to the last second, and the
-airspeed stays between 49.969 and 50.029 m/s over the same span. No loop
+descending reference within 0.23 m from 160 s to the last second, and the
+airspeed stays between 49.970 and 50.024 m/s over the same span. No loop
 saturates. There is no flare: the aircraft meets the ground at
-`γ = −0.0303`, after 726.6 s.
+`γ = −0.0301`, after 726.6 s.
 
 The ground is a `GroundContact` leaf wired from the vehicle's altitude,
 which `piloted` exports as the face `h`. Its

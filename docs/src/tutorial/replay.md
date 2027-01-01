@@ -9,7 +9,7 @@ This chapter adds nothing to the model. It works on the flight of
 checkpoint. The trace replays the whole flight on a fresh simulation, bit for
 bit, touchdown included. A checkpoint taken at the top of the descent starts a
 second, steeper approach, which touches down at 559.97 s where the first did
-at 726.65 s.
+at 726.64 s.
 
 ## Where the chapter starts
 
@@ -88,7 +88,7 @@ recording = trace(flight)
  writers = recording.schemas)
 ```
 
-The trace opens at 0 s and ends at 726.65 s, the instant of the touchdown. It
+The trace opens at 0 s and ends at 726.64 s, the instant of the touchdown. It
 holds 6670 records, the three writes of the flight by hand and the 6667 of the
 descent. All of them came from one writer, the one behind `stage!`, which may
 write any of the five root inputs.

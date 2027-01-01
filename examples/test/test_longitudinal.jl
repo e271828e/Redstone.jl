@@ -33,25 +33,47 @@ reference_flight(solution, flight) = fly_open_loop(solution; h_max = 1//100, lan
 airspeed_gap(flight, reference) =
     maximum(t -> abs(flight(t).V - reference(t).V), flight.t)
 
-# Chapter 4's loop at the trim, on either tier, its integral term holding the trim elevator, negated:
-# the continuous PID's state or the discrete one's store. The reference starts `θ_step` above the trim.
-function pitch_hold_at_trim(solution; discrete = false, θ_step = 0.0)
-    sim = Simulation(pitch_hold(; discrete); h_max = 1//200)
+# Chapter 4's loop at the trim, on either tier, the pitch-rate loop's integral term holding the trim
+# elevator, negated: the continuous PID's state or the discrete one's store. The discrete loop ticks
+# at `Δt_base`. The reference starts `θ_step` above the trim.
+function pitch_hold_at_trim(solution; discrete = false, θ_step = 0.0, Δt_base = 1//50)
+    sim = Simulation(pitch_hold(; discrete); h_max = 1//200, (discrete ? (; Δt_base) : (;))...)
     integral = discrete ? set(s = (u_int = -solution.δe,)) : set(x = (u_int = -solution.δe,))
     init!(sim, combine(set(u = (θ_ref = solution.θ + θ_step, δt = solution.δt)),
-                       at("plant", set(x = (θ = solution.θ,))), at("θ_ctl", integral)))
+                       at("plant", set(x = (θ = solution.θ,))), at("q_ctl", integral)))
     sim
 end
 
-# Chapter 4's tap set on the pitch hold: the plant's states but the altitude, the controller's
-# integral term `u_int`, the reference in and the pitch angle out.
-pitch_hold_taps() = taps(x = (; get_state("plant", (:V, :γ, :θ, :q))..., u_int = get_state("θ_ctl", :u_int)),
+# Chapter 4's tap set on the pitch hold: the two controllers' integral terms, outermost first, and the
+# plant's states but the altitude, the reference in and the pitch angle out.
+pitch_hold_taps() = taps(x = (; θ_int = get_state("θ_ctl", :u_int), q_int = get_state("q_ctl", :u_int),
+                              get_state("plant", (:V, :γ, :θ, :q))...),
                          u = (θ_ref = get_input("", :θ_ref),), y = (θ = get_output("plant", :θ),))
 
-# Chapter 4's hand-built loop: the aircraft's `A` and `b` from the negated elevator to its states
-# `(V, γ, θ, q)`, the row `c` that reads `θ`, and the gains of `pitch_hold`.
-pitch_loop_parts(linearization) = (A = linearization.A[1:4, 1:4], b = -linearization.B[1:4, 1], c = [0 0 1 0],
-                                   Kp = 2.0, Ki = 1.0)
+# Chapter 4's two formulas on `(A, B, C, D)` models, of Stevens, Lewis and Johnson, section 3.9:
+# `first` driving `second`, whose `D` is zero, and the unity feedback around such a chain.
+chain(first, second) = (A = [first.A zeros(size(first.A, 1), size(second.A, 1)); second.B * first.C second.A],
+                        B = [first.B; second.B * first.D], C = [zeros(1, size(first.A, 1)) second.C])
+close_loop(loop) = (A = loop.A - loop.B * loop.C, B = loop.B)
+pi_controller(; Kp, Ki) = (A = [0.0;;], B = [Ki;;], C = [1.0;;], D = [Kp;;])
+
+# Chapter 4's loops built by hand with the gains of `pitch_hold`, each cut at its error: the pitch-rate
+# loop on the aircraft's states `(V, γ, θ, q)`, and the attitude loop around the closed pitch-rate loop.
+function pitch_loops_by_hand(linearization)
+    aircraft = (A = linearization.A[1:4, 1:4], B = -linearization.B[1:4, 1:1])
+    rate = chain(pi_controller(Kp = 0.4, Ki = 1.2), (; aircraft..., C = [0 0 0 1]))
+    attitude = chain(pi_controller(Kp = 2.0, Ki = 0.5), (; close_loop(rate)..., C = [0 0 0 1 0]))
+    (; aircraft, rate, attitude)
+end
+
+# The crossover frequency, the phase margin in degrees and the phase's range of a loop cut open, on the
+# page's grid.
+function margins(loop)
+    ω = exp10.(range(-2, 2; length = 40001))
+    L = [(loop.C * ((im * w * I - loop.A) \ loop.B))[1] for w in ω]
+    k = findfirst(l -> abs(l) < 1, L)
+    (ω_c = ω[k], phase_margin = 180 + rad2deg(angle(L[k])), phases = extrema(rad2deg ∘ angle, L))
+end
 
 # The deployment of chapters 5 to 8: the plant's step at 2.5 ms and the base tick at 5 ms. The
 # models state no seconds, so the base tick sets every rate: without it the deployment is refused.
@@ -334,73 +356,77 @@ end
 
 _test_longitudinal_pitch_hold(solution, linearization) = @testset "chapter 4: the pitch hold on both tiers agrees with the loop built by hand (§6.3, §14.10)" begin
     @testset "chapter 4: the continuous pitch hold linearizes with unit DC gain, the discrete one refuses (§14.10, D-272)" begin
-        loop_taps = taps(x = (; get_state("plant", (:V, :γ, :θ, :q))..., u_int = get_state("θ_ctl", :u_int)),
-                         u = (θ_ref = get_input("", :θ_ref),), y = (θ = get_output("plant", :θ),))
-        closed = linearize(pitch_hold_at_trim(solution), loop_taps)
-        # The probe's eigenvalues: -2.047 ± 8.064im, -1.392, -0.642 and -0.052.
+        closed = linearize(pitch_hold_at_trim(solution), pitch_hold_taps())
+        # The probe's eigenvalues: -6.898 ± 4.810im, -0.927 ± 0.982im, -0.279 and -0.053.
         λs = eigvals(closed.A)
         @test all(λ -> real(λ) < 0, λs)
-        @test maximum(imag, λs) ≈ 8.063682350858338 atol = 1e-6
-        @test maximum(real, λs) ≈ -0.051555431912159534 atol = 1e-6
+        @test maximum(imag, λs) ≈ 4.80975588051269 atol = 1e-6
+        @test maximum(real, λs) ≈ -0.05326637864386656 atol = 1e-6
         @test (closed.D - closed.C * (closed.A \ closed.B))[1] ≈ 1 atol = 1e-9
         refusal = try
-            linearize(pitch_hold_at_trim(solution; discrete = true), loop_taps)
+            linearize(pitch_hold_at_trim(solution; discrete = true), pitch_hold_taps())
             nothing
         catch err
             err
         end
-        # The discrete tier holds the controller's store and the reference it reads: one refusal for
-        # each tap.
+        # The discrete tier holds the two controllers' stores and the reference the outer one reads:
+        # one refusal for each tap.
         @test refusal isa DiagnosticError
         @test all(d -> d isa TapResolution, diagnostics(refusal))
-        @test Set((d.reason, d.tap) for d in diagnostics(refusal)) == Set([(:discrete_state, :x), (:unseedable, :u)])
+        @test sort([(d.reason, d.tap) for d in diagnostics(refusal)]) ==
+              [(:discrete_state, :x), (:discrete_state, :x), (:unseedable, :u)]
     end
 
-    @testset "chapter 4: the discrete pitch hold at 50 Hz follows the continuous one through a step (§6.3)" begin
-        θs = map((false, true)) do discrete
-            sim = pitch_hold_at_trim(solution; discrete, θ_step = 0.05)
-            run!(sim; t_end = 9.0)
-            logged_signal(sim, "plant", :θ)
-        end
-        # The probe's peaks: 0.07991 continuous and 0.08200 discrete; the largest gap 0.00211.
-        @test maximum(θs[1]) ≈ 0.0799086028202168 atol = 1e-4
-        @test maximum(θs[2]) ≈ 0.08199667463210653 atol = 1e-4
-        @test maximum(abs, θs[1] .- θs[2]) <= 0.003
-    end
-
-    @testset "chapter 4: the pitch hold rests at the trim, and its linearization equals the loop assembled by hand from the aircraft's A and B and the gains (§14.10)" begin
+    @testset "chapter 4: the pitch hold rests at the trim, and its linearization equals the two loops closed by hand on the aircraft's A and B (§14.10)" begin
         closed = linearize(pitch_hold_at_trim(solution), pitch_hold_taps())
-        # The probe's largest derivative at rest: 4.6e-12.
+        # The probe's largest derivative at rest: 9.1e-16.
         @test maximum(abs, closed.ẋ₀) <= 1e-10
-        (; A, b, c, Kp, Ki) = pitch_loop_parts(linearization)
-        # The probe's differences: 0.0 and 0.0.
-        @test maximum(abs, [A - Kp * b * c b; -Ki * c 0] - closed.A) <= 1e-12
-        @test maximum(abs, [Kp * b; Ki] - closed.B) <= 1e-12
-        # The probe's short period: ωn = 8.3195 rad/s, ζ = 0.24609.
-        pair = only(filter(λ -> imag(λ) > 0, eigvals(closed.A)))
-        @test abs(pair) ≈ 8.319539450436528 atol = 1e-6
-        @test -real(pair) / abs(pair) ≈ 0.24609291251039345 atol = 1e-6
+        (; rate, attitude) = pitch_loops_by_hand(linearization)
+        by_hand = close_loop(attitude)
+        # The probe's differences: 3.6e-15 and 0.0.
+        @test maximum(abs, by_hand.A - closed.A) <= 1e-12
+        @test maximum(abs, by_hand.B - closed.B) <= 1e-12
+        # The short period, which the pitch-rate loop damps: the probe's ωn = 8.185 rad/s and ζ = 0.908
+        # with that loop closed, and 8.409 rad/s and 0.820 with both, against 5.433 rad/s and 0.566.
+        for (A, ωn, ζ) in ((close_loop(rate).A, 8.185255374214618, 0.9078255799915479),
+                           (closed.A, 8.409187672031873, 0.8202784520185401))
+            λs = eigvals(A)
+            short_period = λs[argmax(imag.(λs))]
+            @test abs(short_period) ≈ ωn atol = 1e-6
+            @test -real(short_period) / abs(short_period) ≈ ζ atol = 1e-6
+        end
     end
 
-    @testset "chapter 4: the loop through the elevator crosses over at 7.38 rad/s with 38.7° of phase margin, a delay margin of 92 ms and a phase that never reaches -180° (§14.10)" begin
-        (; A, b, c, Kp, Ki) = pitch_loop_parts(linearization)
-        loop_transfer(s) = (Kp + Ki / s) * (c * ((s * I - A) \ b))[1]
-        ω = exp10.(range(-1, 2; length = 30001))
-        ω_c = ω[findfirst(w -> abs(loop_transfer(im * w)) < 1, ω)]
-        phase_margin = 180 + rad2deg(angle(loop_transfer(im * ω_c)))
-        # The page's grid: 7.3824 rad/s, 38.748°, 0.09161 s; the phase within (-178.17°, -8.81°).
-        @test ω_c ≈ 7.382441258430449 atol = 1e-3
-        @test phase_margin ≈ 38.74763358217487 atol = 0.05
-        @test deg2rad(phase_margin) / ω_c ≈ 0.09160571140244415 atol = 1e-4
-        @test all(w -> -180 < rad2deg(angle(loop_transfer(im * w))) < 0, ω)
+    @testset "chapter 4: the pitch-rate loop crosses over at 11.1 rad/s with 98° of phase margin and the attitude loop at 1.5 rad/s with 65°, and neither phase reaches -180° (§14.10)" begin
+        (; rate, attitude) = pitch_loops_by_hand(linearization)
+        # The page's grid: 11.0637 rad/s and 98.436°, the phase within (-89.61°, 66.49°); 1.5244 rad/s
+        # and 65.441°, the phase within (-174.67°, -106.23°).
+        for (loop, ω_c, phase_margin) in ((rate, 11.063690037685937, 98.43552019823848),
+                                          (attitude, 1.5244037203174374, 65.44140922534432))
+            m = margins(loop)
+            @test m.ω_c ≈ ω_c atol = 1e-3
+            @test m.phase_margin ≈ phase_margin atol = 0.05
+            # `angle` wraps at ±180°, so a phase that passed -180° would show near 180°.
+            @test last(m.phases) < 90
+        end
     end
 
-    @testset "chapter 4: the discrete pitch hold takes its base tick from its one anchor, refuses its integral term as a state, and moves the elevator only at its 50 Hz ticks (§6.3, §9.2, §14.3)" begin
-        @test Redstone.Deployment(build(pitch_hold(discrete = true)); h_max = 1//200).Δt_base == 1//50
-        misplaced = combine(set(u = (θ_ref = solution.θ, δt = solution.δt)), at("plant", set(x = (θ = solution.θ,))),
-                            at("θ_ctl", set(x = (u_int = -solution.δe,))))
+    @testset "chapter 4: the discrete pitch hold declares no rate and is refused without a base tick, refuses its integral term as a state, and moves the elevator only at its 50 Hz ticks (§6.3, §9.2, §14.3)" begin
         refusal = try
-            init!(Simulation(pitch_hold(discrete = true); h_max = 1//200), misplaced)
+            Simulation(pitch_hold(discrete = true); h_max = 1//200)
+            nothing
+        catch err
+            err
+        end
+        @test refusal isa DiagnosticError
+        diagnostic = only(diagnostics(refusal))
+        @test diagnostic isa Redstone.DeploymentInvalid
+        @test (diagnostic.parameter, diagnostic.reason) == (:Δt_base, :unanchored)
+        @test length(diagnostic.paths) == 2
+        misplaced = combine(set(u = (θ_ref = solution.θ, δt = solution.δt)), at("plant", set(x = (θ = solution.θ,))),
+                            at("q_ctl", set(x = (u_int = -solution.δe,))))
+        refusal = try
+            init!(Simulation(pitch_hold(discrete = true); h_max = 1//200, Δt_base = 1//50), misplaced)
             nothing
         catch err
             err
@@ -415,32 +441,30 @@ _test_longitudinal_pitch_hold(solution, linearization) = @testset "chapter 4: th
         @test all(t -> on_grid(t, 50), changes)
     end
 
-    @testset "chapter 4: the continuous step peaks at 0.42 s, the tiers differ by 0.0021 rad at most, and a half-sample delay in the hand-built loop predicts the discrete peak (§6.3)" begin
-        θs = map((false, true)) do discrete
-            sim = pitch_hold_at_trim(solution; discrete, θ_step = 0.05)
+    @testset "chapter 4: the continuous step peaks at 2.24 s, 16% over, and the discrete loop departs from it by 0.0005 rad at a base tick of 20 ms, 0.0012 at 50 ms and 0.0027 at 100 ms (§6.3)" begin
+        function step_response(; keywords...)
+            sim = pitch_hold_at_trim(solution; θ_step = 0.05, keywords...)
             run!(sim; t_end = 9.0)
             logged_signal(sim, "plant", :θ)
         end
+        continuous = step_response()
+        @test maximum(continuous) ≈ 0.07784047744431728 atol = 1e-5
         # The logged boundaries sit every 5 ms from 0, so the peak's index gives its time.
-        @test (argmax(θs[1]) - 1) // 200 == 21//50
-        # The probe's largest gap: 0.0021135 rad.
-        @test maximum(abs, θs[1] .- θs[2]) ≈ 0.002113480986360508 atol = 1e-5
-        # The continuous loop with a first-order Padé of half the 20 ms sample in the elevator path.
-        (; A, b, c, Kp, Ki) = pitch_loop_parts(linearization)
-        τ = 1 / 100
-        A_delay = [A + Kp * b * c -b 2b; -Ki * c 0 0; -2Kp / τ * c 2 / τ -2 / τ]
-        B_delay = [-Kp * b; Ki; 2Kp / τ]
-        C_delay = [c 0 0]
-        step_delay(t) = 0.05 * (C_delay * (A_delay \ ((exp(A_delay * t) - I) * B_delay)))[1]
-        # The probe's peaks: 0.0820504 delayed against 0.0819967 discrete.
-        @test abs(solution.θ + maximum(step_delay, 0:0.001:9) - maximum(θs[2])) <= 1e-4
+        @test (argmax(continuous) - 1) // 200 == 56//25
+        # The probe's peaks, 0.077906, 0.077990 and 0.078086 rad, and its largest gaps.
+        for (Δt_base, peak, gap) in ((1//50, 0.07790619771825448, 4.6600e-4), (1//20, 0.07798996014932223, 1.21973e-3),
+                                     (1//10, 0.07808610100486407, 2.67161e-3))
+            discrete = step_response(; discrete = true, Δt_base)
+            @test maximum(discrete) ≈ peak atol = 1e-5
+            @test maximum(abs, discrete .- continuous) ≈ gap rtol = 0.01
+        end
     end
 end
 
 _test_longitudinal_autopilot(solution, linearization) = @testset "chapter 5: the autopilot and its sensing run at their rates and hold the altitude step (§6.3, §7.3, §13.7)" begin
     @testset "chapter 5: the autopilot rests at the trim (§14.5)" begin
         resting = fly_autopilot(solution; h_step = 0.0, noise_psd = quiet, t_end = 60.0)
-        # The probe's largest drift: 2.4e-10 m, 4.0e-11 m/s and 3.7e-12 rad.
+        # The probe's largest drift: none, in any of the three.
         @test all(h -> abs(h - 1000) <= 1e-6, logged_signal(resting, "plant", :h))
         @test all(V -> abs(V - 50) <= 1e-6, logged_signal(resting, "plant", :V))
         @test all(θ -> abs(θ - solution.θ) <= 1e-6, logged_signal(resting, "plant", :θ))
@@ -526,14 +550,14 @@ _test_longitudinal_autopilot(solution, linearization) = @testset "chapter 5: the
     end
 
     @testset "chapter 5: the autopilot holds the altitude step (§13.7)" begin
-        # The probe's figures after 75 s: 0.0795 m and 0.0235 m/s; its peak 1050.063; its largest
-        # airspeed excursion over the climb 3.9244 m/s.
+        # The probe's figures after 75 s: 0.0722 m and 0.0212 m/s; its peak 1050.056; its largest
+        # airspeed excursion over the climb 3.4427 m/s.
         @test termination(climb).source isa EndTimeReached
         late = logged_times(climb) .>= 75
         @test all(h -> abs(h - 1050) <= 0.12, logged_signal(climb, "plant", :h)[late])
         @test all(V -> abs(V - 50) <= 0.035, logged_signal(climb, "plant", :V)[late])
         @test maximum(logged_signal(climb, "plant", :h)) < 1050.2
-        @test maximum(abs, logged_signal(climb, "plant", :V) .- 50) ≈ 3.9244 atol = 0.02
+        @test maximum(abs, logged_signal(climb, "plant", :V) .- 50) ≈ 3.4427 atol = 0.02
     end
 
     @testset "chapter 5: each sensor samples and holds at its rate, each noise of its declared density and its own seed (§3.2, §7.3)" begin
@@ -577,12 +601,15 @@ _test_longitudinal_autopilot(solution, linearization) = @testset "chapter 5: the
         @test length(diagnostic.paths) == 16
     end
 
-    @testset "chapter 5: the climb peaks at 1050.06 m and stays within 1 m of the reference from 24.3 s on, and the altitude's noise reads 0.132 m per sample at the air data's ticks (§7.3, §13.7)" begin
+    @testset "chapter 5: the climb loses no altitude on its way, peaks at 1050.06 m and stays within 1 m of the reference from 25.8 s on, and the altitude's noise reads 0.132 m per sample at the air data's ticks (§7.3, §13.7)" begin
         times = logged_times(climb)
         h = logged_signal(climb, "plant", :h)
-        # The probe's figures: a peak of 1050.0633 m, the last boundary off by 1 m at 24.3325 s.
-        @test maximum(h) ≈ 1050.0632791935348 atol = 0.005
-        @test times[findlast(hs -> abs(hs - 1050) > 1, h)] ≈ 24.3325 atol = 0.05
+        # The probe's figures: a peak of 1050.0559 m, the last boundary off by 1 m at 25.77 s.
+        @test maximum(h) ≈ 1050.0559 atol = 0.005
+        @test times[findlast(hs -> abs(hs - 1050) > 1, h)] ≈ 25.77 atol = 0.05
+        # The altitude never falls below its running peak on the way up. With the pitch-rate loop as
+        # slow as the attitude loop around it, at the gains 0.2 and 0.4, it falls by 2.41 m.
+        @test maximum((accumulate(max, h) .- h)[times .< 25]) <= 0.01
         # The page's figure, over the ticks after the first: 0.13218 m against the declared 0.13416.
         ticks = findall(on_grid.(times, 10))[2:end]
         noise = logged_signal(climb, "sensing/air_data/h_meas", "")[ticks] .- h[ticks]
@@ -625,13 +652,13 @@ _test_longitudinal_approach(solution) = @testset "chapters 6 to 8: a flight by h
     end
 
     @testset "chapter 6: the standby cascade tracks the pilot and the engage is bumpless (D-554)" begin
-        # The probe's standby gaps over [8, 30): 0.0048 on the elevator, and over [5, 30) 0.0255 on
+        # The probe's standby gaps over [8, 30): 0.0096 on the elevator, and over [5, 30) 0.0255 on
         # the throttle, whose loop ticks at 10 Hz and reads the airspeed's noise through `Kp`. The
         # latch publishes the engage staged at 30 s at its 30.2 s tick, where the switches and every
-        # controller read it, and the selected commands jump there by the standby's gap: 0.00063 on
+        # controller read it, and the selected commands jump there by the standby's gap: 0.00126 on
         # the elevator and 0.0106 on the throttle.
         δe_selected, δt_selected = logged_face(hand, "selection", :δe), logged_face(hand, "selection", :δt)
-        @test largest_gap(logged_face(hand, "cascade", :δe), δe_selected, hand, 8, 30) <= 0.008
+        @test largest_gap(logged_face(hand, "cascade", :δe), δe_selected, hand, 8, 30) <= 0.015
         @test largest_gap(logged_face(hand, "cascade", :δt), δt_selected, hand, 5, 30) <= 0.035
         # The standby outer loops track the measurements of the loops inside them. The probe's gaps
         # over [8, 30): 0.0093 between the altitude loop's command and the measured θ and 0.0227
@@ -663,18 +690,18 @@ _test_longitudinal_approach(solution) = @testset "chapters 6 to 8: a flight by h
         end
         @test abs(δe_selected[switch] - δe_selected[switch - 1]) <= 0.005
         @test abs(δt_selected[switch] - δt_selected[switch - 1]) <= 0.015
-        # The probe's two jumps, which the standby's `Tt` sets: 0.000628 and 0.010587.
-        @test abs(δe_selected[switch] - δe_selected[switch - 1]) ≈ 0.000628 atol = 5e-5
+        # The probe's two jumps, which the standby's `Tt` sets: 0.001255 and 0.010587.
+        @test abs(δe_selected[switch] - δe_selected[switch - 1]) ≈ 0.001255 atol = 1e-4
         @test abs(δt_selected[switch] - δt_selected[switch - 1]) ≈ 0.010587 atol = 2e-4
         # For scale, the selected elevator command's largest change between two logged boundaries
-        # once engaged and steady, over [80, 90): the probe's 0.00236, beside the jump's 0.00063.
+        # once engaged and steady, over [80, 90): the probe's 0.00471, beside the jump's 0.00126.
         steady = largest_jump(δe_selected, hand, 80, 90)
-        @test 0.0015 <= steady <= 0.0035
+        @test 0.003 <= steady <= 0.0065
         @test abs(δe_selected[switch] - δe_selected[switch - 1]) < steady
     end
 
     @testset "chapter 6: once engaged the autopilot recaptures the reference altitude (§13.7)" begin
-        # The probe's largest error over [80, 90): 0.060 m.
+        # The probe's largest error over [80, 90): 0.049 m.
         @test all(h -> abs(h - 1000) <= 0.12, logged_signal(hand, "plant", :h)[window(hand, 80, 90)])
     end
 
@@ -694,8 +721,8 @@ _test_longitudinal_approach(solution) = @testset "chapters 6 to 8: a flight by h
     @testset "chapter 7: the approach flies chapter 6's flight, then descends to a touchdown that stops the run (§2.3, §13.5, D-316)" begin
         @test by_hand_outputs == map(column -> column[1:length(by_hand_outputs.h)], plant_outputs(hand, "plant"))
         record = termination(flight)
-        # The probe's touchdown: 726.647 s, 6667 writes of the reference after the cruise.
-        @test record.t ≈ 726.6468115368581 atol = 1e-3
+        # The probe's touchdown: 726.640 s, 6667 writes of the reference after the cruise.
+        @test record.t ≈ 726.6396030513 atol = 1e-3
         @test n_writes == 6667
         @test record.source isa ModelRequestedStop
         @test record.source.path == "stop"
@@ -703,21 +730,21 @@ _test_longitudinal_approach(solution) = @testset "chapters 6 to 8: a flight by h
         @test record.source.reason == "touchdown"
         @test abs(state(flight, "vehicle/plant").h) <= 1e-6
         @test modes(flight, "gear").contact === true
-        # No flare: the aircraft meets the ground on the glide, the probe's γ = -0.030258 against
-        # -1.5 / 50, at the probe's 50.0034 m/s.
-        @test state(flight, "vehicle/plant").γ ≈ -0.0303 atol = 1e-3
+        # No flare: the aircraft meets the ground on the glide, the probe's γ = -0.030077 against
+        # -1.5 / 50, at the probe's 50.0051 m/s.
+        @test state(flight, "vehicle/plant").γ ≈ -0.0301 atol = 1e-3
         @test state(flight, "vehicle/plant").V ≈ 50.0 atol = 0.03
         # The localized event ends the run inside a step, not at its planned end: the probe's
-        # stop falls 0.72 of the way through step 290 659.
+        # stop falls 0.84 of the way through step 290 656.
         @test !isinteger(400 * record.t)
-        # The log keeps at most `log_max` boundaries between its two ends, so the 290 660 the flight
-        # publishes thin to 65 538.
-        @test length(logged_times(flight)) == 65538
+        # The log keeps at most `log_max` boundaries between its two ends, so the 290 657 the flight
+        # publishes thin to 65 537.
+        @test length(logged_times(flight)) == 65537
         @test logged_times(flight)[end] == record.t
         h_refs = series(flight, reads(h_ref = get_input("", "h_ref"))).h_ref
         # The last staged reference, read back: the probe's -0.04999999989 m, 1000 m less 6667 writes.
         @test h_refs[end] ≈ -0.05 atol = 1e-6
-        # The probe's largest tracking error over [160 s, the last second): 0.246 m.
+        # The probe's largest tracking error over [160 s, the last second): 0.218 m.
         descending = window(flight, 160, record.t - 1)
         @test maximum(abs, (logged_signal(flight, "vehicle/plant", :h) .- h_refs)[descending]) <= 0.35
     end
@@ -728,7 +755,7 @@ _test_longitudinal_approach(solution) = @testset "chapters 6 to 8: a flight by h
         recording = trace(flight)
         @test recording.header.state.t == 0.0
         @test length(recording.batches) == 3 + n_writes
-        # The last drain opens step 290 659, the one the touchdown cuts.
+        # The last drain opens step 290 656, the one the touchdown cuts.
         @test recording.last_drain == floor(400 * termination(flight).t) / 400
         @test recording.last_boundary == termination(flight).t
         @test recording.schemas == ["harness" => [:h_ref, :V_ref, :δe_pilot, :δt_pilot, :engage]]
@@ -750,8 +777,8 @@ _test_longitudinal_approach(solution) = @testset "chapters 6 to 8: a flight by h
         restore!(second, descent_top)
         descend!(second; sink_rate = 2.0)
         record = termination(second)
-        # The probe's second touchdown, at 2 m/s: 559.967 s.
-        @test record.t ≈ 559.9669062395417 atol = 1e-3
+        # The probe's second touchdown, at 2 m/s: 559.965 s.
+        @test record.t ≈ 559.9654076487 atol = 1e-3
         @test record.source.reason == "touchdown"
         @test abs(state(second, "vehicle/plant").h) <= 1e-6
         # Restored and flown at 1.5 m/s again, the first approach's touchdown, to the bit.
@@ -839,8 +866,7 @@ _test_longitudinal_tracker_design(solution, linearization) = @testset "chapter 9
     @testset "chapter 9: the model rests at the trim under each of the three modes (§14.5)" begin
         for mode in (MANUAL, CASCADE, TRACKER)
             resting = fly_modes(solution, linearization, mode; noise_psd = quiet, h_step = 0.0, t_end = 60.0)
-            # The probe's largest drifts: 9.2e-9 m by hand, 2.5e-10 m under the cascade, 2.1e-10 m
-            # under the tracker.
+            # The probe's largest drift: none, under any of the three.
             @test all(h -> abs(h - 1000) <= 1e-6, logged_signal(resting, "plant", :h))
             @test all(V -> abs(V - 50) <= 1e-6, logged_signal(resting, "plant", :V))
             @test all(θ -> abs(θ - solution.θ) <= 1e-6, logged_signal(resting, "plant", :θ))
@@ -859,7 +885,7 @@ _test_longitudinal_tracker_flights(solution, linearization) = @testset "chapter 
     by_cascade = fly_modes(solution, linearization, CASCADE)
     by_tracker = fly_modes(solution, linearization, TRACKER)
 
-    @testset "chapter 9: on the 50 m step the tracker holds the airspeed within 1.32 m/s where the cascade strays 3.90 m/s, peaks at 1052.64 m against 1050.06 m and settles within 1 m 31.1 s after the step against 24.4 s (§13.7)" begin
+    @testset "chapter 9: on the 50 m step the tracker holds the airspeed within 1.32 m/s where the cascade strays 3.45 m/s, peaks at 1052.64 m against 1050.06 m and settles within 1 m 31.1 s after the step against 25.4 s (§13.7)" begin
         for flown in (by_cascade, by_tracker)
             @test termination(flown).source isa EndTimeReached
         end
@@ -868,18 +894,18 @@ _test_longitudinal_tracker_flights(solution, linearization) = @testset "chapter 
         late = times .>= 75
         # The probe's figures: a peak of 1052.642 m, the last boundary off by 1 m at 36.128 s, late
         # errors of 0.0512 m and 0.0077 m/s, an airspeed excursion of 1.3210 m/s against the
-        # cascade's 3.8991 m/s.
+        # cascade's 3.4521 m/s.
         @test maximum(h) ≈ 1052.642 atol = 0.003
         @test times[findlast(hs -> abs(hs - 1050) > 1, h)] ≈ 36.128 atol = 0.05
         @test all(hs -> abs(hs - 1050) <= 0.09, h[late])
         @test all(Vs -> abs(Vs - 50) <= 0.01, V[late])
         @test maximum(abs, V .- 50) ≈ 1.3210 atol = 0.02
-        @test maximum(abs, logged_signal(by_cascade, "plant", :V) .- 50) ≈ 3.8991 atol = 0.02
-        # The cascade's climb on the same model: the probe's peak of 1050.0630 m and its last
-        # boundary off by 1 m at 29.37 s, 24.37 s after the step.
+        @test maximum(abs, logged_signal(by_cascade, "plant", :V) .- 50) ≈ 3.4521 atol = 0.02
+        # The cascade's climb on the same model: the probe's peak of 1050.0559 m and its last
+        # boundary off by 1 m at 30.415 s, 25.415 s after the step.
         h_cascade = logged_signal(by_cascade, "plant", :h)
-        @test maximum(h_cascade) ≈ 1050.0630 atol = 0.005
-        @test logged_times(by_cascade)[findlast(hs -> abs(hs - 1050) > 1, h_cascade)] ≈ 29.37 atol = 0.05
+        @test maximum(h_cascade) ≈ 1050.0559 atol = 0.005
+        @test logged_times(by_cascade)[findlast(hs -> abs(hs - 1050) > 1, h_cascade)] ≈ 30.415 atol = 0.05
     end
 
     @testset "chapter 9: the tracker's design is robust, so the 50 m step settles with 20 ms of command delay before the actuators, and with the tracker at the INS's multiplier (§6.3, §13.7)" begin
@@ -909,14 +935,18 @@ _test_longitudinal_tracker_flights(solution, linearization) = @testset "chapter 
     @testset "chapter 9: the controller not in command tracks the one that is (D-554)" begin
         # The standby tracker under the cascade: the step moves its own law at once, so its
         # elevator command leaves the selected one by 0.527 rad at 5.01 s, back under 0.1 by
-        # 5.05 s. Over [15, 60) the probe's gaps: 0.0112 on the elevator and 0.0172 on the throttle.
+        # 5.05 s. The cascade answers the step at the altitude loop's next tick, 5.1 s, where the
+        # selected command leaves the tracker's by 0.181 rad, back under 0.1 by 5.12 s. Over [15, 60)
+        # the probe's gaps: 0.0083 on the elevator and 0.0142 on the throttle.
         δe_tracker, δe_selected = logged_face(by_cascade, "tracker", :δe), logged_face(by_cascade, "selection", :δe)
         @test largest_gap(δe_tracker, δe_selected, by_cascade, 5, 5.05) > 0.4
-        @test largest_gap(δe_tracker, δe_selected, by_cascade, 5.06, 60) < 0.1
+        @test largest_gap(δe_tracker, δe_selected, by_cascade, 5.06, 5.09) < 0.1
+        @test largest_gap(δe_tracker, δe_selected, by_cascade, 5.09, 5.12) ≈ 0.181 atol = 0.01
+        @test largest_gap(δe_tracker, δe_selected, by_cascade, 5.12, 60) < 0.1
         @test largest_gap(δe_tracker, δe_selected, by_cascade, 15, 60) <= 0.017
         @test largest_gap(logged_face(by_cascade, "tracker", :δt), logged_face(by_cascade, "selection", :δt),
                           by_cascade, 15, 60) <= 0.026
-        # The standby cascade under the tracker, over [15, 60): the probe's 0.0108 and 0.0168 for the
+        # The standby cascade under the tracker, over [15, 60): the probe's 0.0082 and 0.0147 for the
         # pitch-rate and airspeed loops, 0.0078 and 0.0277 for the altitude and attitude loops against
         # the measurements they track.
         @test largest_gap(logged_face(by_tracker, "cascade", :δe), logged_face(by_tracker, "selection", :δe),
@@ -950,18 +980,18 @@ _test_longitudinal_tour(solution, linearization) = @testset "chapter 9: the mode
         times = logged_times(tour)
         jump(column, t) = (k = findfirst(==(t), times); abs(column[k] - column[k - 1]))
         δe_selected, δt_selected = logged_face(tour, "selection", :δe), logged_face(tour, "selection", :δt)
-        # The probe's jumps of the selected elevator and throttle commands: 2.57e-3 and 2.03e-2 to the
-        # tracker mid-climb at 65.2 s, 2.68e-3 and 8.16e-3 to the cascade at 120.2 s, 5.84e-3 and
-        # 8.36e-3 to the tracker at 150.2 s.
-        @test jump(δe_selected, 65.2) ≈ 2.566e-3 atol = 5e-4
-        @test jump(δt_selected, 65.2) ≈ 2.034e-2 atol = 2e-3
-        @test jump(δe_selected, 120.2) ≈ 2.681e-3 atol = 5e-4
-        @test jump(δe_selected, 150.2) ≈ 5.842e-3 atol = 5e-4
-        @test jump(δt_selected, 120.2) ≈ 8.155e-3 atol = 1e-3
-        @test jump(δt_selected, 150.2) ≈ 8.359e-3 atol = 1e-3
+        # The probe's jumps of the selected elevator and throttle commands: 4.34e-3 and 1.85e-2 to the
+        # tracker mid-climb at 65.2 s, 5.03e-3 and 8.16e-3 to the cascade at 120.2 s, 5.80e-3 and
+        # 8.35e-3 to the tracker at 150.2 s.
+        @test jump(δe_selected, 65.2) ≈ 4.341e-3 atol = 5e-4
+        @test jump(δt_selected, 65.2) ≈ 1.852e-2 atol = 2e-3
+        @test jump(δe_selected, 120.2) ≈ 5.028e-3 atol = 5e-4
+        @test jump(δe_selected, 150.2) ≈ 5.796e-3 atol = 5e-4
+        @test jump(δt_selected, 120.2) ≈ 8.160e-3 atol = 1e-3
+        @test jump(δt_selected, 150.2) ≈ 8.353e-3 atol = 1e-3
         # The engage at 30.2 s is chapter 6's, and the hand-back to the pilot at 180.2 s jumps to
-        # the pilot's commands at the trim: the probe's 6.28e-4 and 1.059e-2, 1.87e-3 and 4.19e-3.
-        @test jump(δe_selected, 30.2) ≈ 6.28e-4 atol = 5e-5
+        # the pilot's commands at the trim: the probe's 1.255e-3 and 1.059e-2, 1.87e-3 and 4.19e-3.
+        @test jump(δe_selected, 30.2) ≈ 1.255e-3 atol = 1e-4
         @test jump(δt_selected, 30.2) ≈ 1.059e-2 atol = 2e-4
         @test jump(δe_selected, 180.2) ≈ 1.871e-3 atol = 5e-4
         @test jump(δt_selected, 180.2) ≈ 4.193e-3 atol = 1e-3
@@ -972,23 +1002,23 @@ _test_longitudinal_tour(solution, linearization) = @testset "chapter 9: the mode
         # For scale, the selected elevator's largest change between two logged boundaries under the
         # tracker in steady flight, over [115, 120): the probe's 1.04e-2.
         @test jump(δe_selected, 150.2) < largest_jump(δe_selected, tour, 115, 120)
-        # Behind the actuator the elevator changes by at most 6.4e-4 rad between two logged
-        # boundaries over the 0.1 s after each handover, the probe's figure at 65.2 s.
+        # Behind the actuator the elevator changes by at most 2.5e-4 rad between two logged
+        # boundaries over the 0.1 s after each handover, the probe's figure at 150.2 s.
         δe_actuator = logged_face(tour, "actuators", :δe)
         for t in (65.2, 120.2, 150.2)
-            @test largest_jump(δe_actuator, tour, t - 0.001, t + 0.1) <= 1.0e-3
+            @test largest_jump(δe_actuator, tour, t - 0.001, t + 0.1) <= 4.0e-4
         end
     end
 
-    @testset "chapter 9: in steady flight the tracker's elevator command moves by up to 0.010 rad between logged boundaries against the cascade's 0.0024, and 0.00044 rad against 0.00013 behind the actuator (§7.3)" begin
+    @testset "chapter 9: in steady flight the tracker's elevator command moves by up to 0.010 rad between logged boundaries against the cascade's 0.0050, and 0.00044 rad against 0.00027 behind the actuator (§7.3)" begin
         # The tracker's state feedback reads every sensor at the IMU's rate. The probe's largest
-        # changes over [115, 120) under the tracker and over [145, 150) under the cascade: 1.035e-2
-        # and 2.443e-3 at the selected command, 4.36e-4 and 1.26e-4 at the actuator's output.
+        # changes over [115, 120) under the tracker and over [145, 150) under the cascade: 1.036e-2
+        # and 4.952e-3 at the selected command, 4.36e-4 and 2.69e-4 at the actuator's output.
         δe_selected, δe_actuator = logged_face(tour, "selection", :δe), logged_face(tour, "actuators", :δe)
         @test largest_jump(δe_selected, tour, 115, 120) ≈ 1.035e-2 atol = 1e-3
-        @test largest_jump(δe_selected, tour, 145, 150) ≈ 2.443e-3 atol = 3e-4
+        @test largest_jump(δe_selected, tour, 145, 150) ≈ 4.952e-3 atol = 3e-4
         @test largest_jump(δe_actuator, tour, 115, 120) ≈ 4.36e-4 atol = 1e-4
-        @test largest_jump(δe_actuator, tour, 145, 150) ≈ 1.26e-4 atol = 3e-5
+        @test largest_jump(δe_actuator, tour, 145, 150) ≈ 2.69e-4 atol = 3e-5
     end
 
     @testset "the approach's phase bodies allocate nothing (§9.8)" begin

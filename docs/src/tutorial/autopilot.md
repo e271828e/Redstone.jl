@@ -39,7 +39,7 @@ command.
 
 | Loop | Reads | Commands | `Kp`, `Ki` | Limits |
 |:---|:---|:---|:---|:---|
-| pitch rate | `q` | elevator, negated | 0.2, 0.4 | ±0.5 rad |
+| pitch rate | `q` | elevator, negated | 0.4, 1.2 | ±0.5 rad |
 | pitch attitude | `θ` | pitch rate | 2.0, 0.5 | ±0.5 rad/s |
 | altitude | `h` | pitch angle | 0.01, 0.001 | ±0.26 rad |
 | airspeed | `V` | throttle | 0.2, 0.05 | 0 to 1 |
@@ -187,7 +187,7 @@ function cascade()
     pid(; gains...) = DiscretePID(; gains..., Tt = 0.02)
     Group((; h_ctl = pid(Kp = 0.01, Ki = 0.001, u_min = -0.26, u_max = 0.26, saturation = AsPort()),
              θ_ctl = pid(Kp = 2.0, Ki = 0.5, u_min = -0.5, u_max = 0.5, saturation = AsPort()),
-             q_ctl = pid(Kp = 0.2, Ki = 0.4, u_min = -0.5, u_max = 0.5),
+             q_ctl = pid(Kp = 0.4, Ki = 1.2, u_min = -0.5, u_max = 0.5),
              V_ctl = pid(Kp = 0.2, Ki = 0.05, u_min = 0.0, u_max = 1.0),
              to_elevator = Fn{Float64}(-));
           input_wires = ("h_ref" => "h_ctl/r", "h_meas" => "h_ctl/y", "θ_meas" => "θ_ctl/y", "q_meas" => "q_ctl/y",
@@ -298,20 +298,16 @@ only if its integral term already holds what it must command. For the altitude
 loop that is the trim pitch angle, for the pitch-rate loop the trim elevator with
 its sign changed,
 and for the airspeed loop the trim throttle. The attitude loop commands a
-pitch rate, which is zero in level flight, and keeps its default. The entry
-`yf` is the state of a controller's derivative filter. Set to the value the
-controller measures, it spares the filter a jump at the start. These
-controllers have no derivative term, so the filter never reaches a command.
-The references are the altitude and the airspeed of the trim.
+pitch rate, which is zero in level flight, and keeps its default. The references are the altitude and the airspeed of the trim.
 
 ```@example autopilot
 import Redstone: at, combine
 
 cruise(solution) = combine(set(u = (h_ref = 1000.0, V_ref = 50.0)),
                            at("plant", set(x = (θ = solution.θ,))),
-                           at("cascade/h_ctl", set(s = (u_int = solution.θ, yf = 1000.0))),
-                           at("cascade/q_ctl", set(s = (u_int = -solution.δe, yf = 0.0))),
-                           at("cascade/V_ctl", set(s = (u_int = solution.δt, yf = 50.0))))
+                           at("cascade/h_ctl", set(s = (u_int = solution.θ,))),
+                           at("cascade/q_ctl", set(s = (u_int = -solution.δe,))),
+                           at("cascade/V_ctl", set(s = (u_int = solution.δt,))))
 ```
 
 If the condition is right, nothing moves. To see that, switch every noise off
@@ -374,9 +370,9 @@ late = climb.t .>= 75
 ```
 
 The altitude peaks at 1050.06 m and stays within 1 m of the reference from
-24.3 s on. The airspeed strays from 50 m/s by up to 3.9 m/s. After 75 s the
-altitude stays within 0.08 m of the reference and the airspeed within
-0.024 m/s. What is left is the sensors' noise.
+25.8 s on. The airspeed strays from 50 m/s by up to 3.4 m/s. After 75 s the
+altitude stays within 0.073 m of the reference and the airspeed within
+0.022 m/s. What is left is the sensors' noise.
 
 ## The sensors at work
 

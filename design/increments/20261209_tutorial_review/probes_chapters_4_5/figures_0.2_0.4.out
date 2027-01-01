@@ -1,0 +1,79 @@
+gains 0.2 0.4
+== chapter 5
+rest drift h V θ                              0  0  0
+climb peak                                    1050.063
+climb last_off                                24.3325
+climb after_step                              24.3325
+climb V_exc                                   3.924357
+climb at                                      3.7325
+climb late_h                                  0.07951026
+climb late_V                                  0.02351039
+climb backslide below the running peak, t<30  2.411331
+climb h_ctl samples limited (s)               0.9
+climb θ_ctl samples limited (s)               0
+climb q_ctl samples limited (s)               0
+climb V_ctl samples limited (s)               2.4
+largest tick change of δe cmd after 75 s      0.003115606
+limiter clips after 75 s (ticks, of)          0  9001
+largest |δe cmd| over the climb               0.08265507
+noise std q_meas                              0.00199818
+noise std θ_meas                              0.0005017698
+noise std γ_meas                              0.0005022591
+noise std h_meas                              0.1321847
+noise std V_meas                              0.02003897
+rms noise h_meas                              0.1321776
+== chapter 6
+h by hand                                     988.025  1016.735
+standby δe [8,30), δt [5,30)                  0.00479424  0.02552794
+outer gaps h_ctl-θ, θ_ctl-q [8,30)            0.009311938  0.02268467
+engage t, jump δe, δt                         30.2  -0.0006275291  0.01058675
+actuator change after the engage              -3.060495e-05
+largest change of selected δe [80,90)         0.002357465
+recapture error [80,90)                       0.05963544
+largest over 19 more alignments, δe h θ       0.00479424  0.009311938  0.02268467
+== chapters 7 and 8
+touchdown t, writes, last ref                 726.6468  6667  -0.05
+touchdown to the digit: 726.6468115369, within its step 0.725 of step 290659
+γ, V, h at the stop                           -0.03025796  50.0034  -1.950271e-10
+logged boundaries                             65538
+tracking error [160, end-1)                   0.2461922
+V range [160, end-1)                          49.96894  50.02864
+descent h_ctl limited samples                 0
+descent θ_ctl limited samples                 0
+descent q_ctl limited samples                 0
+descent V_ctl limited samples                 0
+second touchdown: 559.9669062395, 166.680 s before the first
+== chapter 9
+rest drift h under MANUAL                     0
+rest drift h under CASCADE                    0
+rest drift h under TRACKER                    0
+climb under the cascade                       (peak = 1050.0630463040648, last_off = 29.37, after_step = 24.37, V_exc = 3.899083746589767, at = 8.835, late_h = 0.07951857930743245, late_V = 0.023510100790623767)
+climb under the tracker                       (peak = 1052.6424400094904, last_off = 36.1275, after_step = 31.127499999999998, V_exc = 1.3209687266373535, at = 7.0575, late_h = 0.05116474995475073, late_V = 0.007706471939187054)
+standby tracker peak, t, back under 0.1 at    0.5268115  5.01  5.05
+largest gap [5,5.05) [5.06,60)                0.5268115  0.08341652
+standby tracker δe [5.5,60) [15,60)           0.03297881  0.01115296
+standby tracker δt [15,60)                    0.01723033
+standby cascade δe, δt [15,60)                0.0101103  0.01474313
+standby outer loops [15,60)                   0.007752291  0.02766307
+handovers: t, δe jump, δt jump, actuator's largest change over 0.1 s
+to tracker, 60 s, steady                      60.2  0.00356063  0.002682972  0.0002272741
+to cascade, 60 s, steady                      60.2  0.002802344  0.001668774  7.289742e-05
+to tracker, 10 s, climb                       10.2  0.0136619  0.01773676  0.0006767256
+to cascade, 10 s, climb                       10.2  0.0002698593  0.01825529  0.0002072512
+to tracker, 7 s, pull-up                      7.2  0.02784464  0.005461312  0.001080524
+to cascade, 7 s, pull-up                      7.2  0.004383118  0.006791246  5.755377e-05
+tour                                          30.2  0.0006275291  0.01058675  5.180687e-05
+tour                                          65.2  0.002565821  0.02034404  0.0006353914
+tour                                          120.2  0.002680729  0.00815517  0.0001010692
+tour                                          150.2  0.005842219  0.008359007  0.0002483864
+tour                                          180.2  0.001870585  0.004193264  0.0001260367
+δe cmd 65.2 to 65.3                           -0.02574056
+steady change cmd, tracker, cascade           0.01035377  0.002442744
+steady change actuator, tracker, cascade      0.0004362821  0.0001260725
+largest |h - ref| after 65 s, 30-60 s         0.5894786  0.6039711
+== variants
+limited ±0.05, three rates (noise, quiet)     1.84  2.44
+limited, loops 50 Hz, air data 10 Hz (noise, quiet)1.9  2.46
+limited, no hold (noise, quiet)               2.14  2.98
+air data 50 Hz, loops 10 Hz                   0.1693048  0.05085015  1050.141
+air data and loops 50 Hz                      0.05892948  0.01905094  1050.059

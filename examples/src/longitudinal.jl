@@ -131,24 +131,26 @@ longitudinal_taps() = taps(
 """
     pitch_hold(; discrete = false)
 
-Chapter 4's loop: the aircraft with one PID on its pitch angle commanding the
-elevator, under the root inputs `θ_ref` and `δt`. The controller `θ_ctl` reads
-`θ_ref` as its reference and the plant's `θ` as its measurement, with
-`Kp = 2.0` and `Ki = 1.0`. It commands nose up, and `to_elevator` negates that
-command into `δe`, since a positive elevator pitches down.
-It is the continuous `PID`, or with `discrete = true` the `DiscretePID` at
-50 Hz, the same law on the discrete tier. The integral term carries the
-elevator, so at trim it holds the trim elevator, negated: the state `x.u_int` of
-the `PID`, the store `s.u_int` of the `DiscretePID`. `longitudinal_aircraft.md`,
-section 4.
+Chapter 4's loop: the aircraft with a pitch-rate loop on the elevator and a
+pitch-attitude loop around it, under the root inputs `θ_ref` and `δt`. The
+controller `θ_ctl` holds the pitch angle `θ` at `θ_ref` by commanding a pitch
+rate, and `q_ctl` holds the pitch rate `q` at that command. Their gains are those
+of the cascade's two inner loops. `q_ctl` commands nose up, and `to_elevator`
+negates that command into `δe`, since a positive elevator pitches down.
+Both are continuous `PID`s, or with `discrete = true` `DiscretePID`s, the same
+laws on the discrete tier. The group declares no rates, so both discrete
+controllers tick at the deployment's `Δt_base`. The integral term of `q_ctl`
+carries the elevator, so at trim it holds the trim elevator, negated: the state
+`x.u_int` of the `PID`, the store `s.u_int` of the `DiscretePID`.
+`longitudinal_aircraft.md`, section 4.
 """
 function pitch_hold(; discrete = false)
-    gains = (Kp = 2.0, Ki = 1.0)
-    Group((; plant = Longitudinal(), θ_ctl = discrete ? DiscretePID(; gains...) : PID(; gains...),
+    pid(; gains...) = discrete ? DiscretePID(; gains...) : PID(; gains...)
+    Group((; plant = Longitudinal(), θ_ctl = pid(Kp = 2.0, Ki = 0.5), q_ctl = pid(Kp = 0.4, Ki = 1.2),
              to_elevator = Fn{Float64}(-));
           input_wires = ("θ_ref" => "θ_ctl/r", "δt" => "plant/δt"),
-          local_wires = ("plant/θ" => "θ_ctl/y", "θ_ctl/u" => "to_elevator/u", "to_elevator/y" => "plant/δe"),
-          sample_times = discrete ? (θ_ctl = Absolute(1//50),) : (;))
+          local_wires = ("plant/θ" => "θ_ctl/y", "plant/q" => "q_ctl/y", "θ_ctl/u" => "q_ctl/r",
+                         "q_ctl/u" => "to_elevator/u", "to_elevator/y" => "plant/δe"))
 end
 
 """
@@ -265,7 +267,7 @@ function cascade(; standby = false)
     negations = standby ? (to_elevator = Fn{Float64}(-), from_elevator = Fn{Float64}(-)) : (; to_elevator = Fn{Float64}(-))
     Group((; h_ctl = pid(Kp = 0.01, Ki = 0.001, u_min = -0.26, u_max = 0.26, saturation = AsPort()),
              θ_ctl = pid(Kp = 2.0, Ki = 0.5, u_min = -0.5, u_max = 0.5, saturation = AsPort()),
-             q_ctl = pid(Kp = 0.2, Ki = 0.4, u_min = -0.5, u_max = 0.5),
+             q_ctl = pid(Kp = 0.4, Ki = 1.2, u_min = -0.5, u_max = 0.5),
              V_ctl = pid(Kp = 0.2, Ki = 0.05, u_min = 0.0, u_max = 1.0), negations...);
           input_wires = ("h_ref" => "h_ctl/r", "h_meas" => "h_ctl/y", "θ_meas" => θ_readers, "q_meas" => q_readers,
                          "V_ref" => "V_ctl/r", "V_meas" => "V_ctl/y", standby_wires...),
@@ -329,14 +331,14 @@ The initial condition of `autopilot` at the trim triple `solution`: the
 references at 1000 m and 50 m/s, the plant's trim pitch angle beside its
 default level state, and the integral terms of the three controllers that
 command a nonzero trim value, the altitude loop's pitch angle, the pitch-rate
-loop's elevator, negated, and the airspeed loop's throttle. `yf` sits at its fixed point,
-the measurement. `longitudinal_aircraft.md`, section 4.
+loop's elevator, negated, and the airspeed loop's throttle.
+`longitudinal_aircraft.md`, section 4.
 """
 cruise(solution) = combine(set(u = (h_ref = 1000.0, V_ref = 50.0)),
                            at("plant", set(x = (θ = solution.θ,))),
-                           at("cascade/h_ctl", set(s = (u_int = solution.θ, yf = 1000.0))),
-                           at("cascade/q_ctl", set(s = (u_int = -solution.δe, yf = 0.0))),
-                           at("cascade/V_ctl", set(s = (u_int = solution.δt, yf = 50.0))))
+                           at("cascade/h_ctl", set(s = (u_int = solution.θ,))),
+                           at("cascade/q_ctl", set(s = (u_int = -solution.δe,))),
+                           at("cascade/V_ctl", set(s = (u_int = solution.δt,))))
 
 """
     selection()

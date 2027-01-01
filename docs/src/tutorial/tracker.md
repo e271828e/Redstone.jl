@@ -12,7 +12,7 @@ parameters come from the trim of [chapter 2](trim.md) and the linearization of
 [chapter 3](linearize.md), and you copy no number by hand. You fly one climb
 under each controller, and then one flight that hands command among all
 three. In the climb the tracker holds the airspeed within 1.3 m/s where the
-cascade strays by 3.9 m/s.
+cascade strays by 3.5 m/s.
 
 ## The design point
 
@@ -363,10 +363,10 @@ hidexdecorations!(ax_h; grid = false)
 fig
 ```
 
-Under the cascade the airspeed falls by almost 4 m/s as the climb begins. Its
+Under the cascade the airspeed falls by 3.5 m/s as the climb begins. Its
 altitude loop pitches the aircraft up at once, and its airspeed loop adds
 throttle only as the airspeed error grows. The tracker moves both controls
-from one law. Its airspeed dips by a third as much and then rises a little
+from one law. Its airspeed dips by less than half as much and then rises a little
 above the reference. Its climb is smooth, it overshoots, and it takes longer
 to settle.
 
@@ -377,8 +377,8 @@ figures(flight) = (peak = maximum(flight.h), V_excursion = maximum(abs, flight.V
 ```
 
 The tracker holds the airspeed within 1.32 m/s where the cascade strays by
-3.90 m/s. It pays in altitude. It peaks at 1052.64 m against 1050.06 m, and it
-stays within 1 m of the reference from 31.1 s after the step against 24.4 s.
+3.45 m/s. It pays in altitude. It peaks at 1052.64 m against 1050.06 m, and it
+stays within 1 m of the reference from 31.1 s after the step against 25.4 s.
 The trade is in the weights of `lqr_gains`.
 
 ## Handing over
@@ -425,10 +425,10 @@ handovers = [k for k in 2:length(flight.t) if flight.mode[k] != flight.mode[k - 
 ```
 
 Each mode takes effect at a tick of the latch, 0.2 s after its write, as the
-engage did in chapter 6. The engage at 30.2 s is chapter 6's, 0.0006 rad on
+engage did in chapter 6. The engage at 30.2 s is chapter 6's, 0.0013 rad on
 the elevator and 0.011 on the throttle. Between the two controllers the
-elevator command moves by 0.0026, 0.0027 and 0.0058 rad. The throttle moves
-most at 65.2 s, in the middle of the climb, by 0.020. At 180.2 s the commands
+elevator command moves by 0.0043, 0.0050 and 0.0058 rad. The throttle moves
+most at 65.2 s, in the middle of the climb, by 0.019. At 180.2 s the commands
 return to the pilot's, which sit at the trim.
 
 These are the jumps at the tick. The controller not in command matches the
@@ -451,11 +451,11 @@ hidexdecorations!(ax_h; grid = false)
 fig
 ```
 
-The altitude shows no jolt at any handover. The kink near 66 s is the
+The altitude shows no jolt at any handover. The bend near 66 s is the
 cascade's own. Its climb in the first figure has the same one, about 5 s after
 its step. The tracker is in command from 65.2 s and flies the rest of the
-climb. The elevator command tells who flies. It is quiet under the cascade and
-noisy under the tracker, from 65 to 120 s and from 150 to 180 s.
+climb. The elevator command tells who flies. It carries twice the noise under the
+tracker, from 65 to 120 s and from 150 to 180 s, that it does under the cascade.
 
 The noise is the sensors'. The state feedback multiplies each measurement by
 its entry of `K_fbk` and sends it straight to the elevator, 200 times a
@@ -472,8 +472,8 @@ largest_change(column, t_from, t_to) = maximum(abs, diff(column[window(t_from, t
 ```
 
 Under the tracker the command moves by up to 0.010 rad from one snapshot to
-the next, against 0.0024 rad under the cascade. The actuator smooths both, to
-0.0004 and 0.00013 rad. The largest jump between the controllers, 0.0058 rad
+the next, against 0.0050 rad under the cascade. The actuator smooths both, to
+0.0004 and 0.0003 rad. The largest jump between the controllers, 0.0058 rad
 at 150.2 s, is about half of what the tracker's command does on its own
 between two snapshots. A design meant to fly would put a filter or an estimator between
 the sensors and the gains. This one does not.

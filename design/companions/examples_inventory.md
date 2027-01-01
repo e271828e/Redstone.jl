@@ -185,8 +185,8 @@ functions the tutorial's chapters call:
   `longitudinal_taps()`, the tap set of the five states, the two inputs
   and the outputs `h` and `V`, both on `Longitudinal()` as the model's
   root, whose path is `""`;
-- `pitch_hold(; discrete)`, one PID on the pitch angle, on either tier,
-  under the root inputs `θ_ref` and `δt`;
+- `pitch_hold(; discrete)`, a pitch-rate loop inside a pitch-attitude loop, on
+  either tier, under the root inputs `θ_ref` and `δt`;
 - the groups `sensing(; noise_psd)`, `cascade(; standby)`,
   `actuators(solution)` and `selection()`, and `feedback_wires()`,
   the root wires the next four models share;
@@ -241,15 +241,17 @@ at zero. The open-loop run from an off-trim airspeed crosses the trim
 airspeed at half the phugoid's period.
 
 The pitch hold's closed loop has the pinned eigenvalues and a unit DC
-gain, the discrete one refuses the linearization, and the two tiers stay
-within a pinned gap through a step. The autopilot rests at the trim with
+gain, equals the two loops closed by hand on the aircraft's matrices, and has
+pinned margins. The discrete one refuses the linearization, and a deployment with
+no base tick, and the two tiers part by a pinned gap through a step at each of
+three base ticks. The autopilot rests at the trim with
 no step and no noise. With the noise off, its measurements and those of
 the three models after it equal the plant's outputs at their sensors' ticks.
 It declares no anchor, and neither do those three models. Each controller ticks with its sensor at that sensor's multiplier
 of the base tick, at three rates, and the log shows the pitch-rate loop
 holding between base ticks. It holds a step in the altitude reference
-within a tolerance, with its peak below a bound and its airspeed excursion
-at a pinned value. Each sensor's measurements change only at its ticks,
+within a tolerance, with its peak below a bound, no altitude lost on the way and
+its airspeed excursion at a pinned value. Each sensor's measurements change only at its ticks,
 each noise has its declared deviation, to 10%, and the five noises are
 pairwise uncorrelated. The piloted loop takes its tracking wires
 straight from the switches and has no feedthrough edge into a

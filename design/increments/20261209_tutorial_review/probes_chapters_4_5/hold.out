@@ -1,0 +1,57 @@
+ẋ₀ max 9.094947017729283e-16
+A 
+6×6 Matrix{Float64}:
+ 0.0   0.0   0.0          0.0       -0.5        0.0
+ 1.2   0.0   0.0          0.0       -2.4       -1.2
+ 0.0   0.0  -0.0372263   -4.89572   -4.91428    0.0
+ 0.0   0.0   0.00783316  -2.46861    2.46861    0.0
+ 0.0   0.0   0.0          0.0        0.0        1.0
+ 9.8  24.5   0.0         20.4167   -40.0167   -13.475
+
+B 
+6×1 Matrix{Float64}:
+  0.5
+  2.4
+  0.0
+  0.0
+  0.0
+ 19.6
+
+λ ComplexF64[-6.897875446347696 - 4.80975588051269im, -6.897875446347696 + 4.80975588051269im, -0.926548376098631 - 0.9824323479437728im, -0.926548376098631 + 0.9824323479437728im, -0.27872546383801355 + 0.0im, -0.05326637864386656 + 0.0im]
+[(ωn = 8.409187672031873, ζ = 0.8202784520185401), (ωn = 1.3504314908714639, ζ = 0.6861128330921168)]
+dc 1.0
+hand vs framework 3.552713678800501e-15 0.0
+bare [(ωn = 5.4325608586231615, ζ = 0.566026382327384), (ωn = 0.23056363304072758, ζ = 0.06699657662281361)] rate [(ωn = 8.185255374214618, ζ = 0.9078255799915479)] both [(ωn = 8.409187672031878, ζ = 0.8202784520185397), (ωn = 1.350431490871463, ζ = 0.6861128330921163)]
+λ rate ComplexF64[-7.43078420747532 - 3.432470189680409im, -7.43078420747532 + 3.432470189680409im, -1.0419434724894778 + 0.0im, -0.07732759993440066 + 0.0im, -1.2881936902818407e-15 + 0.0im]
+rate crossings [11.063690037685937] |L| at 0.01 2.4883206011976635 pm 98.43552019823848 delay margin 0.15528489342349489 phase range (-89.60649797976534, 66.49404763888852)
+attitude crossings [1.5244037203174374] |L| at 0.01 3582.1054970645946 pm 65.44140922534432 delay margin 0.7492556223159889 phase range (-174.66559985885738, -106.22542731355067)
+cont: peak 0.07784047744431728 at 2.24 overshoot 0.1582055746129487 end err/step 0.012069388442533246 V 46.53789620376412 min after peak 0.0006034694221266623
+first crossing of ref 1.235
+1//50 peak 0.07790619771825448 gap 0.0004659974598638511 at 0.315 changes 450 first [0.02, 0.04, 0.06]
+1//20 peak 0.07798996014932223 gap 0.0012197305639180395 at 0.31 changes 180 first [0.05, 0.1, 0.15]
+1//10 peak 0.07808610100486407 gap 0.002671608969965135 at 0.295 changes 90 first [0.1, 0.2, 0.3]
+== no Δt_base
+DiagnosticError: 1 diagnostics
+  DeploymentInvalid: deployment needs the base tick: `θ_ctl`, `q_ctl` is/are unanchored, with period `Dₐ·Δt_base`, and a domain rate is not a framework default. Pass it, `Simulation(…; Δt_base = …)`, or anchor the scope that holds them with `Absolute` (§9.2)
+Tuple{DataType, Symbol, Nothing}[(Redstone.DeploymentInvalid, :unanchored, nothing)]
+== linearize
+DiagnosticError: 3 diagnostics
+  TapResolution: the read labeled `θ_ref` is get_input("", :θ_ref) (tap `u`), and root input `θ_ref` is unseedable by tier: consumer `θ_ctl` is on the discrete tier, which the pass holds, so the cell carries no partials at any activation — tap the continuous cell that consumer drives, or take the recorded step map Φ (§14.10, D-272)
+  TapResolution: the read labeled `q_int` is get_state("q_ctl", :u_int) (tap `x`), and `q_ctl` is a discrete component — the pass holds the discrete tier frozen, so a tap on its store `s.u_int` could only yield a zero row and column; the recorded next move is the sampled-data step map Φ (§14.10, D-197)
+  TapResolution: the read labeled `θ_int` is get_state("θ_ctl", :u_int) (tap `x`), and `θ_ctl` is a discrete component — the pass holds the discrete tier frozen, so a tap on its store `s.u_int` could only yield a zero row and column; the recorded next move is the sampled-data step map Φ (§14.10, D-197)
+Tuple{DataType, Symbol, Symbol}[(Redstone.TapResolution, :discrete_state, :x), (Redstone.TapResolution, :discrete_state, :x), (Redstone.TapResolution, :unseedable, :u)]
+== misplaced
+DiagnosticError: 1 diagnostics
+  ConditionResolution: `x.u_int` at `q_ctl` — `q_ctl` is a discrete component and declares no `x_init`; the discrete tier's state is `s` (D-195) (§14.3) [combine[3] → at("q_ctl") → set(x).u_int]
+Tuple{DataType, Symbol, Nothing}[(Redstone.ConditionResolution, :no_store, nothing)]
+1 θ err -0.005178988514761687 V 49.811988632513334 h 1000.6264352483875
+2 θ err 0.007601739662287874 V 49.35182510431114 h 1002.7688146639599
+3 θ err 0.006194937039762344 V 48.8403730978401 h 1005.407129372844
+5 θ err 0.0015340840536941097 V 47.95017782625559 h 1010.2133289948869
+7 θ err 0.0009161241857595787 V 47.20036244418478 h 1014.3723028762104
+9 θ err 0.0006034694221266623 V 46.53789620376412 h 1018.1668463215976
+15 θ err 0.0001608764105129612 V 44.97244547558114 h 1027.8514474047752
+20 θ err 8.195122667110921e-5 V 44.03795248936033 h 1034.4537035045028
+30 θ err 4.367063249152703e-5 V 42.84345775130495 h 1045.0212238082604
+60 θ err 8.403851874380641e-6 V 41.696998668399196 h 1067.3039249578237
+120 θ err 1.681029846989368e-7 V 41.51360240652599 h 1103.7814479262752

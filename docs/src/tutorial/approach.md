@@ -10,7 +10,7 @@ stop request that ends the run there. The flight is chapter 6's for its first
 minute. The run then lowers the altitude reference at 1.5 m/s, and the
 autopilot follows it down. There is no flare, so the aircraft meets the ground
 on its glide. The chapter ends with the run stopped by the model itself at
-726.65 s, with the altitude at zero.
+726.64 s, with the altitude at zero.
 
 ## Where the chapter starts
 
@@ -170,7 +170,7 @@ The run ended by itself. The summary names what stopped it, a request from the
 output `y` of `stop` with the reason `"touchdown"`.
 
 The summary's [log](@ref g-log) line needs a word. The run took a step every
-2.5 ms, some 290 000 in all, and the log holds 65 538
+2.5 ms, some 290 000 in all, and the log holds 65 537
 [boundaries](@ref g-boundary), with the bytes it has written and the bytes it
 reserved. A log keeps a bounded number of boundaries. Each time it fills, it
 thins itself to every other boundary and goes on at twice the stride. The
@@ -201,7 +201,7 @@ import Redstone: state, modes
 ```
 
 [`modes`](@ref) reads a component's modes as `state` reads its state. The
-ground is in contact. The aircraft's altitude at the stop is −2e-10 m, zero to
+ground is in contact. The aircraft's altitude at the stop is −6e-14 m, zero to
 within the tolerance of the search for the crossing. Its flight path angle is
 −0.030 rad, the glide's, and its airspeed is 50.0 m/s. It reaches the ground
 as it flew the approach.
@@ -212,7 +212,7 @@ t_stop = termination(flight).t
 (step_start = floor(400 * t_stop) / 400, stop = t_stop, planned_end = ceil(400 * t_stop) / 400)
 ```
 
-The stop falls inside a step of 2.5 ms, 1.8 ms after its start. The localized
+The stop falls inside a step of 2.5 ms, 2.1 ms after its start. The localized
 event divided the step at the crossing, and the stop request ended the run
 there. The crossing is the run's last boundary. A non-localized event would have
 fired at the step's planned end, with the aircraft below the ground.
@@ -249,7 +249,7 @@ tracking = 160 .<= descent.t .< t_stop - 1
 ```
 
 From 160 s, well into the descent, to the last second of the flight the
-altitude stays within 0.25 m of its reference. The last reference the run staged is 0.05 m below the
+altitude stays within 0.22 m of its reference. The last reference the run staged is 0.05 m below the
 ground.
 
 ## Where this chapter ends
