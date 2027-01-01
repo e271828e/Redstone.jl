@@ -85,7 +85,5 @@ never a restatement.
   either, CI builds them with the site. `julia --project=docs docs/design.jl`
   builds them alone, and they open from disk. The build fails on a link with no
   target and on a page that does not carry the text of its source.
-- `make -C design/tools/pdf` builds the PDFs on demand. On every push that
-  touches the design document or the log, CI builds the combined one and
-  publishes it as `spec-log.pdf` to the `design-pdf` release
-  (`.github/workflows/DesignPDF.yml`).
+- `make -C design/tools/pdf` builds the PDFs on demand. Nothing else builds
+  them, so it runs before each release, to show that it still works.

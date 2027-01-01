@@ -56,13 +56,11 @@ They rejected nothing. The name first agreed, `description.md`, fell to the clas
    - a citation shows a title alone, and "superseded" where that applies. It does not show the
      Position, since some are out of date and only their annotations say so.
 
-   The user tried the pages on their phone, packed in one file, and found that all of it works. Left: the
-   run of CI after the push.
-2. **Once the pages are live**, the README points to them, and `DesignPDF.yml` and the `design-pdf`
-   release go. The Makefile stays. Deleting the release is a step outside the repository, so the user
-   is asked first. Until then CI publishes the PDF under its old name, `spec-log.pdf`, on purpose,
-   because the README links to that address. An on-demand build can break unseen, so the user was
-   told that it would be run before each release. No rule says so yet.
+   The user tried the pages on their phone, packed in one file, and found that all of it works. They are
+   live since `22594610`, at <https://e271828e.github.io/Redstone.jl/dev/design/>.
+2. **The published PDF.** Done. The README links to the pages, `DesignPDF.yml` is gone and the user
+   approved the deletion of the `design-pdf` release. The Makefile stays, and `AGENTS.md` has it run
+   before each release.
 3. **The other sections, one at a time**, each with its list. The user reads each one. The suggestion
    made to them, and not ruled, was to go on with the rest of §13 and Appendix C. Parts II to IV are
    about 131,000 words, and Part I about 21,000, which already suits its reader.

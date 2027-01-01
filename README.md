@@ -121,20 +121,16 @@ Redstone has no user manual yet. The
 first chapters of a tutorial, the API reference and a glossary. The design is
 written down too:
 
-- [`design/design.md`](https://github.com/e271828e/Redstone.jl/blob/master/design/design.md)
+- [The design document](https://e271828e.github.io/Redstone.jl/dev/design/)
   explains the design, for readers who want to know how the framework works and
   why.
-- [`design/log.md`](https://github.com/e271828e/Redstone.jl/blob/master/design/log.md)
+- [The decision log](https://e271828e.github.io/Redstone.jl/dev/design/log.html)
   records every design decision and the alternatives it rejected.
 - [`design/companions/`](https://github.com/e271828e/Redstone.jl/tree/master/design/companions)
   holds worked explainers, among them `library_inventory.md`, the standard
   library and its admission rule.
 - [`design/pending.md`](https://github.com/e271828e/Redstone.jl/blob/master/design/pending.md)
   is the work order toward the first release.
-
-The design document and the log are also published together as one PDF,
-[spec-log.pdf](https://github.com/e271828e/Redstone.jl/releases/download/design-pdf/spec-log.pdf),
-rebuilt on every push.
 
 [`examples/`](https://github.com/e271828e/Redstone.jl/tree/master/examples)
 is a separate package with a larger worked model, a longitudinal aircraft
