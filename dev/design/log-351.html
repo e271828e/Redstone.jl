@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Log, D-361 to D-400 · Redstone.jl design</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="pages.css">
+<script src="popups.js" defer></script><script src="pages.js" defer></script>
+</head><body>
+<header>
+<button type="button" id="menu" aria-expanded="false" aria-controls="side">Menu</button>
+<nav aria-label="Sources"><a href="index.html">Design</a><a href="log.html" aria-current="true">Log</a><a href="../index.html">Docs</a></nav>
+<input type="search" id="query" placeholder="Search, or type 13.4 or D-577" aria-label="Search the design document and the log" autocomplete="off" spellcheck="false">
+</header>
+<div id="results" role="region" aria-label="Search results" hidden></div>
+<nav id="side" aria-label="Pages"><ul><li><a href="log.html">Index</a></li><li><a href="log-001.html">D-001 to D-050</a></li><li><a href="log-051.html">D-051 to D-100</a></li><li><a href="log-101.html">D-101 to D-150</a></li><li><a href="log-151.html">D-151 to D-200</a></li><li><a href="log-201.html">D-201 to D-250</a></li><li><a href="log-251.html">D-251 to D-300</a></li><li><a href="log-301.html">D-301 to D-350</a></li><li><a href="log-351.html" aria-current="page">D-361 to D-400</a><ul><li class="l3"><a href="#d-361">D-361 — Time and state events, and the opposite crossing direction</a></li><li class="l3"><a href="#d-362">D-362 — Reset maps, the continuous-only mode store and the rejected all-in-one component</a></li><li class="l3"><a href="#d-363">D-363 — Cell freshness, closed port alternatives, write-side atomicity and bulk-data handles</a></li><li class="l3"><a href="#d-364">D-364 — Hold a bulk-data rig environment in a constant source</a></li><li class="l3"><a href="#d-365">D-365 — Narrow exact boundary detection to guards over modes, root inputs and held discrete outputs</a></li><li class="l3"><a href="#d-366">D-366 — Make <code>loop</code> the device contract's one mandatory function</a></li><li class="l3"><a href="#d-367">D-367 — Replace the start gate with spawning inside <code>run!</code></a></li><li class="l3"><a href="#d-368">D-368 — Bound the snapshot log by count, with a finite default, a doubling stride and kept endpoints</a></li><li class="l3"><a href="#d-369">D-369 — The diagnostic channel's rate limit, drain take, frozen status, presentation and quiet frame</a></li><li class="l3"><a href="#d-370">D-370 — The greedy claim's corollaries for the empty remainder, front ends, the harness surface and liveness</a></li><li class="l3"><a href="#d-371">D-371 — Check binding sides both ways at attach, and keep the empty enumeration a degenerate</a></li><li class="l3"><a href="#d-372">D-372 — Make <code>shutdown!</code> tolerate a partially initialized device</a></li><li class="l3"><a href="#d-373">D-373 — Dissolve <code>should_close</code>, and teach the device loop's two obligations</a></li><li class="l3"><a href="#d-374">D-374 — Keep a dead device rostered, guard mid-run readers, and compile the drain against the roster</a></li><li class="l3"><a href="#d-375">D-375 — Identify a device by its instance, and admit it on identity then claims</a></li><li class="l3"><a href="#d-376">D-376 — Give the services ownership of root-input initial values</a></li><li class="l3"><a href="#d-377">D-377 — Count the snapshot log's stride from the run's first snapshot</a></li><li class="l3"><a href="#d-378">D-378 — Make a claim what a device may write, not what it will</a></li><li class="l3"><a href="#d-379">D-379 — Make the frame's outcome a pure function of the drained batches</a></li><li class="l3"><a href="#d-380">D-380 — Accept the raw stick levels as the trace's known loss</a></li><li class="l3"><a href="#d-381">D-381 — Make <code>should_abort</code> an attachment fact, never a device property</a></li><li class="l3"><a href="#d-382">D-382 — Keep binding side traits trivial and the mappings the loop's own</a></li><li class="l3"><a href="#d-383">D-383 — Admit the LQR tracker, with a standby axis and a discrete saturation code on the controller blocks</a></li><li class="l3"><a href="#d-384">D-384 — Publish the discrete controllers' saturation code as <code>saturated</code></a></li><li class="l3"><a href="#d-385">D-385 — Two controller axes, the hold with two inputs and the tracking reference</a></li><li class="l3"><a href="#d-386">D-386 — Run no framework task as a thread monopolist</a></li><li class="l3"><a href="#d-387">D-387 — Reproduce an error by trace replay, never by resuming the simulation</a></li><li class="l3"><a href="#d-388">D-388 — <code>step!</code>'s contract, and the authored re-run</a></li><li class="l3"><a href="#d-389">D-389 — Scope device observables to the run, and keep stepping deviceless</a></li><li class="l3"><a href="#d-390">D-390 — The harness writer's read half, and <code>step!</code>'s duration spelling</a></li><li class="l3"><a href="#d-391">D-391 — Replay re-records, keeps pacing and control, and validates up front</a></li><li class="l3"><a href="#d-392">D-392 — Never re-check the thread budget per attach</a></li><li class="l3"><a href="#d-393">D-393 — Let a recorded stop request reproduce its termination</a></li><li class="l3"><a href="#d-394">D-394 — The operator interrupt's masking, escalation and scope</a></li><li class="l3"><a href="#d-395">D-395 — Keep heartbeat staleness loose, the heartbeat advisory</a></li><li class="l3"><a href="#d-396">D-396 — Dispose of a failed device <code>init!</code> as an ordinary crash, split on <code>should_abort</code></a></li><li class="l3"><a href="#d-397">D-397 — Keep the run field never <code>nothing</code></a></li><li class="l3"><a href="#d-398">D-398 — The interrupt's throw dispositions, and the stop word cleared per run</a></li><li class="l3"><a href="#d-399">D-399 — Record boundary zero's firings in the header, and make a long run seekable</a></li><li class="l3"><a href="#d-400">D-400 — Admit a <code>systemsleep</code> coarse phase as a guarded addition for dedicated-thread deployments</a></li></ul></li><li><a href="log-401.html">D-401 to D-450</a></li><li><a href="log-451.html">D-451 to D-500</a></li><li><a href="log-501.html">D-501 to D-550</a></li><li><a href="log-551.html">D-551 to D-600</a></li><li><a href="log-601.html">D-601 to D-605</a></li></ul></nav>
+<main>
+<article>
+<h1>Log, D-361 to D-400</h1>
+<h2 id="d-361">D-361 — Time and state events, and the opposite crossing direction<a class="self" href="#d-361" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Two event rulings that <a class="cite" href="2.html#s2-3">§2.3</a> states are fixed here.</p>
+<ul>
+<li>The discrete tier's ticks, declared by <code>sample_times</code>, are time events, scheduled because their instants are known in advance. Everything declared through <code>StateEvent(guard, handler)</code> is a state event, whose instant is unknown and must be detected. The criterion is detection against scheduling, not which bundle fields a guard reads.</li>
+<li>The opposite crossing direction is a second event with the negated guard.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="2.html#s2-3">§2.3</a></p>
+<p><strong>Rationale.</strong> Each bullet restates what an existing entry recorded outside its Position. The time and state events were recorded in <a class="cite" href="log-201.html#d-220">D-220</a>'s Rationale, and the opposite direction in <a class="cite" href="log-051.html#d-082">D-082</a>'s.</p>
+<p><strong>Rejected.</strong> None beyond the source entries' lists.</p>
+<h2 id="d-362">D-362 — Reset maps, the continuous-only mode store and the rejected all-in-one component<a class="self" href="#d-362" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Five taxonomy rulings that <a class="cite" href="3.html#s3-1">§3.1</a>, <a class="cite" href="3.html#s3-2">§3.2</a> and <a class="cite" href="3.html#s3-4">§3.4</a> state are fixed here.</p>
+<ul>
+<li>Internal modes enable reset maps. Without modes, latch logic becomes wiring ceremony.</li>
+<li><code>m</code> is continuous-only: a discrete component has no mode store, and <code>m_init</code> on a discrete leaf is <code>DeclarationOnWrongTier</code>.</li>
+<li>An all-in-one component, one leaf carrying both tiers' facets, is rejected as an assembly in a trench coat. Its halves would still communicate through cells, with one home per datum, a sole-reader <code>s</code> and no cross-tier state views, so it gains no expressiveness. It costs stage doubling with tier-tagged names, per-port tier vocabulary and facet-conditional obligations, and it hides the sampling interface.</li>
+<li>No <code>s</code> view in the flow and no discrete-tier write into <code>x</code>: either would un-sample the sampled-data semantics, break the held-<code>s</code> linearization's exactness and hide the coupling from the table, the trace and the feedthrough graph.</li>
+<li>A periodic reset is not a time-guard event. Such an event would hand-roll the tick scheduler and forfeit the harmonic grid and the discrete-bundle <code>Δt</code>.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="3.html#s3-1">§3.1</a>, <a class="cite" href="3.html#s3-2">§3.2</a>, <a class="cite" href="3.html#s3-4">§3.4</a>, <a class="cite" href="8.html#s8-6">§8.6</a></p>
+<p><strong>Rationale.</strong> Each bullet restates what an existing entry recorded outside its Position. The reset maps were recorded in <a class="cite" href="log-001.html#d-003">D-003</a>'s Rejected list. The mode store was recorded in <a class="cite" href="log-201.html#d-231">D-231</a>'s annotation and follows from <a class="cite" href="log-201.html#d-249">D-249</a>'s first bullet. The all-in-one component, the forbidden write into <code>x</code> and the periodic reset were recorded in <a class="cite" href="log-051.html#d-056">D-056</a>'s Rejected list.</p>
+<p><strong>Rejected.</strong> None beyond the source entries' lists.</p>
+<h2 id="d-363">D-363 — Cell freshness, closed port alternatives, write-side atomicity and bulk-data handles<a class="self" href="#d-363" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Seven port rulings that <a class="cite" href="4.html#s4-1">§4.1</a> to <a class="cite" href="4.html#s4-4">§4.4</a>, <a class="cite" href="8.html#s8-2">§8.2</a> and <a class="cite" href="8.html#s8-3">§8.3</a> state are fixed here.</p>
+<ul>
+<li>Each cell's freshness is tied to its producer's position in the execution order. A monolithic per-component <code>y</code> struct is rejected, since it could be half-fresh mid-sweep with no way for a reader to tell.</li>
+<li>A presentational <code>unlisted</code> flag, hidden but connectable, is rejected: it pretends privacy without enforcing it.</li>
+<li>Bare-struct returns with field-splatting are rejected as ambiguous, type-lossy and reflection-hungry.</li>
+<li>A field-projection connector is a guarded addition, unbuilt.</li>
+<li>A bundled command face, such as the pilot inputs as one struct port, is rejected: it kills per-field claiming, liveness and the trace tag. The port is the periphery's atomic unit on the write side too.</li>
+<li>A bulk-data component owes only that the query math be reachable as a plain function. Building its handle outside a build may then cost a resource load, acceptable because condition authoring is design-time code.</li>
+<li>Pre-sampling is an idiom, not a mechanism, since as a mechanism it inverts the dependency at the struts. Resource injection is rejected as a second, invisible composition mechanism.</li>
+</ul>
+<p>Annotation (2026-12-14): amended by <a class="cite" href="log-501.html#d-518">D-518</a>. The bullet on bulk-data components falls with bulk handles, and resource injection is adopted for frozen data.</p>
+<p><strong>Sections.</strong> <a class="cite" href="4.html#s4-1">§4.1</a>, <a class="cite" href="4.html#s4-2">§4.2</a>, <a class="cite" href="4.html#s4-3">§4.3</a>, <a class="cite" href="4.html#s4-4">§4.4</a>, <a class="cite" href="8.html#s8-2">§8.2</a>, <a class="cite" href="8.html#s8-3">§8.3</a></p>
+<p><strong>Rationale.</strong> Each bullet restates what an existing entry recorded outside its Position. The freshness was recorded in <a class="cite" href="log-001.html#d-004">D-004</a>'s Rejected list, the <code>unlisted</code> flag in <a class="cite" href="log-001.html#d-034">D-034</a>'s, the bare-struct returns and the field-projection connector in <a class="cite" href="log-001.html#d-036">D-036</a>'s, the bundled command face in <a class="cite" href="log-001.html#d-045">D-045</a>'s, and pre-sampling and resource injection in <a class="cite" href="log-001.html#d-008">D-008</a>'s. The bulk-data obligation was recorded in <a class="cite" href="log-101.html#d-139">D-139</a>'s Rationale.</p>
+<p><strong>Rejected.</strong> None beyond the source entries' lists.</p>
+<h2 id="d-364">D-364 — Hold a bulk-data rig environment in a constant source<a class="self" href="#d-364" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> superseded → <a class="cite" href="log-501.html#d-518">D-518</a></p>
+<p><strong>Position.</strong> A thin rig holds its environment as a root input only when the handle is isbits. A handle that references bulk data enters the rig through a constant source holding it, never as a root input (<a class="cite" href="4.html#s4-4">§4.4</a>, <a class="cite" href="14.html#s14-9">§14.9</a>, <a class="cite" href="log-201.html#d-237">D-237</a>).</p>
+<p><strong>Sections.</strong> <a class="cite" href="4.html#s4-4">§4.4</a>, <a class="cite" href="8.html#s8-2">§8.2</a>, <a class="cite" href="13.html#s13-7">§13.7</a>, <a class="cite" href="14.html#s14-1">§14.1</a>, <a class="cite" href="14.html#s14-9">§14.9</a></p>
+<p><strong>Rationale.</strong> Root inputs are a run's primary data, the one part of the signal table no sweep recomputes. The trace header holds them as values, and the trace records every drained batch as position and value pairs, which are serialized to disk and decoded for replay and what-if replay (<a class="cite" href="11.html#s11-5">§11.5</a>, <a class="cite" href="log-001.html#d-038">D-038</a>). A handle that references bulk data fits neither form. Recorded by value, it carries the bulk data into the trace and breaks the trace's size budget (<a class="cite" href="log-001.html#d-029">D-029</a>). Recorded by reference, it does not survive serialization, so a trace on disk no longer replays bit for bit. A handle that a device or a script hands in also leaves its arrays in the writer's hands, so the frozen-reference requirement of <a class="cite" href="4.html#s4-1">§4.1</a> cannot be enforced on it.</p>
+<p>A handle a component emits has none of these problems. Its cell is recomputed from the model, its data is loaded when the model is built and is frozen there, and the build's identity covers it. This is the primary-data reason behind <a class="cite" href="log-201.html#d-237">D-237</a>'s refusal of a handle-typed root input, which <a class="cite" href="log-201.html#d-237">D-237</a> states only through its mechanism, the missing synthesis.</p>
+<p>A probe on 2026-10-13 confirmed the constant source. A <code>Constant</code> holding a non-isbits heightmap handle, wired to a consumer behind an abstract entry and to one behind a concrete entry, builds at the nominal and the linearization scalars. It runs, replays its trace bit for bit with the handle absent from the trace, restores from a checkpoint, and linearizes with the handle held.</p>
+<p>The cost is that a condition cannot change a bulk-data environment. A different heightmap is a different build, which is the replay argument's own conclusion. A rig that must tune the isbits parameters inside such a handle uses the full-world form, the field-emitting component with those parameters as its root inputs. Isbits handles, such as the parametric atmosphere, stay root inputs and keep their tunables in the root-input vocabulary <a class="cite" href="log-101.html#d-139">D-139</a> wanted.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>A root input holding a handle of any type, <a class="cite" href="log-101.html#d-139">D-139</a>'s test-rig idiom unrestricted:</em> it contradicts <a class="cite" href="log-201.html#d-237">D-237</a>'s refusal, and its trace carries either the bulk data or a reference that does not survive serialization.</li>
+<li><em>Supplying a handle-typed root input at build:</em> it fills the probe's synthesis gap but not the trace's, and it is the second injection path <a class="cite" href="log-201.html#d-237">D-237</a> rejects.</li>
+</ul>
+<h2 id="d-365">D-365 — Narrow exact boundary detection to guards over modes, root inputs and held discrete outputs<a class="self" href="#d-365" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Boundary detection is exact for a guard whose value within a step depends only on modes, root inputs and held discrete outputs. A guard that reads an input fed, directly or through other components, by continuous state or by time can cross inside a step, and boundary detection observes that crossing at grid resolution (<a class="cite" href="2.html#s2-3">§2.3</a>, <a class="cite" href="10.html#s10-4">§10.4</a>, <a class="cite" href="log-251.html#d-290">D-290</a>).</p>
+<p><strong>Sections.</strong> <a class="cite" href="2.html#s2-3">§2.3</a>, <a class="cite" href="10.html#s10-4">§10.4</a></p>
+<p><strong>Rationale.</strong> <a class="cite" href="log-251.html#d-290">D-290</a>'s first bullet held a guard over <code>u</code> and <code>m</code> alone to be piecewise constant within a frame, because <code>u</code> changes only at the frame-top drain. That holds for root inputs, which only the drain writes during a run, and for held discrete outputs, which keep their values through the interior sweep. A component's <code>u</code> also carries its wired inputs. An input fed by a continuous producer is recomputed by every interior sweep, so it varies within the step, as <a class="cite" href="10.html#s10-4">§10.4</a>'s own strict-comparison gate example says. The same premise made two neighbouring statements too broad. The gate idiom is sound over gates that read modes, root inputs and held discrete outputs, and <a class="cite" href="10.html#s10-4">§10.4</a> already works a gate over a varying input as a costlier but convergent case. The input epoch is a span of constant root inputs, not of constant <code>u</code>. The θ = 0 discriminator is unaffected. At θ = 0 the state is xₙ and t is tₙ, so a wired input differs from its value at the prior only through a root input that the drain changed.</p>
+<p>Annotation (2026-11-11): the policy this entry calls boundary detection is named non-localized since <a class="cite" href="log-401.html#d-448">D-448</a>. The narrowing stands as stated.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Keep the wording and read <code>u</code> as the root inputs:</em> in every other sentence of the spec and the log, <code>u</code> names all of a component's inputs, wired ones included. A rule stated over the same name with a narrower meaning would mislead its readers.</li>
+</ul>
+<h2 id="d-366">D-366 — Make <code>loop</code> the device contract's one mandatory function<a class="self" href="#d-366" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> A device must define <code>loop(dev, handle)</code>, and <code>attach!</code> refuses a device with no <code>loop</code> method (<code>DeviceContractMismatch</code>, <a class="cite" href="log-201.html#d-216">D-216</a>). <code>init!</code>, <code>shutdown!</code> and <code>unblock!</code> are optional, each with a no-op default.</p>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-6">§11.6</a>, <a class="cite" href="12.html#s12-4">§12.4</a></p>
+<p><strong>Rationale.</strong> A device with no OS resources has nothing to acquire or release, so a mandatory <code>init!</code> or <code>shutdown!</code> would only force empty methods. The code already gives the three hooks no-op defaults (<code>src/devices.jl</code> 67–85). The owner ruled this on 2026-10-13, when chapter 11's rewrite found the spec reading as three mandatory functions. This amends <a class="cite" href="log-101.html#d-102">D-102</a>'s contract list.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Mandatory <code>init!</code> and <code>shutdown!</code>, as <a class="cite" href="11.html#s11-6">§11.6</a> read before ("four functions, one optional"):</em> every device without OS resources would define two empty methods.</li>
+</ul>
+<h2 id="d-367">D-367 — Replace the start gate with spawning inside <code>run!</code><a class="self" href="#d-367" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Spawning device tasks inside <code>run!</code> replaces the start gate. First-boundary synchronization is <a class="cite" href="12.html#s12-3">§12.3</a>'s counter-plus-condition predicate wait.</p>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-1">§11.1</a></p>
+<p><strong>Rationale.</strong> This restates a clause of <a class="cite" href="log-051.html#d-093">D-093</a>'s Rationale, the one on the start gate, which <a class="cite" href="log-051.html#d-093">D-093</a>'s Position does not state. That Position rules that <code>run!</code> spawns the tasks, not that the spawn replaces the gate. The entry decides nothing new.</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-051.html#d-093">D-093</a>'s list.</p>
+<h2 id="d-368">D-368 — Bound the snapshot log by count, with a finite default, a doubling stride and kept endpoints<a class="self" href="#d-368" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Six rulings on the snapshot log's retention bound, <code>log_max</code>.</p>
+<ul>
+<li>The bound is a count, not a memory budget. A count is exact and converts to memory through one measured number, while byte accounting over shared immutable snapshots is fuzzy and platform-dependent.</li>
+<li>The default is 65536 (2¹⁶), finite unconditionally, with <code>Inf</code> the explicit opt-out. No modal rule keys the default on <code>t_end</code>.</li>
+<li>When the log fills, the effective retention stride doubles, to <code>log_every · 2^k</code> after <em>k</em> generations. The bound holds while coverage stays global.</li>
+<li>The guarantees are normative and the mechanism is a sketch. Normatively, the retained count never exceeds <code>log_max</code>, coverage is global at the effective stride, and the endpoints are kept.</li>
+<li>The boundary-zero and terminal snapshots are retained unconditionally under any <code>log_every</code> and any <code>log_max</code>, and they do not count against the bound.</li>
+<li><code>log_max</code> is a view policy, not trajectory-determining. It stays outside the trace header's deployment block, and replay neither records nor compares it.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-2">§11.2</a></p>
+<p><strong>Rationale.</strong> Each bullet restates what <a class="cite" href="log-101.html#d-137">D-137</a>'s Rationale recorded outside its Position, from "A count, not a memory budget" to the view policy. <a class="cite" href="log-101.html#d-137">D-137</a>'s Position states only that the bound exists. Its annotation moves <code>log_max</code> to the doors that build a run (<a class="cite" href="log-251.html#d-261">D-261</a>), which no bullet contradicts. The entry decides nothing new.</p>
+<p>Annotation (2026-12-16): amended by <a class="cite" href="log-501.html#d-530">D-530</a>. The first bullet's reason, that byte accounting over shared snapshots is fuzzy, no longer holds. The bound stays a count, since a count gives the log a coverage in time. The endpoints are retained boundaries the log copies (<a class="cite" href="log-501.html#d-528">D-528</a>).</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-101.html#d-137">D-137</a>'s list.</p>
+<p>Annotation (2026-12-24): amended by <a class="cite" href="log-551.html#d-559">D-559</a>. An odd <code>log_max</code> keeps one boundary fewer. The rulings stand.</p>
+<h2 id="d-369">D-369 — The diagnostic channel's rate limit, drain take, frozen status, presentation and quiet frame<a class="self" href="#d-369" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Seven rulings on the per-writer diagnostic channel.</p>
+<ul>
+<li>The ring's bound is the rate limit. An emission past capacity within a frame is not stored and its kind's count increments, so the earliest in the frame are retained. No rate-limit constant exists to tune.</li>
+<li>The loop takes each diagnostic cell with <code>atomicswap</code> at the frame-top drain, <a class="cite" href="11.html#s11-4">§11.4</a>'s own point. It swaps in a shared empty sentinel, so the take on a quiet frame allocates nothing and no load-only path goes untested.</li>
+<li>The published framework status is a concrete frozen value. Per writer it carries <code>recent</code> (the boundary's drained ring), <code>suppressed</code> (the per-kind counts the ring refused that boundary), <code>totals</code> (the loop-owned cumulative per-writer × per-kind counters, copied into each status) and <code>heartbeat</code>. <a class="cite" href="11.html#s11-2">§11.2</a>'s binding rule holds by construction, because the swap gives the loop exclusive ownership of the batch before publication.</li>
+<li>Presentation is separate from channel policy. A renderer prints a writer × kind up to 25 cumulative occurrences and then switches to count-only display, while counts accumulate regardless.</li>
+<li>The terminal snapshot carries the final cumulative counters, so an unattended run's diagnostic account survives its own shutdown.</li>
+<li>The per-kind counters are a fixed-shape isbits record, never a <code>Dict</code>, which <a class="cite" href="C.html#sC">Appendix C</a>'s closed kind set licenses.</li>
+<li>Nothing on a quiet frame scales with diagnostic activity.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-8">§11.8</a>, <a class="cite" href="13.html#s13-2">§13.2</a></p>
+<p><strong>Rationale.</strong> Each bullet restates what an existing entry recorded outside its Position. The first six were recorded in <a class="cite" href="log-101.html#d-136">D-136</a>'s Rationale, and the presentation bullet also in <a class="cite" href="log-101.html#d-136">D-136</a>'s rejection of a render threshold baked into the channel. The quiet frame was recorded in <a class="cite" href="log-201.html#d-241">D-241</a>'s Rationale, as the invariant the status vector keeps. Later entries amend other parts of <a class="cite" href="log-101.html#d-136">D-136</a>'s Rationale, and no bullet restates those parts. The heartbeat is read at publication (<a class="cite" href="log-201.html#d-240">D-240</a>), the status costs one small vector per publication (<a class="cite" href="log-201.html#d-241">D-241</a>), and the harness writer and the <code>Model</code> have cells of their own (<a class="cite" href="log-151.html#d-200">D-200</a>, <a class="cite" href="log-301.html#d-317">D-317</a>). <a class="cite" href="log-151.html#d-193">D-193</a> adds <code>task_state</code> beside <code>heartbeat</code>, and <a class="cite" href="log-201.html#d-201">D-201</a> closes the terminal account at the final frame top. The entry decides nothing new.</p>
+<p><strong>Rejected.</strong> None beyond the source entries' lists.</p>
+<h2 id="d-370">D-370 — The greedy claim's corollaries for the empty remainder, front ends, the harness surface and liveness<a class="self" href="#d-370" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Four corollaries of the greedy claim source.</p>
+<ul>
+<li>A second greedy attach finds an empty complement and stakes an empty claim. The claim is legal, <a class="cite" href="11.html#s11-6">§11.6</a>'s honest may-write-nothing degenerate, and the attach records the diagnostic <code>EmptyGreedyClaim</code>.</li>
+<li>Partial-claims GUI bindings are legal, and so are several interactive front ends with explicit disjoint claims, such as a web console claiming the autopilot faces beside a local GUI claiming the stick faces.</li>
+<li>The harness writer is the sole remaining derived surface. Its framework-owned <code>stage!(sim, ...)</code> entry point and always-present cell cover the unclaimed complement, recomputed at every stopped-sim <code>attach!</code> and <code>detach!</code>. The pending-batch renormalization seam applies to it alone. <code>ClaimedFaceEntry</code> is narrowed to it, and an enumerated writer's out-of-surface entry, the GUI's included, is the ordinary <code>OutOfClaimEntry</code>.</li>
+<li>A widget is live iff its port's feed chain terminates in a root input inside the GUI's own claim.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-3">§11.3</a>, <a class="cite" href="11.html#s11-4">§11.4</a>, <a class="cite" href="11.html#s11-6">§11.6</a>, <a class="cite" href="11.html#s11-7">§11.7</a></p>
+<p><strong>Rationale.</strong> Each bullet restates what <a class="cite" href="log-151.html#d-174">D-174</a>'s Rationale recorded outside its Position. The first two restate its first paragraph, the third its harness-writer paragraph and the fourth its liveness paragraph. <a class="cite" href="log-151.html#d-174">D-174</a> says root slot where the spec now says root input. Two clauses of those paragraphs are left out. The singleton <code>needs_calling_task</code> fell with <a class="cite" href="log-301.html#d-310">D-310</a>, and the harness cell's drain-last convention is <a class="cite" href="log-051.html#d-096">D-096</a>'s Position. <a class="cite" href="log-201.html#d-250">D-250</a> moves <code>EmptyGreedyClaim</code> into the roster entry's diagnostic cell. The entry decides nothing new.</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-151.html#d-174">D-174</a>'s list.</p>
+<h2 id="d-371">D-371 — Check binding sides both ways at attach, and keep the empty enumeration a degenerate<a class="self" href="#d-371" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Two binding rulings.</p>
+<ul>
+<li>The obligations a binding's side traits create are enforced both ways at attach, by the error fallbacks <code>claims(::AbstractBinding)</code> and <code>reads(::AbstractBinding)</code> and by a bidirectional conformance check. <code>is_input &amp;&amp; !is_greedy</code> calls <code>claims(b)</code> once. <code>is_input &amp;&amp; is_greedy</code> computes the claim, and a defined <code>claims</code> method is an error. <code>is_output</code> calls <code>reads(b)</code>. Declaring neither side, or <code>is_greedy</code> without <code>is_input</code>, is an error. So is a specific <code>claims</code> or <code>reads</code> method defined for the binding type while its trait is false, detected by <code>which</code> against the fallback at a stopped-sim service point. A missing method under a true trait and a defined method under a false trait both report <code>BindingContractMismatch</code>, naming the trait and the method at fault.</li>
+<li><code>is_input(b) = true</code> with <code>claims(b) = ()</code> is the honest may-write-nothing degenerate. The maximal surface still requires the explicit <code>is_greedy</code> declaration.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-6">§11.6</a></p>
+<p><strong>Rationale.</strong> Each bullet restates what <a class="cite" href="log-151.html#d-177">D-177</a>'s Rationale recorded outside its Position. The first restates its conformance check, from "a bidirectional conformance check at attach" to <code>BindingContractMismatch</code>. The second restates the empty-enumeration doctrine <a class="cite" href="log-151.html#d-177">D-177</a> records as surviving untouched. <a class="cite" href="log-151.html#d-177">D-177</a>'s Position declares the traits but not their enforcement. <a class="cite" href="log-201.html#d-216">D-216</a>'s Position adds the binding that declares neither side to <code>BindingContractMismatch</code>, one case of the check, not the check. The entry decides nothing new.</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-151.html#d-177">D-177</a>'s list.</p>
+<h2 id="d-372">D-372 — Make <code>shutdown!</code> tolerate a partially initialized device<a class="self" href="#d-372" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> <code>shutdown!</code> must tolerate a partially initialized device and close only what is open, the same defensiveness the crash path already demands. The obligation is taught (<a class="cite" href="11.html#s11-6">§11.6</a>, <a class="cite" href="A.html#sA">Appendix A</a>).</p>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-6">§11.6</a>, <a class="cite" href="12.html#s12-4">§12.4</a></p>
+<p><strong>Rationale.</strong> This restates the taught obligation <a class="cite" href="log-101.html#d-138">D-138</a>'s Rationale records outside its Position. It follows from the bracket that Position rules. A throw in <code>init!</code> sends the device straight to <code>shutdown!</code>, so release is unconditional. <a class="cite" href="log-251.html#d-268">D-268</a>'s Position quotes "close only what is open" from <a class="cite" href="11.html#s11-6">§11.6</a> for a repeated call and for a call with no <code>init!</code> before it. The entry decides nothing new.</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-101.html#d-138">D-138</a>'s list.</p>
+<h2 id="d-373">D-373 — Dissolve <code>should_close</code>, and teach the device loop's two obligations<a class="self" href="#d-373" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Two device-loop rulings.</p>
+<ul>
+<li><code>should_close</code> dissolves into the loop body returning, a voluntary exit.</li>
+<li>The two author obligations, the <code>running(handle)</code> predicate and interruptible blocking, are taught (<a class="cite" href="A.html#sA">Appendix A</a>) and diagnosed (<code>DeviceJoinTimeout</code>, a stale heartbeat), never forced.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-6">§11.6</a>, <a class="cite" href="12.html#s12-4">§12.4</a></p>
+<p><strong>Rationale.</strong> Each bullet restates a clause of <a class="cite" href="log-101.html#d-102">D-102</a>'s Rationale that its Position does not state. <a class="cite" href="log-001.html#d-030">D-030</a>'s Position names the predecessor's <code>should_close</code> path, not its dissolution. The entry decides nothing new.</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-101.html#d-102">D-102</a>'s list.</p>
+<h2 id="d-374">D-374 — Keep a dead device rostered, guard mid-run readers, and compile the drain against the roster<a class="self" href="#d-374" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Three roster-freeze rulings.</p>
+<ul>
+<li>Device death mid-run is not detach. The task dies, the heartbeat reports it, and the claims and roster entry persist to run end. Orphans are recovered between runs, by a stop, a <code>detach!</code> and <code>init!</code>, or by <code>replay!</code> to the end and a <code>run!</code> continuation.</li>
+<li>Mid-run attach for pure readers is a guarded addition. A pure reader has no input half, claims nothing and moves no surface. A dynamic reader list would touch only <a class="cite" href="12.html#s12-3">§12.3</a>'s wakeups, the heartbeat and the shutdown join, never the drain.</li>
+<li>The drain is fully compilable against the frozen roster. The specialization is an implementation freedom, not an obligation.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-3">§11.3</a>, <a class="cite" href="11.html#s11-4">§11.4</a>, <a class="cite" href="11.html#s11-6">§11.6</a>, <a class="cite" href="12.html#s12-2">§12.2</a>, <a class="cite" href="12.html#s12-4">§12.4</a></p>
+<p><strong>Rationale.</strong> Each bullet restates a clause of <a class="cite" href="log-101.html#d-106">D-106</a>'s Rationale that its Position does not state. The first reverses <a class="cite" href="log-051.html#d-087">D-087</a>'s zombie-claims rejection, as <a class="cite" href="log-101.html#d-106">D-106</a> records. <a class="cite" href="log-101.html#d-106">D-106</a>'s clause that all write-surface checks move to staging and the drain is pure application is not restated, because <a class="cite" href="log-001.html#d-044">D-044</a>'s Position states it. The entry decides nothing new.</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-101.html#d-106">D-106</a>'s list.</p>
+<h2 id="d-375">D-375 — Identify a device by its instance, and admit it on identity then claims<a class="self" href="#d-375" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Device identity and admission stand as <a class="cite" href="log-101.html#d-109">D-109</a> ruled them, less its affinity check.</p>
+<ul>
+<li>Identity is the instance (<code>===</code>). An instance occupies at most one roster entry, and two instances of one type are two devices.</li>
+<li>The stable device id is assigned at <code>attach!</code>. It is monotonic per <code>Simulation</code>, never reused, and lives with its roster entry across runs.</li>
+<li>Admission is a two-part check at attach. Identity comes first (<code>AlreadyAttached</code>, rebinding being <code>detach!</code> then <code>attach!</code>), then claims (<code>ClaimConflict</code>, always between distinct devices).</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-3">§11.3</a></p>
+<p><strong>Rationale.</strong> This restates the identity and admission halves of <a class="cite" href="log-101.html#d-109">D-109</a>'s Position. <a class="cite" href="log-301.html#d-310">D-310</a> superseded <a class="cite" href="log-101.html#d-109">D-109</a>, and its Rationale records that these halves survive: identity by instance, the stable id at attach, <code>AlreadyAttached</code> and <code>ClaimConflict</code>. <a class="cite" href="log-101.html#d-109">D-109</a>'s affinity third, <code>CallerTaskConflict</code>, fell with <a class="cite" href="log-301.html#d-310">D-310</a>'s withdrawal of <code>needs_calling_task</code>, so admission has two parts. The entry decides nothing new.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Idempotent no-op on re-<code>attach!</code> of a rostered device:</em> silently discards the binding the caller handed over, the warn-but-continue pattern (<a class="cite" href="log-101.html#d-109">D-109</a>).</li>
+<li><em>Silent double-rostering of claim-free readers:</em> two tasks racing on one device instance's own state, and a double <code>init!</code>/<code>shutdown!</code> on one OS resource (<a class="cite" href="log-101.html#d-109">D-109</a>).</li>
+</ul>
+<h2 id="d-376">D-376 — Give the services ownership of root-input initial values<a class="self" href="#d-376" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> The services own root-input initial values. Neither export entries nor face declarations carry root-input defaults.</p>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-3">§11.3</a>, <a class="cite" href="14.html#s14-6">§14.6</a></p>
+<p><strong>Rationale.</strong> This restates the reasons of two rejections that no Position states. <a class="cite" href="log-001.html#d-047">D-047</a>'s Rejected list refuses initial values as export-entry defaults, because trim writes values it solved for and "services own initialization". <a class="cite" href="log-051.html#d-068">D-068</a>'s refuses face-declaration defaults. <a class="cite" href="log-051.html#d-068">D-068</a>'s Position has the services enforce coverage before writing anything, which assumes the ownership but does not state it. The sources say slot where the spec now says root input. The entry decides nothing new.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Root-input initial values as export-entry defaults:</em> trim writes values it solved for (<a class="cite" href="log-001.html#d-047">D-047</a>).</li>
+<li><em>Face-declaration defaults:</em> condition data inside the wiring contract, reopening the bare-types rule and the competing-defaults problem (<a class="cite" href="log-051.html#d-068">D-068</a>).</li>
+</ul>
+<h2 id="d-377">D-377 — Count the snapshot log's stride from the run's first snapshot<a class="self" href="#d-377" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> The snapshot log's stride counts boundaries from the run's first snapshot. That snapshot is the boundary-zero snapshot under <code>init!</code>, and the snapshot <code>restore!</code> or <code>replay!</code> publishes as it builds the run.</p>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-2">§11.2</a></p>
+<p><strong>Rationale.</strong> <a class="cite" href="log-101.html#d-137">D-137</a>'s Rationale names the boundary-zero and terminal snapshots as the log's endpoints, and <a class="cite" href="log-351.html#d-368">D-368</a> restates them. Neither names the first endpoint of a restored or replayed run, and nothing records where the stride counts from. The code counts each ordinal from the first endpoint's, which a restore places past zero (<a class="cite" href="log-251.html#d-274">D-274</a>). The owner ratified <a class="cite" href="11.html#s11-2">§11.2</a>'s sentences as written on 2026-10-14, after chapter 11's rewrite found no entry behind them.</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-101.html#d-137">D-137</a>'s list.</p>
+<h2 id="d-378">D-378 — Make a claim what a device may write, not what it will<a class="self" href="#d-378" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> A claim is the set of faces a device may write, not the set it will write, so a device whose write set depends on its data claims its binding's whole enumerated set.</p>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-3">§11.3</a>, <a class="cite" href="D.html#sD-6">§D.6</a></p>
+<p><strong>Rationale.</strong> <a class="cite" href="log-001.html#d-044">D-044</a>'s Position makes a device's claim set enumerated and bounded by its binding. It does not say whether the claim bounds what the device may write or predicts what it will. A UDP/JSON peer writes whichever faces each message names, and <code>map_input</code> is user code the framework never inspects (<a class="cite" href="log-351.html#d-382">D-382</a>). Nothing narrower than the binding's enumeration is known at attach. The cost is liveness, since every enumerated face stays claimed for the whole attachment. The owner ratified <a class="cite" href="11.html#s11-3">§11.3</a>'s sentence as written on 2026-10-14, after chapter 11's rewrite found no entry behind it.</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-001.html#d-044">D-044</a>'s list.</p>
+<h2 id="d-379">D-379 — Make the frame's outcome a pure function of the drained batches<a class="self" href="#d-379" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> The drain makes a frame's outcome a pure function of the batches it drains, while which frame a write lands in stays wall-clock reality.</p>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-4">§11.4</a></p>
+<p><strong>Rationale.</strong> <a class="cite" href="log-001.html#d-024">D-024</a>'s Position fixes the drain's mechanics, one <code>atomicswap</code> per cell in attachment order, and <a class="cite" href="log-001.html#d-044">D-044</a>'s exclusivity leaves that order to diagnostics alone. Neither states the guarantee the mechanics deliver. Deterministic replay needs it from the drain (<a class="cite" href="2.html#s2-4">§2.4</a>). The owner ratified <a class="cite" href="11.html#s11-4">§11.4</a>'s sentence as written on 2026-10-14, after chapter 11's rewrite found no entry behind it.</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-001.html#d-024">D-024</a>'s list.</p>
+<h2 id="d-380">D-380 — Accept the raw stick levels as the trace's known loss<a class="self" href="#d-380" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> The raw stick levels are a known, accepted loss of the trace, so a session cannot be re-run through different conditioning curves.</p>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-4">§11.4</a></p>
+<p><strong>Rationale.</strong> <a class="cite" href="log-001.html#d-045">D-045</a>'s Position puts conditioning upstream of the faces, and <a class="cite" href="log-001.html#d-024">D-024</a>'s makes the trace a record of root-input-level batches. Together they make the trace hold post-conditioning levels, exactly what the model consumed, which keeps replay exact. Neither entry says the raw levels may be lost. The owner ratified <a class="cite" href="11.html#s11-4">§11.4</a>'s sentence as written on 2026-10-14, after chapter 11's rewrite found no entry behind it.</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-001.html#d-045">D-045</a>'s list.</p>
+<h2 id="d-381">D-381 — Make <code>should_abort</code> an attachment fact, never a device property<a class="self" href="#d-381" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> <code>should_abort</code> is per-attachment and never a device property, since the same device can be advisory in one deployment and decisive in another.</p>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-6">§11.6</a>, <a class="cite" href="12.html#s12-4">§12.4</a>, <a class="cite" href="D.html#sD-6">§D.6</a></p>
+<p><strong>Rationale.</strong> This restates the reason of a rejection that no Position states. <a class="cite" href="log-101.html#d-138">D-138</a>'s Rejected list refuses declaring <code>should_abort</code> in the device authoring contract, as a function or a trait, because it is an attachment fact. <a class="cite" href="log-101.html#d-138">D-138</a>'s Rationale makes it an <code>attach!</code> keyword, and <a class="cite" href="log-151.html#d-177">D-177</a>'s Position shows it in the signature, but neither says it is never a device property. The owner ratified <a class="cite" href="11.html#s11-6">§11.6</a>'s sentence as written on 2026-10-14, after chapter 11's rewrite found no entry behind it.</p>
+<p>Annotation (2026-12-26): amended by <a class="cite" href="log-551.html#d-569">D-569</a>. The keyword is <code>required</code>, <code>true</code> by default. It is still an attachment fact.</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-101.html#d-138">D-138</a>'s list.</p>
+<h2 id="d-382">D-382 — Keep binding side traits trivial and the mappings the loop's own<a class="self" href="#d-382" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Two binding rulings.</p>
+<ul>
+<li>A side trait is a declaration, not a computation. <code>is_input</code>, <code>is_output</code> and <code>is_greedy</code> each return a literal, or a flag read off a field fixed when the binding is constructed.</li>
+<li><code>map_input</code> and <code>map_output</code> are conventions of the device's own loop. The framework never calls them and never checks them, and <a class="cite" href="A.html#sA">Appendix A</a> teaches them.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-6">§11.6</a>, <a class="cite" href="A.html#sA">Appendix A</a>, <a class="cite" href="D.html#sD-6">§D.6</a></p>
+<p><strong>Rationale.</strong> The first bullet is new, ruled by the owner on 2026-10-14. <a class="cite" href="A.html#sA">Appendix A</a> taught it and cited <a class="cite" href="11.html#s11-6">§11.6</a>, which did not state it. One <code>attach!</code> reads each trait more than once. <code>check_binding</code> reads all three, then the attach reads <code>is_input</code> to take the claim, <code>is_output</code> to compile the gather, and <code>is_greedy</code> to pick the claim's source and to warn of an empty greedy claim. <a class="cite" href="log-351.html#d-371">D-371</a>'s conformance check vouches only for the answers it saw. A trait that answered <code>is_greedy</code> false to the check and true to the claim would stake the whole unclaimed complement past the greedy-with-claims error. That is the maximal surface without the explicit declaration <a class="cite" href="log-351.html#d-371">D-371</a> requires.</p>
+<p>The second bullet restates <a class="cite" href="log-151.html#d-177">D-177</a>'s Rationale and decides nothing new. <a class="cite" href="log-101.html#d-103">D-103</a>'s Position lists the mappings among the methods a binding implements, and an annotation there records this reading.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Leaving the rule to <a class="cite" href="A.html#sA">Appendix A</a> and dropping its pointer to <a class="cite" href="11.html#s11-6">§11.6</a>:</em> <a class="cite" href="A.html#sA">Appendix A</a> indexes taught contracts by the section where each lives, so the bullet would point nowhere, and the conformance check's verdict would rest on advice.</li>
+</ul>
+<h2 id="d-383">D-383 — Admit the LQR tracker, with a standby axis and a discrete saturation code on the controller blocks<a class="self" href="#d-383" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> <code>LQRTracker</code> and <code>DiscreteLQRTracker</code> join the library under <a class="cite" href="log-301.html#d-313">D-313</a>'s guidelines, and the four controller blocks share one anti-windup design. Four rulings.</p>
+<ul>
+<li>The tracker implements <code>u_raw = u_trim + K_fwd (z_ref - z_trim) - K_fbk (x - x_trim) + q</code> with an <code>n_u</code>-wide integrator driven by <code>K_int (z_ref - z)</code>, over <code>LQRTrackerBlock{NX, NU, NZ, Hold, Track, Standby, Fixed}</code> as the PID is over <code>PIDBlock</code>. The gains and the trim triple are instance data, any of them a port by <code>AsPort()</code>, and their design, the Riccati solve and the feedforward <code>K_fwd = M_22 + K M_12</code>, stays in the design script. The ports are <code>x</code>, <code>z</code> and <code>z_ref</code>.</li>
+<li>A third axis, <code>standby = true</code>, adds the <code>Bool</code> input <code>engaged</code> and, where tracking has not, the input <code>v</code>, on <code>PID</code>, <code>DiscretePID</code> and the two trackers. While not engaged the error is gated off and <code>v</code> is the reference whatever the code. A fixed infinite <code>Tt</code> is refused with it.</li>
+<li><code>DiscretePID</code> and <code>DiscreteLQRTracker</code> publish <code>saturation</code>, the own clamp's <code>Int8</code> code, written to the store at the tick and published from stage 1 at the next. <code>PID</code> and <code>LQRTracker</code> publish none.</li>
+<li>The companion <code>lqr_tracker.md</code> carries the derivation, the cascade and the probe; <code>pid_anti_windup.md</code> section 11 carries the axis and the output.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="13.html#s13-7">§13.7</a></p>
+<p><strong>Rationale.</strong> The tracker descends from FlightPhysics's <code>LQR</code> model, whose law transfers unchanged while the mechanisms around it do not: parameters overwritten by a lookup become ports, a reset on every mode change becomes the standby axis, a halt against the own previous code becomes the correction, and the saturation output the outer loops read is kept where the tier makes it legitimate. Against the guidelines, the tracker is domain-agnostic, it is the one block that shows the trim and linearize pipeline closing on itself, its static matrices and per-channel windup are easy to get wrong, and the C172 hand-writes it five times. The vector PID cannot stand in, since its <code>Ki</code> is componentwise and the integral path is a matrix map.</p>
+<p>The standby axis closes a gap the owner found on 2026-10-14. The hold's reference rule reads <code>v</code> only while the code is nonzero, so a block not in command but unsaturated ignores <code>v</code>, and the variant that follows <code>v</code> unconditionally cannot hold. A cascade whose outer blocks must hold on the inner code while in command and follow the selected command while not has no spelling in two axes. The axis is Åström and Hägglund's manual mode with tracking, and the probe recorded in <code>lqr_tracker.md</code> section 7 measured the switchover bump at <code>4.76</code> with nothing, <code>1.92</code> with tracking always, and <code>0.002</code> with the error gated off and a short <code>Tt</code>.</p>
+<p>The code is published on the discrete tier because there it flips only on a tick boundary and its stage-1 publication breaks the cascade cycle, where a code from a continuous clamp is a mode made silently (<a class="cite" href="2.html#s2-3">§2.3</a>). A signed limit status reported up a cascade is Foundation Fieldbus's <code>BKCAL_OUT</code> and PX4's per-actuator saturation status, so the design follows two industries' practice.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Tracking in place of the code:</em> following the actuator position couples the outer integrator to the actuator lag, and <code>pid_anti_windup.md</code>'s cascade table ranks tracking alone as the weakest variant; following the inner <code>u</code> closes a real cycle on the discrete tier.</li>
+<li><em>The code from stage 2, off the fresh clamp:</em> an outer hold wired from it closes an algebraic cycle through the outer block, and on the continuous tier the flip lands inside a step.</li>
+<li><em>A continuous moded code, the <code>LimitedIntegrator</code> pattern on <code>u_raw</code>:</em> <code>4N</code> events and a localization per crossing for a consumer that does not exist; feasible later, since a guard may read <code>y</code>.</li>
+<li><em>Reinterpreting the hold's reference rule to read <code>v</code> while unsaturated:</em> it would restore the coupling the hold exists to remove.</li>
+<li><em>A reset input in place of standby:</em> the FlightPhysics one-shot, which leaves the block's integrator wherever it drifted until the next reset and needs model-level sequencing to fire.</li>
+<li><em>The block computing <code>K_fwd</code> from the linearization:</em> the feedforward needs only an inverse, but it belongs with the Riccati solve, which brings a dependency the package does not want, and a block that takes designed gains tests as <code>StateSpace</code> does.</li>
+<li><em>Standby with a fixed infinite <code>Tt</code> allowed:</em> it follows nothing and freezes instead, a mistake the constructor can see.</li>
+</ul>
+<p><strong>Divergence.</strong> Simulink's PID Controller block serves bumpless transfer and external back-calculation from one <code>TR</code> port and one switch, and has no saturation input; here hold, tracking and standby are three axes, each changing the law in one place, because the C172's cascade needs the hold and the standby together and the tracking apart from both.</p>
+<p>Annotation (2026-10-14): <a class="cite" href="log-351.html#d-384">D-384</a> names the published code <code>saturated</code>, since a holding discrete controller declaring its input and its output under one name is refused as a root (<a class="cite" href="8.html#s8-6">§8.6</a>, <a class="cite" href="log-201.html#d-210">D-210</a>).</p>
+<p>Annotation (2026-10-14): increment 73's review found PX4's per-actuator saturation status and its rate controller's per-axis integrator stop to be separate mechanisms, the stop reading the unallocated torque and not the status; <code>lqr_tracker.md</code> section 6 states them apart. The signed status reported up a cascade stands on Foundation Fieldbus alone.</p>
+<p>Annotation (2026-10-14): <a class="cite" href="log-351.html#d-385">D-385</a> folds the standby axis into the hold as its second input <code>engaged</code>, two type parameters in place of three; the tracker, the code and the companion rulings stand.</p>
+<p>Annotation (2026-11-12): the controller blocks are the controllers since <a class="cite" href="log-451.html#d-453">D-453</a>, and their parents are <code>AbstractAntiWindupController</code>, <code>AbstractPID</code> and <code>AbstractLQRTracker</code>. The tracker and the rest stand.</p>
+<p>Annotation (2026-12-08): amended by <a class="cite" href="log-501.html#d-515">D-515</a>. The two discrete controllers publish the code from stage 2, off the tick's own <code>u_raw</code>, and the store holds none. The second rejected alternative is the position since. The hold's input is <code>NoFeedthrough</code> since <a class="cite" href="log-451.html#d-500">D-500</a>, so the code closes no cycle through an outer controller. The tracker, the hold and the continuous controllers' lack of a code stand.</p>
+<p>Annotation (2026-12-24): amended by <a class="cite" href="log-551.html#d-554">D-554</a>. The three axes are the parameters <code>saturation</code>, <code>engaged</code> and <code>v</code>, each a value or a port, and no type parameter names them. The tracker stands.</p>
+<h2 id="d-384">D-384 — Publish the discrete controllers' saturation code as <code>saturated</code><a class="self" href="#d-384" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> <code>DiscretePID</code> and <code>DiscreteLQRTracker</code> publish the own clamp's <code>Int8</code> code as the output <code>saturated</code>, off a store field of the same name, where <a class="cite" href="log-351.html#d-383">D-383</a> named it <code>saturation</code>. The hold's input stays <code>saturation</code>, and <code>DiscreteLimitedIntegrator</code> keeps publishing its code as <code>saturation</code>, since it declares no input of that name.</p>
+<p><strong>Sections.</strong> <a class="cite" href="8.html#s8-6">§8.6</a>, <a class="cite" href="13.html#s13-7">§13.7</a></p>
+<p><strong>Rationale.</strong> A primitive root's face set is the union of its <code>u_types</code> and <code>y_types</code> keys (<a class="cite" href="8.html#s8-6">§8.6</a>, <a class="cite" href="log-201.html#d-210">D-210</a>), so a holding discrete controller declaring the input and the output under one name is refused as a root with <code>FaceNameCollision</code>, and the smallest model of the block, the block alone, cannot build. Stage 1 of increment 73 found it on 2026-10-14; <a class="cite" href="log-351.html#d-383">D-383</a>'s probe used a clamp with no hold input and could not see it. The output is the new face, so it takes the new name, and the wire from an inner block's <code>saturated</code> to an outer block's <code>saturation</code> reads as what it does.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Keeping the name and barring a holding discrete controller as a root:</em> a block that builds only inside a model is a limitation nothing in the design asks for.</li>
+<li><em>Renaming the hold's input:</em> it is shipped, every hold wiring lands on it, and <code>pid_anti_windup.md</code> section 4 documents it.</li>
+</ul>
+<p>Annotation (2026-12-08): amended by <a class="cite" href="log-501.html#d-515">D-515</a>. The output <code>saturated</code> comes from stage 2 and no store field stands behind it. The name stands.</p>
+<h2 id="d-385">D-385 — Two controller axes, the hold with two inputs and the tracking reference<a class="self" href="#d-385" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> superseded → <a class="cite" href="log-551.html#d-554">D-554</a></p>
+<p><strong>Position.</strong> The four controller blocks carry two <code>Bool</code> type parameters, <code>Hold</code> and <code>Track</code>, in place of <a class="cite" href="log-351.html#d-383">D-383</a>'s three. Four rulings.</p>
+<ul>
+<li><code>hold = true</code> adds two independent inputs, <code>saturation</code>, the <code>Int8</code> code of the path downstream, and <code>engaged</code>, the <code>Bool</code> that says the block is in command; <code>tracking = true</code> adds <code>v</code>, the value <code>u_raw</code> converges to while the block is not free. Each port is at the block's output shape, so a vector block takes static vectors of its width, <code>engaged</code> included.</li>
+<li>The law is one table over the channel's condition. Free, a zero code while engaged: the error passes and the reference is the own <code>u</code>. Limited, a nonzero code while engaged: the error is gated by sign and the reference is <code>v</code> where the block tracks, else <code>u</code>. Not engaged, which takes precedence over the code: the error is zero and the reference is <code>v</code> where the block tracks, else <code>u</code>, the freeze. Without the hold inputs the error passes and the reference is <code>v</code> where the block tracks, else <code>u</code>.</li>
+<li><code>tracking = true</code> with a fixed infinite <code>Tt</code> is refused at construction; a scheduled <code>Tt</code> passes. The refusal <a class="cite" href="log-351.html#d-383">D-383</a> placed on standby moves here, and the hold alone needs no <code>Tt</code>.</li>
+<li>The keyword <code>standby</code> and the parameter <code>Standby</code> are retired.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="13.html#s13-7">§13.7</a></p>
+<p><strong>Rationale.</strong> The space a controller's integrator lives in has two kinds of thing: conditions that arrive from the loop, the path being unable to follow in a direction and the block being out of command, and one reference, the value to converge to while a condition holds. <a class="cite" href="log-351.html#d-383">D-383</a> put the second condition beside the reference as a third axis. That gave the docstring tables a degenerate row, made two of the eight combinations near duplicates, let the reference arrive with a condition instead of on its own, and left the freeze, standby without a reference, with no spelling. Tracking's <code>v</code> and standby's <code>v</code> are one mechanism, convergence at rate <code>1/Tt</code>, under two conditions, so the reference is one port and the conditions are the hold's. The two conditions stay two ports because they differ in type, in granularity and in source, a directional per-channel code from the actuator path and a flag from the mode logic, and the block owns the precedence between them. The flag reads true in command so that a selector among parallel paths publishes one-hot flags each block wires directly, and a block nobody has selected sits in standby. The flag is per channel at the output's shape so a multi-output tracker can hand one channel to the pilot while the law keeps the others. <code>Tt</code> serves the reference alone: with the own <code>u</code> and no own limits the correction is identically zero and <code>Tt = Inf</code> is its honest spelling, with own limits it is plain windup the constructor cannot tell from a fence never touched, and with <code>v</code> it is the only path through which <code>v</code> reaches the integrator, so there the infinite value is a mistake the constructor can see.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Superseded position — standby as a third axis (<a class="cite" href="log-351.html#d-383">D-383</a>):</em> a condition beside a reference; the degenerate table row, the duplicate corners and the unspeakable freeze above.</li>
+<li><em>One per-channel status port merging the code and the flag:</em> an enumeration mixing a directional value with a flag, and the precedence between them pushed into a junction in every mode-switched model.</li>
+<li><em>A flag per block:</em> it cannot spell a channel handed to the pilot while the others fly; a model whose mode is one flag broadcasts it.</li>
+<li><em>The port named <code>standby</code>, true in standby:</em> the selector would publish the complement of what it means, and the zero state would be "in command".</li>
+<li><em>Refusing an infinite <code>Tt</code> with the hold:</em> the hold's inputs gate the error and need no correction.</li>
+</ul>
+<p><strong>Divergence.</strong> Simulink's PID Controller block serves tracking and bumpless transfer from one <code>TR</code> port and one switch; here the hold's two inputs and the reference stay apart because they come from three sources, the actuator path, the mode logic and the selected command.</p>
+<h2 id="d-386">D-386 — Run no framework task as a thread monopolist<a class="self" href="#d-386" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> No framework task is a thread monopolist.</p>
+<p><strong>Sections.</strong> <a class="cite" href="12.html#s12-2">§12.2</a></p>
+<p><strong>Rationale.</strong> This restates the first ground of <a class="cite" href="log-001.html#d-027">D-027</a>'s rejection of a hard <code>nthreads</code> error, "no framework thread monopolist", which its Position does not state. The spin's reason is not restated, because it is a reason and not a ruling, and <a class="cite" href="log-001.html#d-027">D-027</a>'s Rejected list keeps it. The entry decides nothing new.</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-001.html#d-027">D-027</a>'s list.</p>
+<h2 id="d-387">D-387 — Reproduce an error by trace replay, never by resuming the simulation<a class="self" href="#d-387" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> An error is reproduced by trace replay, not by resurrecting the errored simulation.</p>
+<p><strong>Sections.</strong> <a class="cite" href="12.html#s12-6">§12.6</a>, <a class="cite" href="13.html#s13-6">§13.6</a></p>
+<p><strong>Rationale.</strong> This restates the reason in <a class="cite" href="log-051.html#d-059">D-059</a>'s Rejected list for refusing resumable-after-error simulations, which its Position does not state: the stores may be mid-boundary, and reproduction is trace replay, not resurrection. <a class="cite" href="log-051.html#d-059">D-059</a>'s Position makes <code>errored</code> terminal. The entry decides nothing new.</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-051.html#d-059">D-059</a>'s list.</p>
+<h2 id="d-388">D-388 — <code>step!</code>'s contract, and the authored re-run<a class="self" href="#d-388" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Four rulings on partial advance and the re-run.</p>
+<ul>
+<li><code>step!(sim; frames)</code> is a synchronous partial advance through ordinary frames, bit-identical to the same frames under <code>run!</code>. It returns the frames actually advanced.</li>
+<li>Between <code>step!</code> calls the status is <code>initialized</code>, boundary-consistent and ready to advance, and <code>run!</code> may follow <code>step!</code> from the current boundary.</li>
+<li><code>t_end</code> and the honoured stop requests end a <code>step!</code> through the ordinary <a class="cite" href="12.html#s12-4">§12.4</a> tail.</li>
+<li><code>stopped → init! → run!</code> is supported, and attachments persist across it as roster entries, orthogonal to the run lifecycle.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="12.html#s12-6">§12.6</a></p>
+<p><strong>Rationale.</strong> Each bullet restates a clause of <a class="cite" href="log-051.html#d-088">D-088</a>'s Rationale that its Position does not state. The source's <code>stop_on</code> is the stop requests since <a class="cite" href="log-301.html#d-316">D-316</a>. Its clauses that <code>init!</code> clears the trace and log and that <code>t_end</code> and <code>stop_on</code> are re-bindable at <code>run!</code> are not restated, because <a class="cite" href="log-251.html#d-255">D-255</a> replaced both. The entry decides nothing new.</p>
+<p>Annotation (2026-12-27): amended by <a class="cite" href="log-551.html#d-580">D-580</a>. <code>step!(sim; steps)</code> counts steps.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>A <code>run!</code>-only surface:</em> kills the test-harness advance-assert idiom and the REPL fly-inspect-continue idiom, neither of which is a <a class="cite" href="12.html#s12-5">§12.5</a> script (<a class="cite" href="log-051.html#d-088">D-088</a>).</li>
+</ul>
+<h2 id="d-389">D-389 — Scope device observables to the run, and keep stepping deviceless<a class="self" href="#d-389" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Two rulings on devices outside a run.</p>
+<ul>
+<li>Voluntary exit and the <a class="cite" href="12.html#s12-2">§12.2</a> liveness heartbeat are run-scoped. A device unplugged while stopped surfaces as the next run's device-<code>init!</code> failure.</li>
+<li>A stepping session is deviceless by construction: <code>attach!</code> only registers, and tasks appear at the next <code>run!</code>.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="12.html#s12-4">§12.4</a>, <a class="cite" href="12.html#s12-6">§12.6</a>, <a class="cite" href="13.html#s13-4">§13.4</a></p>
+<p><strong>Rationale.</strong> Each bullet restates a clause of <a class="cite" href="log-051.html#d-093">D-093</a>'s Rationale that its Position does not state. The source's <code>should_close</code> is the loop body's voluntary exit since <a class="cite" href="log-351.html#d-373">D-373</a>. The entry decides nothing new.</p>
+<p>Annotation (2026-12-14): amended by <a class="cite" href="log-501.html#d-522">D-522</a>. <code>attach!</code> is refused between <code>step!</code> calls, and a stepping session keeps the roster its door found.</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-051.html#d-093">D-093</a>'s list.</p>
+<h2 id="d-390">D-390 — The harness writer's read half, and <code>step!</code>'s duration spelling<a class="self" href="#d-390" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Three rulings on the harness writer's reads and <code>step!</code>.</p>
+<ul>
+<li><code>latest(sim)</code> is the read half. It returns the current published snapshot, the same immutable value device handles read.</li>
+<li><code>step!</code> takes the duration spelling <code>t_plus</code>, whole frames until the boundary time covers the duration, mutually exclusive with <code>frames</code>.</li>
+<li>An inspection accessor returning the immutable snapshot is not the public closure-evaluation API whose cost <a class="cite" href="13.html#s13-5">§13.5</a> rejects.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="12.html#s12-6">§12.6</a></p>
+<p><strong>Rationale.</strong> The first two bullets restate <a class="cite" href="log-051.html#d-096">D-096</a>'s Rationale and the third a clause of its Rejected list, none of which its Position states. The entry decides nothing new.</p>
+<p>Annotation (2026-12-27): amended by <a class="cite" href="log-551.html#d-580">D-580</a>. <code>t_plus</code> halts at the first step's end that covers the duration.</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-051.html#d-096">D-096</a>'s list.</p>
+<h2 id="d-391">D-391 — Replay re-records, keeps pacing and control, and validates up front<a class="self" href="#d-391" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Four rulings on what replay keeps of the loop.</p>
+<ul>
+<li>Replay re-records its own trace, the header inherited and the prefix bit-identical.</li>
+<li>Pacing and the control plane are unchanged under replay, so paced replay with a visualizer is session playback.</li>
+<li>Validation is loud and up front. The same pass normalizes the recorded sparse records to positional batches, once and off the loop, so the replay drain applies compiled scatters exactly as the live drain does.</li>
+<li>A structural mismatch is an error. A parametric difference is the what-if replay, which promises determinism, and reproduction only against the identical build.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="12.html#s12-7">§12.7</a></p>
+<p><strong>Rationale.</strong> Each bullet restates a clause of <a class="cite" href="log-101.html#d-101">D-101</a>'s Rationale that its Position does not state, in current terms. The Rationale's header taken before boundary zero, and boundary zero re-executed under replay, fell with <a class="cite" href="log-251.html#d-274">D-274</a>, and its interactive writer's records are every writer's since <a class="cite" href="log-151.html#d-176">D-176</a>. Replay ending <code>initialized</code> and devices running as readers are not restated, because <a class="cite" href="log-201.html#d-218">D-218</a>'s Position states them. The entry decides nothing new.</p>
+<p>Annotation (2026-12-20): amended by <a class="cite" href="log-501.html#d-543">D-543</a>. Replay re-records the batch it applied, its values in the target's declared types. The prefix is bit-identical for a recording the loop made, and equal by value for a trace built by hand.</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-101.html#d-101">D-101</a>'s list.</p>
+<p>Annotation (2026-12-24): amended by <a class="cite" href="log-551.html#d-558">D-558</a>. The records stay sparse after the entry pass, their values converted. Each is loaded into its writer's batch as its frame comes, and is then applied as a live one is.</p>
+<h2 id="d-392">D-392 — Never re-check the thread budget per attach<a class="self" href="#d-392" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> The thread budget is never re-checked per attach.</p>
+<p><strong>Sections.</strong> <a class="cite" href="12.html#s12-2">§12.2</a></p>
+<p><strong>Rationale.</strong> This restates a clause of <a class="cite" href="log-101.html#d-106">D-106</a>'s Rejected list, which its Position does not state: the per-attach thread-budget re-checks fell with the earlier attach-anytime design. <a class="cite" href="log-001.html#d-027">D-027</a>'s Position makes the budget a startup warning, and <a class="cite" href="log-101.html#d-106">D-106</a>'s freezes the roster for the run. The doctrine's final form in <a class="cite" href="log-101.html#d-106">D-106</a>'s Rationale is not restated, because <a class="cite" href="log-001.html#d-031">D-031</a>'s Position states it. The entry decides nothing new.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Per-attach thread-budget re-checks, part of the earlier attach-anytime design:</em> priced for a hypothetical workflow (<a class="cite" href="log-101.html#d-106">D-106</a>).</li>
+</ul>
+<h2 id="d-393">D-393 — Let a recorded stop request reproduce its termination<a class="self" href="#d-393" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> A termination the recorded run reached through a stop request reproduces itself under replay.</p>
+<p><strong>Sections.</strong> <a class="cite" href="12.html#s12-7">§12.7</a></p>
+<p><strong>Rationale.</strong> This restates a reason in <a class="cite" href="log-101.html#d-127">D-127</a>'s Rejected list, which its Position does not state. The source's <code>stop_on</code> termination is a stop request's since <a class="cite" href="log-301.html#d-316">D-316</a>. The entry decides nothing new.</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-101.html#d-127">D-127</a>'s list.</p>
+<h2 id="d-394">D-394 — The operator interrupt's masking, escalation and scope<a class="self" href="#d-394" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Three rulings on the operator interrupt.</p>
+<ul>
+<li>Boundary masking is normative, not an implementation hint. The loop masks interrupt delivery across the boundary macro-sequence and takes the deferred raise at its unmask points, all boundary-consistent, and the <code>stopped</code>-with-consistent-stores guarantee depends on it.</li>
+<li>A second interrupt during the tail collapses the remaining device joins immediately, <a class="cite" href="12.html#s12-4">§12.4</a>(5)'s abandonment path taken at once with the devices still named, and the run still ends <code>stopped</code>. Escalation shortens the tail and never reclassifies the run.</li>
+<li>The interrupt's scope is the interactive session. Outside the REPL, Julia's default <code>exit_on_sigint(true)</code> kills the process on SIGINT first, the framework flips nothing process-global, and unattended runs rely on <code>t_end</code> and stop requests.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="12.html#s12-4">§12.4</a></p>
+<p><strong>Rationale.</strong> Each bullet restates a clause of <a class="cite" href="log-101.html#d-132">D-132</a>'s Rationale that its Position does not state. <a class="cite" href="log-251.html#d-294">D-294</a>'s Position names the unmask points. The source's <code>stop_on</code> is the stop requests since <a class="cite" href="log-301.html#d-316">D-316</a>. The entry decides nothing new.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Process-global <code>exit_on_sigint(false)</code> set by the framework:</em> changes process-wide signal behavior behind the user's back, and is wrong for the unattended runs that want the kill (<a class="cite" href="log-101.html#d-132">D-132</a>).</li>
+<li><em>Escalation reclassifying the run as <code>errored</code>:</em> nothing is broken; the operator asked twice for the same stop (<a class="cite" href="log-101.html#d-132">D-132</a>).</li>
+</ul>
+<p>Annotation (2026-11-05): the escalation item is superseded for a forced throw that cuts a frame, which ends the run <code>errored</code> (<a class="cite" href="log-401.html#d-441">D-441</a>).</p>
+<p>Annotation (2026-12-24): amended by <a class="cite" href="log-551.html#d-564">D-564</a>. An interrupt in the tail collapses the joins only where it lands in them. One that lands ahead of them, in a device's <code>unblock!</code> for instance, leaves them their time.</p>
+<p>Annotation (2026-12-27): the clause on process-global state reads for signals alone. A run on Windows opts its process out of a power rule by <a class="cite" href="log-551.html#d-586">D-586</a>.</p>
+<h2 id="d-395">D-395 — Keep heartbeat staleness loose, the heartbeat advisory<a class="self" href="#d-395" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Heartbeat staleness is deliberately loose. The heartbeat is advisory, never a kill trigger, and must tolerate a device legitimately parked in a blocking read.</p>
+<p><strong>Sections.</strong> <a class="cite" href="12.html#s12-2">§12.2</a></p>
+<p><strong>Rationale.</strong> This restates a clause of <a class="cite" href="log-101.html#d-133">D-133</a>'s Rationale that its Position does not state. The Position fixes the 2 s threshold. The other <a class="cite" href="log-101.html#d-133">D-133</a> Rationale rulings <a class="cite" href="12.html#s12-4">§12.4</a> and <a class="cite" href="12.html#s12-7">§12.7</a> rely on are not restated, because Positions state them: the event parameters compared as moving the trajectory, in <a class="cite" href="log-101.html#d-133">D-133</a>'s own; <code>t_end</code> landing on the grid, in <a class="cite" href="log-101.html#d-133">D-133</a>'s too; and stop requests read at every publication, in <a class="cite" href="log-301.html#d-316">D-316</a>'s. The entry decides nothing new.</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-101.html#d-133">D-133</a>'s list.</p>
+<h2 id="d-396">D-396 — Dispose of a failed device <code>init!</code> as an ordinary crash, split on <code>should_abort</code><a class="self" href="#d-396" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Three rulings on a device whose <code>init!</code> throws.</p>
+<ul>
+<li>An init failure gets no diagnostic kind of its own. <code>DeviceCrash</code>'s payload and disposition already fit.</li>
+<li>The device is dead from the run's first frame top, with no dead-marking machinery of its own, and its claims persist to run end. That is <a class="cite" href="11.html#s11-3">§11.3</a>'s death-is-not-detach disposition applied one step earlier than <a class="cite" href="12.html#s12-4">§12.4</a>(6)'s, the orphaned root inputs holding the values the run started with.</li>
+<li>The run's disposition splits on <code>should_abort</code>, uniformly with <a class="cite" href="12.html#s12-4">§12.4</a>(6). With the flag clear the remaining entries initialize and the run starts with the device absent from its first frame. With the flag set the failure requests a control-plane stop already pending at the run's first frame top. The remaining entries still initialize, every rostered device getting its <code>init!</code>/<code>shutdown!</code> pair, and the run ends <code>stopped</code> where it started, through the ordinary <a class="cite" href="12.html#s12-4">§12.4</a> tail, the termination record naming the source.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="12.html#s12-4">§12.4</a></p>
+<p><strong>Rationale.</strong> Each bullet restates a clause of <a class="cite" href="log-101.html#d-138">D-138</a>'s Rationale that its Position does not state, read at the run's start as its 2026-10-15 annotation reads it. The source's orphaned slots are root inputs since <a class="cite" href="log-201.html#d-206">D-206</a>. The entry decides nothing new.</p>
+<p>Annotation (2026-12-26): amended by <a class="cite" href="log-551.html#d-567">D-567</a>. The failure is logged as it happens, beside the report.</p>
+<p>Annotation (2026-12-26): amended by <a class="cite" href="log-551.html#d-569">D-569</a> and <a class="cite" href="log-551.html#d-570">D-570</a>. The flag is <code>required</code>, set by default, and the run's source is <code>DeviceDeparted</code>.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>A dedicated init-failure diagnostic kind:</em> <code>DeviceCrash</code>'s payload and disposition already fit, and <a class="cite" href="C.html#sC">Appendix C</a>'s closed set pays for every addition (<a class="cite" href="log-101.html#d-138">D-138</a>).</li>
+<li><em>Short-circuit teardown on an aborting init failure, ending the run without publishing:</em> invents a second exit path beside <a class="cite" href="12.html#s12-4">§12.4</a>'s one tail and yields a <code>stopped</code> simulation with no terminal snapshot (<a class="cite" href="log-101.html#d-138">D-138</a>).</li>
+</ul>
+<h2 id="d-397">D-397 — Keep the run field never <code>nothing</code><a class="self" href="#d-397" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> The simulation's run field is never <code>nothing</code>.</p>
+<p><strong>Sections.</strong> <a class="cite" href="12.html#s12-6">§12.6</a></p>
+<p><strong>Rationale.</strong> This restates what <a class="cite" href="log-251.html#d-255">D-255</a>'s Rationale and Rejected list record and its Position does not state. The source's <code>Control.lifecycle</code> is <code>lifecycle(sim)</code> since <a class="cite" href="log-301.html#d-317">D-317</a>. The entry decides nothing new.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>A <code>Union{Nothing,Run}</code> field:</em> every accessor branches on a state the lifecycle already reports (<a class="cite" href="log-251.html#d-255">D-255</a>).</li>
+</ul>
+<h2 id="d-398">D-398 — The interrupt's throw dispositions, and the stop word cleared per run<a class="self" href="#d-398" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Three rulings on the interrupt and the stop word.</p>
+<ul>
+<li>A frame that throws while an interrupt is pending ends <code>errored</code> under its own <code>StepError</code>, the cause wrapped under the mask and the pending interrupt consumed at the catch on its way out.</li>
+<li>Julia's forced throw after repeated SIGINTs reaches <a class="cite" href="13.html#s13-4">§13.4</a>'s defensive arm inside the mask. Its disposition is <code>stopped</code> with the frame abandoned, the published record consistent and the stores possibly mid-boundary until the next <code>init!</code>, <code>restore!</code> or <code>replay!</code>.</li>
+<li>The stop word is cleared at a run's start.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="12.html#s12-1">§12.1</a>, <a class="cite" href="12.html#s12-4">§12.4</a>, <a class="cite" href="13.html#s13-4">§13.4</a></p>
+<p><strong>Rationale.</strong> The first two bullets restate <a class="cite" href="log-251.html#d-268">D-268</a>'s annotations of 2026-09-26, the second as its annotation of 2026-10-15 reads it. The third restates its Rejected list, which contrasts the pause flag with the stop word cleared at a run's start. None of them is in its Position. The entry decides nothing new.</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-251.html#d-268">D-268</a>'s list.</p>
+<p>Annotation (2026-11-05): the second bullet is superseded by <a class="cite" href="log-401.html#d-441">D-441</a>. A forced throw that cuts a frame is that frame's failure, wrapped and ending the run <code>errored</code>. The first and third bullets stand.</p>
+<h2 id="d-399">D-399 — Record boundary zero's firings in the header, and make a long run seekable<a class="self" href="#d-399" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Two rulings on the checkpoint as the trace header.</p>
+<ul>
+<li>The trace header records boundary zero's post-firing state faithfully and suppresses nothing.</li>
+<li>A long run is seekable: a checkpoint at boundary <code>k</code> plus the batches from frame <code>k+1</code>.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="12.html#s12-7">§12.7</a></p>
+<p><strong>Rationale.</strong> Each bullet restates a clause of <a class="cite" href="log-251.html#d-274">D-274</a>'s Rationale that its Position does not state. Its Position has replay restore the header and run no boundary zero, so nothing is applied twice. The entry decides nothing new.</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-251.html#d-274">D-274</a>'s list.</p>
+<h2 id="d-400">D-400 — Admit a <code>systemsleep</code> coarse phase as a guarded addition for dedicated-thread deployments<a class="self" href="#d-400" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> A <code>Libc.systemsleep</code> coarse phase for dedicated-thread hard real-time deployments is a guarded addition, unbuilt. Until it is built, every session uses task-yielding <code>sleep</code> (<a class="cite" href="log-001.html#d-027">D-027</a>).</p>
+<p><strong>Sections.</strong> <a class="cite" href="12.html#s12-2">§12.2</a></p>
+<p><strong>Rationale.</strong> <a class="cite" href="log-001.html#d-027">D-027</a> rejects <code>systemsleep</code> because it turns the pacer's wait slot into dead time and makes the periphery correct only when every device task has its own thread. A dedicated-thread deployment meets that precondition by construction, so the starvation <a class="cite" href="log-001.html#d-027">D-027</a> fears cannot happen there, and the variant's smaller overshoot buys back part of <code>margin</code>. Its third objection, a primitive selector as a second knob inside <code>margin</code>, stays while the variant is unbuilt, and a deployment that builds it accepts the knob. The design text that ruled <a class="cite" href="log-001.html#d-027">D-027</a> admitted the variant in these terms, and the log's entry did not carry it. The entry decides nothing new.</p>
+<p><strong>Rejected.</strong> None beyond <a class="cite" href="log-001.html#d-027">D-027</a>'s list.</p>
+</article>
+<nav class="steps" aria-label="Neighbouring pages"><a href="log-301.html"><small>Previous</small>Log, D-301 to D-350</a><a href="log-401.html"><small>Next</small>Log, D-401 to D-450</a></nav>
+</main>
+<div id="pop" role="dialog" aria-label="Definition" tabindex="-1" hidden></div>
+</body></html>

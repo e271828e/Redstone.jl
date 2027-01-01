@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Redstone.jl: Design Description · Redstone.jl design</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="pages.css">
+<script src="popups.js" defer></script><script src="pages.js" defer></script>
+</head><body>
+<header>
+<button type="button" id="menu" aria-expanded="false" aria-controls="side">Menu</button>
+<nav aria-label="Sources"><a href="index.html" aria-current="true">Design</a><a href="log.html">Log</a><a href="../index.html">Docs</a></nav>
+<input type="search" id="query" placeholder="Search, or type 13.4 or D-577" aria-label="Search the design document and the log" autocomplete="off" spellcheck="false">
+</header>
+<div id="results" role="region" aria-label="Search results" hidden></div>
+<nav id="side" aria-label="Pages"><ul><li><a href="index.html" aria-current="page">Contents</a></li><li class="part"><a href="#part-i--foundations">Part I — Foundations</a></li><li><a href="1.html">1. Introduction</a></li><li><a href="2.html">2. Formalism</a></li><li><a href="3.html">3. Component taxonomy</a></li><li><a href="4.html">4. Ports and signals</a></li><li><a href="5.html">5. Evaluation order and feedthrough</a></li><li><a href="6.html">6. Composition: connections, aggregation and hierarchy</a></li><li><a href="7.html">7. State and data representation</a></li><li class="part"><a href="#part-ii--authoring-and-build">Part II — Authoring and build</a></li><li><a href="8.html">8. The declaration layer: components and assemblies</a></li><li><a href="9.html">9. The build pipeline</a></li><li class="part"><a href="#part-iii--execution">Part III — Execution</a></li><li><a href="10.html">10. Time and execution</a></li><li><a href="11.html">11. Runtime periphery: the data plane</a></li><li><a href="12.html">12. Runtime periphery: lifecycle and orchestration</a></li><li class="part"><a href="#part-iv--failure-and-services">Part IV — Failure and services</a></li><li><a href="13.html">13. Error discipline</a></li><li><a href="14.html">14. Stopped-sim services</a></li><li class="part"><a href="#appendices">Appendices</a></li><li><a href="A.html">Appendix A. Taught contracts: the author-facing index</a></li><li><a href="B.html">Appendix B. API synopsis: the entry points</a></li><li><a href="C.html">Appendix C. The diagnostic kind set</a></li><li><a href="D.html">Appendix D. Glossary</a></li></ul></nav>
+<main>
+<article>
+<h1 id="redstonejl-design-description">Redstone.jl: Design Description<a class="self" href="#redstonejl-design-description" aria-label="Address of this heading">#</a></h1>
+<hr />
+<h2 id="contents">Contents<a class="self" href="#contents" aria-label="Address of this heading">#</a></h2>
+<ul>
+<li><a class="cite" href="index.html#part-i--foundations">Part I — Foundations</a>
+<ul>
+<li><a class="cite" href="1.html#s1">1. Introduction</a></li>
+<li><a class="cite" href="2.html#s2">2. Formalism</a>
+<ul>
+<li><a class="cite" href="2.html#s2-1">2.1 Time and boundaries</a></li>
+<li><a class="cite" href="2.html#s2-2">2.2 Integration and inputs</a></li>
+<li><a class="cite" href="2.html#s2-3">2.3 Events: two detection policies</a></li>
+<li><a class="cite" href="2.html#s2-4">2.4 Runs</a></li>
+<li><a class="cite" href="2.html#s2-5">2.5 Exclusions (deliberate)</a></li>
+</ul></li>
+<li><a class="cite" href="3.html#s3">3. Component taxonomy</a>
+<ul>
+<li><a class="cite" href="3.html#s3-1">3.1 Continuous component (the hybrid primitive)</a></li>
+<li><a class="cite" href="3.html#s3-2">3.2 Periodic discrete component</a></li>
+<li><a class="cite" href="3.html#s3-3">3.3 Assembly</a></li>
+<li><a class="cite" href="3.html#s3-4">3.4 Why two tiers, not one hybrid primitive</a></li>
+</ul></li>
+<li><a class="cite" href="4.html#s4">4. Ports and signals</a>
+<ul>
+<li><a class="cite" href="4.html#s4-1">4.1 Immutable value semantics</a></li>
+<li><a class="cite" href="4.html#s4-2">4.2 Consumers see ports, not stages</a></li>
+<li><a class="cite" href="4.html#s4-3">4.3 Table mechanics and port granularity</a></li>
+<li><a class="cite" href="4.html#s4-4">4.4 Function-valued signals: environment access</a></li>
+</ul></li>
+<li><a class="cite" href="5.html#s5">5. Evaluation order and feedthrough</a>
+<ul>
+<li><a class="cite" href="5.html#s5-1">5.1 The ordering problem</a></li>
+<li><a class="cite" href="5.html#s5-2">5.2 Two-stage outputs: signatures, bundles and the hand-off laws</a></li>
+<li><a class="cite" href="5.html#s5-3">5.3 Structural feedthrough: stage roles, execution order and step boundaries</a></li>
+<li><a class="cite" href="5.html#s5-4">5.4 Artificial loops and the escape hatch</a></li>
+<li><a class="cite" href="5.html#s5-5">5.5 Algebraic loop policy: reject at build time</a></li>
+</ul></li>
+<li><a class="cite" href="6.html#s6">6. Composition: connections, aggregation and hierarchy</a>
+<ul>
+<li><a class="cite" href="6.html#s6-1">6.1 Connections and hierarchy</a></li>
+<li><a class="cite" href="6.html#s6-2">6.2 Aggregation: explicit summing junctions</a></li>
+<li><a class="cite" href="6.html#s6-3">6.3 Rates down the hierarchy</a></li>
+</ul></li>
+<li><a class="cite" href="7.html#s7">7. State and data representation</a>
+<ul>
+<li><a class="cite" href="7.html#s7-1">7.1 Continuous state: structured immutable, flat backing</a></li>
+<li><a class="cite" href="7.html#s7-2">7.2 Numeric genericity (eltype)</a></li>
+<li><a class="cite" href="7.html#s7-3">7.3 Discrete state, modes, and workspace</a></li>
+<li><a class="cite" href="7.html#s7-4">7.4 The computer/integrator split</a></li>
+</ul></li>
+</ul></li>
+<li><a class="cite" href="index.html#part-ii--authoring-and-build">Part II — Authoring and build</a>
+<ul>
+<li><a class="cite" href="8.html#s8">8. The declaration layer: components and assemblies</a>
+<ul>
+<li><a class="cite" href="8.html#s8-1">8.1 Position: a declarative trait layer in plain Julia, no macros</a></li>
+<li><a class="cite" href="8.html#s8-2">8.2 The declaration inventory</a></li>
+<li><a class="cite" href="8.html#s8-3">8.3 Visibility: the contract is the interface</a></li>
+<li><a class="cite" href="8.html#s8-4">8.4 Failure walkthroughs (the error-locality grounding)</a></li>
+<li><a class="cite" href="8.html#s8-5">8.5 Assembly declaration: type-based, class by declaration shape</a></li>
+<li><a class="cite" href="8.html#s8-6">8.6 Paths, wiring and faces</a></li>
+<li><a class="cite" href="8.html#s8-7">8.7 Rate scopes</a></li>
+<li><a class="cite" href="8.html#s8-8">8.8 Computed connections and generic holding</a></li>
+</ul></li>
+<li><a class="cite" href="9.html#s9">9. The build pipeline</a>
+<ul>
+<li><a class="cite" href="9.html#s9-1">9.1 The build's three steps</a></li>
+<li><a class="cite" href="9.html#s9-2">9.2 The <code>Build</code> and <code>Deployment</code> artifacts</a></li>
+<li><a class="cite" href="9.html#s9-3">9.3 Probing and input synthesis</a></li>
+<li><a class="cite" href="9.html#s9-4">9.4 Activations: executable sets, laziness, caching</a></li>
+<li><a class="cite" href="9.html#s9-5">9.5 The always-on conformance check</a></li>
+<li><a class="cite" href="9.html#s9-6">9.6 Stopped-sim services as activation clients</a></li>
+<li><a class="cite" href="9.html#s9-7">9.7 The compiled executor</a></li>
+<li><a class="cite" href="9.html#s9-8">9.8 Allocation policy: a scoped invariant</a></li>
+</ul></li>
+</ul></li>
+<li><a class="cite" href="index.html#part-iii--execution">Part III — Execution</a>
+<ul>
+<li><a class="cite" href="10.html#s10">10. Time and execution</a>
+<ul>
+<li><a class="cite" href="10.html#s10-1">10.1 Loop ownership: the framework owns the simulation loop</a></li>
+<li><a class="cite" href="10.html#s10-2">10.2 The stepper seam</a></li>
+<li><a class="cite" href="10.html#s10-3">10.3 Signal-table consistency is a boundary property</a></li>
+<li><a class="cite" href="10.html#s10-4">10.4 Localization mechanics</a></li>
+<li><a class="cite" href="10.html#s10-5">10.5 Multi-rate execution: sweeps, spans and the clock</a></li>
+<li><a class="cite" href="10.html#s10-6">10.6 Event iteration at boundaries: to quiescence, budgeted</a></li>
+<li><a class="cite" href="10.html#s10-7">10.7 Real-time pacing</a></li>
+</ul></li>
+<li><a class="cite" href="11.html#s11">11. Runtime periphery: the data plane</a>
+<ul>
+<li><a class="cite" href="11.html#s11-1">11.1 No shared mutable model: staged writes, snapshot reads</a></li>
+<li><a class="cite" href="11.html#s11-2">11.2 Outbound: snapshot publication</a></li>
+<li><a class="cite" href="11.html#s11-3">11.3 Inbound: root inputs, claims and the frozen roster</a></li>
+<li><a class="cite" href="11.html#s11-4">11.4 Inbound: per-device staging, representation and the drain</a></li>
+<li><a class="cite" href="11.html#s11-5">11.5 Inbound: the input trace</a></li>
+<li><a class="cite" href="11.html#s11-6">11.6 Devices: one authoring contract, no taxonomy</a></li>
+<li><a class="cite" href="11.html#s11-7">11.7 The GUI write path: port resolution and the staging contract</a></li>
+<li><a class="cite" href="11.html#s11-8">11.8 Diagnostics and liveness: the per-writer diagnostic cell</a></li>
+</ul></li>
+<li><a class="cite" href="12.html#s12">12. Runtime periphery: lifecycle and orchestration</a>
+<ul>
+<li><a class="cite" href="12.html#s12-1">12.1 Control plane</a></li>
+<li><a class="cite" href="12.html#s12-2">12.2 Loop scheduling: wait primitive, yields, thread budget</a></li>
+<li><a class="cite" href="12.html#s12-3">12.3 The next-snapshot wait</a></li>
+<li><a class="cite" href="12.html#s12-4">12.4 Shutdown protocol</a></li>
+<li><a class="cite" href="12.html#s12-5">12.5 Scripts and the mid-run mutation doctrine</a></li>
+<li><a class="cite" href="12.html#s12-6">12.6 Run lifecycle and partial advance</a></li>
+<li><a class="cite" href="12.html#s12-7">12.7 Replay: the trace re-drives the ordinary loop</a></li>
+</ul></li>
+</ul></li>
+<li><a class="cite" href="index.html#part-iv--failure-and-services">Part IV — Failure and services</a>
+<ul>
+<li><a class="cite" href="13.html#s13">13. Error discipline</a>
+<ul>
+<li><a class="cite" href="13.html#s13-1">13.1 Reporting policy: collect the checks, fail the evaluations fast</a></li>
+<li><a class="cite" href="13.html#s13-2">13.2 Diagnostics: structured values, one carrier exception</a></li>
+<li><a class="cite" href="13.html#s13-3">13.3 Build primitives: <code>resolve</code> and the face-list accessors</a></li>
+<li><a class="cite" href="13.html#s13-4">13.4 Runtime failures: one catch site, an execution cursor</a></li>
+<li><a class="cite" href="13.html#s13-5">13.5 Termination is a state, not an exception</a></li>
+<li><a class="cite" href="13.html#s13-6">13.6 Abnormal shutdown: one tail, two entries</a></li>
+<li><a class="cite" href="13.html#s13-7">13.7 Tooling consequences: face routes and the component library</a></li>
+<li><a class="cite" href="13.html#s13-8">13.8 Cycle diagnosis</a></li>
+<li><a class="cite" href="13.html#s13-9">13.9 The descriptor: an artifact rendered to data</a></li>
+</ul></li>
+<li><a class="cite" href="14.html#s14">14. Stopped-sim services</a>
+<ul>
+<li><a class="cite" href="14.html#s14-1">14.1 Conditions are path-addressed overlays on the declared defaults</a></li>
+<li><a class="cite" href="14.html#s14-2">14.2 Fragment composition: locality without schema</a></li>
+<li><a class="cite" href="14.html#s14-3">14.3 Resolution: flatten, validate, convert</a></li>
+<li><a class="cite" href="14.html#s14-4">14.4 Applying a resolved condition, and the read selectors</a></li>
+<li><a class="cite" href="14.html#s14-5">14.5 Boundary zero: an ordinary boundary with authored incoming transitions</a></li>
+<li><a class="cite" href="14.html#s14-6">14.6 Root-input totality: the missing-value error and the <code>override</code> combinator</a></li>
+<li><a class="cite" href="14.html#s14-7">14.7 The trim problem: NamedTuple decisions, declared reads, named residuals</a></li>
+<li><a class="cite" href="14.html#s14-8">14.8 The trim service: solver seam, scratch stores, commit and report</a></li>
+<li><a class="cite" href="14.html#s14-9">14.9 Mounting: problems as relocatable values</a></li>
+<li><a class="cite" href="14.html#s14-10">14.10 Linearization: tap selectors, one seeded pass, a pure query</a></li>
+</ul></li>
+</ul></li>
+<li><a class="cite" href="index.html#appendices">Appendices</a>
+<ul>
+<li><a class="cite" href="A.html#sA">Appendix A. Taught contracts: the author-facing index</a></li>
+<li><a class="cite" href="B.html#sB">Appendix B. API synopsis: the entry points</a></li>
+<li><a class="cite" href="C.html#sC">Appendix C. The diagnostic kind set</a></li>
+<li><a class="cite" href="D.html#sD">Appendix D. Glossary</a>
+<ul>
+<li><a class="cite" href="D.html#sD-1">D.1 Component model and declaration layer</a></li>
+<li><a class="cite" href="D.html#sD-2">D.2 Signals and data homes</a></li>
+<li><a class="cite" href="D.html#sD-3">D.3 Evaluation and scheduling</a></li>
+<li><a class="cite" href="D.html#sD-4">D.4 Time and events</a></li>
+<li><a class="cite" href="D.html#sD-5">D.5 Build pipeline</a></li>
+<li><a class="cite" href="D.html#sD-6">D.6 Runtime periphery</a></li>
+<li><a class="cite" href="D.html#sD-7">D.7 Recording and replay</a></li>
+<li><a class="cite" href="D.html#sD-8">D.8 Stopped-sim services and the condition algebra</a></li>
+<li><a class="cite" href="D.html#sD-9">D.9 Error discipline and diagnostics</a></li>
+<li><a class="cite" href="D.html#sD-10">D.10 Meta-vocabulary</a></li>
+</ul></li>
+</ul></li>
+</ul>
+<hr />
+<h1 id="part-i--foundations">Part I — Foundations<a class="self" href="#part-i--foundations" aria-label="Address of this heading">#</a></h1>
+<p>Part I fixes what the framework <em>is</em>, before any of it is spelled in code. <a class="cite" href="1.html#s1">§1</a> introduces the framework's purpose, capabilities and design criteria, and this document's scope. <a class="cite" href="2.html#s2">§2</a> gives the formalism of a run. It fixes the class of systems in scope, time and its boundaries, integration and inputs, the two event-detection policies, what a run is from its start to its end, and the exclusions taken deliberately. <a class="cite" href="3.html#s3">§3</a> and <a class="cite" href="4.html#s4">§4</a> introduce the two objects every later part manipulates. <a class="cite" href="3.html#s3">§3</a> gives the component taxonomy, with two primitive tiers and the assembly that composes them. <a class="cite" href="4.html#s4">§4</a> gives the port, the addressable unit through which components exchange immutable values. <a class="cite" href="5.html#s5">§5</a> is the central chapter. It fixes at most two output stages per primitive, what each stage may see, and how those signatures alone yield a static execution order. It also fixes the boundary sequence, the rule by which events fire, and boundary zero. <a class="cite" href="6.html#s6">§6</a> lifts composition from a single component to a hierarchy of them, and it fixes how rates declared down that hierarchy schedule each discrete component. <a class="cite" href="7.html#s7">§7</a> fixes where data lives, on both tiers and outside them. It also fixes a run's full state, the numeric genericity of the continuous path, and what trim and linearization compute.</p>
+<p>Part I assumes nothing from later parts, and each of its sentences reads without its forward citations. It cites later parts for spelling, enforcement and mechanism. <a class="cite" href="8.html#s8">§8</a> shows how an author writes a declaration, <a class="cite" href="9.html#s9">§9</a> fixes when each declared fact is checked, and <a class="cite" href="10.html#s10">§10</a> fixes how the runtime executes a step boundary.</p>
+<h1 id="part-ii--authoring-and-build">Part II — Authoring and build<a class="self" href="#part-ii--authoring-and-build" aria-label="Address of this heading">#</a></h1>
+<p>Part II covers everything that happens before a simulation runs: an author declares a component tree, and the build turns that declaration into an executable artifact. <a class="cite" href="8.html#s8">§8</a> is the declaration layer. It fixes the closed inventory of well-known functions a component defines, the visibility each declaration carries, and the shapes an assembly adds on top: children, paths, faces, rate scopes and computed connections. <a class="cite" href="9.html#s9">§9</a> is the build pipeline that consumes them. It fixes the build's three steps, the <code>Build</code> artifact they produce, the probe that runs every user function once against real values, activations at other scalar types, the conformance check the probe leaves permanently in place, the compiled executor the loop will dispatch through, and the allocation policy measured against it.</p>
+<p>Part II assumes Part I throughout. The taxonomy of <a class="cite" href="3.html#s3">§3</a> decides what may be declared, the contracts of <a class="cite" href="4.html#s4">§4</a> are what a declaration fixes, and the two-stage split of <a class="cite" href="5.html#s5-2">§5.2</a> is what makes feedthrough structural rather than annotated. <a class="cite" href="7.html#s7">§7</a> fixes the homes the declared state occupies. Nothing here runs: the executor built in <a class="cite" href="9.html#s9-7">§9.7</a> is not dispatched until <a class="cite" href="10.html#s10">§10</a>.</p>
+<h1 id="part-iii--execution">Part III — Execution<a class="self" href="#part-iii--execution" aria-label="Address of this heading">#</a></h1>
+<p>Part III specifies the running simulation. <a class="cite" href="10.html#s10">§10</a> owns time. It fixes the loop the framework writes rather than delegates, the stepper seam across which integration is delegated, the localization machinery that finds crossing instants inside a step, the execution of the multi-rate schedule, the event iteration at each boundary, and real-time pacing. <a class="cite" href="11.html#s11">§11</a> is the data plane between the loop and everything outside it. Outbound it fixes snapshot publication. Inbound it fixes root inputs, per-device staging and the drain. Alongside both it fixes the device authoring contract and the input trace that makes a session replayable. <a class="cite" href="12.html#s12">§12</a> is the orchestration around them: the control plane, the wait primitives and thread budget, the shutdown protocol, scripts and the mid-run mutation doctrine, the five run states, and replay.</p>
+<p>Part III assumes the execution order rather than deriving it. The boundary sequence it dispatches is fixed in <a class="cite" href="5.html#s5-3">§5.3</a>, the executor it dispatches through is built in <a class="cite" href="9.html#s9-7">§9.7</a>, and the root inputs the periphery writes into are the root component's input <a class="term" href="D.html#g-face">faces</a> (<a class="cite" href="8.html#s8-6">§8.6</a>). What Part III adds is timing, concurrency and orchestration around machinery the earlier parts already settled.</p>
+<h1 id="part-iv--failure-and-services">Part IV — Failure and services<a class="self" href="#part-iv--failure-and-services" aria-label="Address of this heading">#</a></h1>
+<p>Part IV covers what happens when things go wrong, and what a stopped simulation can be asked to do. <a class="cite" href="13.html#s13">§13</a> is the error discipline. It fixes which failures are collected and which fail fast, and the diagnostic value both produce. It fixes the build primitives and how path resolution is scoped by client, the single runtime catch site, and the execution cursor that locates a failure inside a step. It explains why graceful termination is model state rather than an exception, and fixes abnormal shutdown as one <a class="term" href="D.html#g-tail">tail</a> (the ordered shutdown sequence every stop takes) with two entries. It ends with the tooling and component library that follow, and with how a rejected cycle is diagnosed. <a class="cite" href="14.html#s14">§14</a> is the stopped-sim services: initialization, the overlay, trim, linearization, and <code>checkpoint</code> with <code>restore!</code>. <a class="cite" href="14.html#s14-1">§14.1</a>–<a class="cite" href="14.html#s14-4">§14.4</a> build the condition (a path-addressed overlay on the declared defaults), from its representation through composition and resolution to its application and the read selectors. <a class="cite" href="14.html#s14-5">§14.5</a> applies it through boundary zero, which is the initialization service, and <a class="cite" href="14.html#s14-6">§14.6</a> fixes root-input totality and <code>override</code>. <a class="cite" href="14.html#s14-7">§14.7</a>–<a class="cite" href="14.html#s14-9">§14.9</a> build the trim problem, the trim service and mounting on that same foundation, and <a class="cite" href="14.html#s14-10">§14.10</a> linearization.</p>
+<p>Part IV assumes both earlier parts. <a class="cite" href="9.html#s9-1">§9.1</a> and <a class="cite" href="9.html#s9-2">§9.2</a> already fixed when each check runs, so <a class="cite" href="13.html#s13">§13</a> fixes how a failure is reported once it happens, and what the framework offers around it. <a class="cite" href="8.html#s8-6">§8.6</a> supplies the paths a condition addresses. <a class="cite" href="9.html#s9-4">§9.4</a> supplies the activations trim and linearization run on. <a class="cite" href="10.html#s10-6">§10.6</a> supplies the macro-sequence that boundary zero re-runs with an empty integrate.</p>
+<h1 id="appendices">Appendices<a class="self" href="#appendices" aria-label="Address of this heading">#</a></h1>
+<p>The appendices are reference matter, not a fifth part. <a class="cite" href="A.html#sA">Appendix A</a> indexes the semantic contracts an author must know and no check can enforce. <a class="cite" href="B.html#sB">Appendix B</a> is the API synopsis. Both are indices, and where an item disagrees with its owning section, the section is right. <a class="cite" href="C.html#sC">Appendix C</a> lists the closed set of diagnostic kinds (<a class="cite" href="log-051.html#d-058">D-058</a>), and acceptance tests match on it. <a class="cite" href="D.html#sD">Appendix D</a> is the glossary. There too the owning section is right wherever the two disagree.</p>
+</article>
+<nav class="steps" aria-label="Neighbouring pages"><span></span><a href="1.html"><small>Next</small>1. Introduction</a></nav>
+</main>
+<div id="pop" role="dialog" aria-label="Definition" tabindex="-1" hidden></div>
+</body></html>

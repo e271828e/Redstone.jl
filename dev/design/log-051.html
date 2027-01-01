@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Log, D-051 to D-100 · Redstone.jl design</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="pages.css">
+<script src="popups.js" defer></script><script src="pages.js" defer></script>
+</head><body>
+<header>
+<button type="button" id="menu" aria-expanded="false" aria-controls="side">Menu</button>
+<nav aria-label="Sources"><a href="index.html">Design</a><a href="log.html" aria-current="true">Log</a><a href="../index.html">Docs</a></nav>
+<input type="search" id="query" placeholder="Search, or type 13.4 or D-577" aria-label="Search the design document and the log" autocomplete="off" spellcheck="false">
+</header>
+<div id="results" role="region" aria-label="Search results" hidden></div>
+<nav id="side" aria-label="Pages"><ul><li><a href="log.html">Index</a></li><li><a href="log-001.html">D-001 to D-050</a></li><li><a href="log-051.html" aria-current="page">D-051 to D-100</a><ul><li class="l3"><a href="#d-051">D-051 — Synthesize probe inputs via a <code>probe_value(::Type)</code> fallback chain</a></li><li class="l3"><a href="#d-052">D-052 — Scope Dual probing to each activation's executable set</a></li><li class="l3"><a href="#d-053">D-053 — Bake one always-on conformance check at every table write</a></li><li class="l3"><a href="#d-054">D-054 — Producers determine activation types; consumers stay generic</a></li><li class="l3"><a href="#d-055">D-055 — Require strict <code>local_types</code> declaration for cross-stage cells</a></li><li class="l3"><a href="#d-056">D-056 — Uphold the two-kind taxonomy against the integrate-and-dump challenge</a></li><li class="l3"><a href="#d-057">D-057 — Batch declarative-check violations; abort on first user-code exception</a></li><li class="l3"><a href="#d-058">D-058 — Diagnostics as structured values under one <code>BuildError</code> carrier</a></li><li class="l3"><a href="#d-059">D-059 — Catch runtime failures at one boundary site into <code>StepError</code></a></li><li class="l3"><a href="#d-060">D-060 — Graceful termination is model state, never an exception</a></li><li class="l3"><a href="#d-061">D-061 — <code>resolve</code> walks declared types to enforce the generic-boundary rule</a></li><li class="l3"><a href="#d-062">D-062 — Tooling commitments: face predicates, build printer, component library</a></li><li class="l3"><a href="#d-063">D-063 — Conditions are path-addressed sparse overlays on <code>init_*</code> defaults</a></li><li class="l3"><a href="#d-064">D-064 — Compose per-component init by pull, via fragment functions</a></li><li class="l3"><a href="#d-065">D-065 — Fragments form a lazy inert tree, resolved against the <code>Build</code></a></li><li class="l3"><a href="#d-066">D-066 — Two ways to apply one plan: specialized <code>apply!</code> vs dynamic entry-list walk</a></li><li class="l3"><a href="#d-067">D-067 — Boundary zero runs the macro-sequence with an empty integrate</a></li><li class="l3"><a href="#d-068">D-068 — Enforce slot totality at the init/commit service boundary</a></li><li class="l3"><a href="#d-069">D-069 — Trim problem spelling: NamedTuples, residual vector, exact AD Jacobians</a></li><li class="l3"><a href="#d-070">D-070 — Trim service: in-house dense LM behind a swappable backend</a></li><li class="l3"><a href="#d-071">D-071 — Mount trim as an implicitly specified condition via <code>at</code></a></li><li class="l3"><a href="#d-072">D-072 — Linearization surface: three selector lists, one chunked Dual pass</a></li><li class="l3"><a href="#d-073">D-073 — Companion sketches carry the settled condition-algebra design</a></li><li class="l3"><a href="#d-074">D-074 — Hand off component-function arguments as one named bundle</a></li><li class="l3"><a href="#d-075">D-075 — Name flow/update/output stages by letter and dependence class</a></li><li class="l3"><a href="#d-076">D-076 — Name declarations <code>input_types</code>/<code>output_types</code>/<code>local_types</code> by convention</a></li><li class="l3"><a href="#d-077">D-077 — Allocate workspace via a per-activation <code>workspace</code> method</a></li><li class="l3"><a href="#d-078">D-078 — Treat input entries as face constraints checked by subtyping</a></li><li class="l3"><a href="#d-079">D-079 — Type declarations concretely, resolved by an activation leaf walk</a></li><li class="l3"><a href="#d-080">D-080 — Keep Tier-2 event detection pace-independent</a></li><li class="l3"><a href="#d-081">D-081 — Treat <code>t*</code> as a boundary, not a frame</a></li><li class="l3"><a href="#d-082">D-082 — Define guard conditions against a per-event baseline</a></li><li class="l3"><a href="#d-083">D-083 — Bind output-device reads to snapshot paths, not just faces</a></li><li class="l3"><a href="#d-084">D-084 — Drop the unconnected-output warning</a></li><li class="l3"><a href="#d-085">D-085 — Unpack <code>Tuple</code>/<code>NamedTuple</code> fields as container children</a></li><li class="l3"><a href="#d-086">D-086 — Compile the executor's schedule into unrolled statically-typed entries</a></li><li class="l3"><a href="#d-087">D-087 — Freeze the device roster as a build-validated immutable value</a></li><li class="l3"><a href="#d-088">D-088 — Define the run lifecycle: built → initialized → running → stopped/errored</a></li><li class="l3"><a href="#d-089">D-089 — Route supervisor gains and resets through ordinary ports</a></li><li class="l3"><a href="#d-090">D-090 — Return handler updates as bundle-law NamedTuples</a></li><li class="l3"><a href="#d-091">D-091 — Override <code>t_end</code>/<code>stop_on</code> per run at <code>run!</code></a></li><li class="l3"><a href="#d-092">D-092 — Normative diagnostic kind table (Appendix C)</a></li><li class="l3"><a href="#d-093">D-093 — Spawn device tasks per run, not per attach</a></li><li class="l3"><a href="#d-094">D-094 — Close the state-leaf vocabulary to plain scalars and <code>SArray</code>s</a></li><li class="l3"><a href="#d-095">D-095 — Prefix the read-selector family with <code>get_</code></a></li><li class="l3"><a href="#d-096">D-096 — Define the harness writer: <code>stage!</code>/<code>latest</code>/<code>step!</code> duration</a></li><li class="l3"><a href="#d-097">D-097 — Split device shutdown failures into two diagnostic kinds</a></li><li class="l3"><a href="#d-098">D-098 — Resolve selectors against a source before client policy</a></li><li class="l3"><a href="#d-099">D-099 — Spell the CI activation invariant with a canonical probe scalar type</a></li><li class="l3"><a href="#d-100">D-100 — Freeze <code>u</code> at round start for within-round event visibility</a></li></ul></li><li><a href="log-101.html">D-101 to D-150</a></li><li><a href="log-151.html">D-151 to D-200</a></li><li><a href="log-201.html">D-201 to D-250</a></li><li><a href="log-251.html">D-251 to D-300</a></li><li><a href="log-301.html">D-301 to D-350</a></li><li><a href="log-351.html">D-361 to D-400</a></li><li><a href="log-401.html">D-401 to D-450</a></li><li><a href="log-451.html">D-451 to D-500</a></li><li><a href="log-501.html">D-501 to D-550</a></li><li><a href="log-551.html">D-551 to D-600</a></li><li><a href="log-601.html">D-601 to D-605</a></li></ul></nav>
+<main>
+<article>
+<h1>Log, D-051 to D-100</h1>
+<h2 id="d-051">D-051 — Synthesize probe inputs via a <code>probe_value(::Type)</code> fallback chain<a class="self" href="#d-051" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Probe input synthesis via <code>probe_value(::Type)</code>: <code>zero(T)</code>/<code>false</code>/first enum instance/<code>T()</code> fallback chain, overridable, missing-method error names face + type; probe values strictly probe-scoped (never initial slot values).</p>
+<p><strong>Sections.</strong> <a class="cite" href="6.html#s6-1">§6.1</a>, <a class="cite" href="9.html#s9-3">§9.3</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p>Annotation (2026-12-02): amended by <a class="cite" href="log-501.html#d-501">D-501</a>. The chain mirrors the leaf walk, and a type with no <code>T()</code> is built from its fields' probe values. The error is a refusal with its cause, no longer a missing method. The build synthesizes at the declared type. The probe-scoping stands.</p>
+<p>Annotation (2026-12-04): amended by <a class="cite" href="log-501.html#d-507">D-507</a>. The chain ends at no <code>T()</code>. The framework's methods value a <code>Number</code>, an enum, an <code>SArray</code>, a <code>Tuple</code> and a <code>NamedTuple</code>, and a struct's owner states its value through a method. The error is a missing method again. The probe-scoping stands.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Inputs declared by value à la <code>init_x</code>:</em> reads as an unwired-input default — <a class="cite" href="6.html#s6-1">§6.1</a> contradiction; every leaf pays for a root-slot-only need; fan-in faces need an agreement rule; reopens <a class="cite" href="log-001.html#d-033">D-033</a>.</li>
+<li><em>NaN poison probes:</em> <code>Bool</code>/enums unpoisonable; probe values are meant to be read.</li>
+<li><em>Init-service values:</em> build is standalone; services post-date it.</li>
+</ul>
+<h2 id="d-052">D-052 — Scope Dual probing to each activation's executable set<a class="self" href="#d-052" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Each activation probes exactly its executable set (<code>Dual</code> = continuous <code>h_*</code> chain + <code>f</code>; guards/handlers/discrete stages never see <code>Dual</code>); activations lazy at first request, opt-in exhaustive <code>activations</code> for CI; caching = implementation detail (layouts + buffers + validated flag keyed by concrete scalar type; Julia caches the compilation — the buffer clause rescinded by <a class="cite" href="log-101.html#d-135">D-135</a>: the cache holds immutable artifacts only and lives on the <code>Build</code>, buffers being single-owner).</p>
+<p><strong>Sections.</strong> <a class="cite" href="9.html#s9-4">§9.4</a>, <a class="cite" href="9.html#s9-5">§9.5</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Full-set probing at every activation:</em> checks code against number types it cannot receive.</li>
+<li><em>Eager <code>Dual</code> at every build:</em> doubles compile latency for a CI-only guarantee.</li>
+<li><em>Treating "builds" as "linearizable":</em> weakening accepted and priced openly.</li>
+</ul>
+<h2 id="d-053">D-053 — Bake one always-on conformance check at every table write<a class="self" href="#d-053" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Always-on conformance = one baked expected-<code>NamedTuple</code> type test at the table-write point, no convert-on-write; folds away when inferrable; uniform across <code>f</code> (state-field completeness), guards (form-aware against the two <a class="cite" href="2.html#s2-3">§2.3</a> forms: <code>Bool</code> for predicates, the nominal scalar for continuous guards; anything else, and a Tier-2 guard probing <code>Bool</code>, a build error naming both forms), output stages, handlers (partial-<code>m</code> subset predicate); failure = path + stage + field diff + <code>t</code>, reproducible by trace replay. Exact match is scoped to the nominal activation; parametrized leaves under non-nominal activations accept <code>{T, Float64}</code> with zero-partial embedding (<a class="cite" href="log-051.html#d-079">D-079</a>).</p>
+<p><strong>Sections.</strong> <a class="cite" href="2.html#s2-3">§2.3</a>, <a class="cite" href="9.html#s9-5">§9.5</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p>Annotation (2026-09-08): realized at the generated write, against the cell type, per <a class="cite" href="log-201.html#d-235">D-235</a>.</p>
+<p>Annotation (2026-10-02): amended by <a class="cite" href="log-201.html#d-249">D-249</a>. The payload carries no simulation time; the <code>StepError</code> carrier's frame holds the boundary time.</p>
+<p>Annotation (2026-12-25): amended by <a class="cite" href="log-551.html#d-566">D-566</a>. A guard is held to the one form its event's declared policy asks for, and the error names that policy.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Field-assignment <code>convert</code> semantics:</em> <code>Float64 → Dual</code> silently zeroes partials — wrong Jacobian, no error; <code>Int</code> sloppiness passing at nominal but detonating under <code>Dual</code> makes "it runs" activation-dependent.</li>
+<li><em>Per-field checks:</em> one whole-type test suffices and folds.</li>
+<li><em>Branch identification in the error:</em> a value does not say which branch produced it — the diff + replay suffice.</li>
+</ul>
+<h2 id="d-054">D-054 — Producers determine activation types; consumers stay generic<a class="self" href="#d-054" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Producers determine activation types, consumers accept — consumer obligation is genericity, checked by the <code>Dual</code> probe.</p>
+<p><strong>Sections.</strong> <a class="cite" href="8.html#s8-2">§8.2</a></p>
+<p><strong>Rationale.</strong> Symmetric <code>T</code> on <code>input_types</code> is rejected as impossible-by-construction: an input's activation-time type depends on the producer's tier through the wiring (continuous → <code>Dual</code>, gated discrete → held <code>Float64</code>; consumers promote). The envelope reading (per-leaf genericity marking) is also rejected — zero information (<a class="cite" href="log-051.html#d-078">D-078</a>).</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em><code>input_types(::C, ::Type{T})</code>:</em> forces the consumer to declare its producer's tier; breaks on discrete-for-continuous substitution behind the same face; <a class="cite" href="log-001.html#d-033">D-033</a>'s exact-<code>Float64</code>-face check was already the only coherent consumer statement.</li>
+</ul>
+<h2 id="d-055">D-055 — Require strict <code>local_types</code> declaration for cross-stage cells<a class="self" href="#d-055" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Strict <code>local_types(::C)</code> declaration: every non-<code>output_types</code> return field declared; empty framework default; no auto-publication; component-scoped cross-stage cells ≠ workspace; schema authority total (supersedes <a class="cite" href="log-001.html#d-034">D-034</a>'s observation exception; adds <a class="cite" href="8.html#s8-4">§8.4</a> walkthrough 5); concrete nominal on both tiers, same activation leaf walk as <code>output_types</code> (<a class="cite" href="log-051.html#d-079">D-079</a>).</p>
+<p><strong>Sections.</strong> <a class="cite" href="8.html#s8-3">§8.3</a>, <a class="cite" href="8.html#s8-4">§8.4</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p>Annotation (2026-10-02): amended by <a class="cite" href="log-151.html#d-165">D-165</a> and <a class="cite" href="log-151.html#d-194">D-194</a>. <code>local_types</code> is deleted, and an intermediate is an ordinary declared port. The Rejected list stands.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Superseded position — the earlier <code>T</code>-signature spelling <code>locals(::C, ::Type{T})</code>, in which the declared eltype was the participation statement under <code>Dual</code>:</em> retired with the <code>T</code>-signature (<a class="cite" href="log-051.html#d-079">D-079</a>).</li>
+<li><em><code>Private(T)</code> wrapper inside <code>outputs</code>:</em> breaks "declared = public"; the layer's first wrapper type.</li>
+<li><em>Opt-in <code>locals</code> + <code>Float64</code>-under-<code>Dual</code> diagnostic:</em> legislates an ambiguity strictness dissolves.</li>
+<li><em>Observation-authority status quo:</em> pinned intermediates drop partials that flow out through <code>f</code> in conformant types — blast radius never was local for values; return typos silently define new cells.</li>
+</ul>
+<h2 id="d-056">D-056 — Uphold the two-kind taxonomy against the integrate-and-dump challenge<a class="self" href="#d-056" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> The two-kind taxonomy is upheld under the integrate-and-dump challenge (<a class="cite" href="3.html#s3-4">§3.4</a>): the kinds are time bases, sweep-driven vs. tick-driven, and cross-tier coupling always routes through table cells.</p>
+<ul>
+<li>The idiom is integrate-and-difference: cumulative integrals in <code>x</code>, previous-sample latch in the sampler's <code>z</code>.</li>
+<li>It is exact whenever interval-dependence is a left action by the interval-start value of a cumulatively-integrable quantity (inertial-rate anchoring required; RK-exact by linearity of the kinematics).</li>
+<li>A latch-back wire — a feedthrough-stage ZOH latch — carries interval-relative flow terms.</li>
+<li>Tick-triggered continuous handlers are the recorded, unbuilt escape hatch.</li>
+<li>Boundary-sampling semantics are promoted to taught contract.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="3.html#s3-2">§3.2</a>, <a class="cite" href="3.html#s3-3">§3.3</a>, <a class="cite" href="3.html#s3-4">§3.4</a>, <a class="cite" href="8.html#s8-6">§8.6</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>All-in-one component kind:</em> an assembly in a trench coat: the halves still communicate through cells — one home per datum, sole-reader <code>z</code>, no cross-tier state views — so zero expressiveness gained; costs stage doubling with tier-tagged names, per-port tier vocabulary, facet-conditional obligations; hides the sampling seam — Simulink/FMI's documented sample-time confusion.</li>
+<li><em><code>z</code> view in <code>f</code> / discrete writes into <code>x</code>:</em> un-samples the sampled-data semantics, breaks held-<code>z</code> linearization exactness, coupling invisible to table, trace and feedthrough graph.</li>
+<li><em>Periodic reset via time-guard events:</em> hand-rolls the tick scheduler, forfeits the harmonic grid and the discrete-bundle <code>Δt</code>.</li>
+</ul>
+<h2 id="d-057">D-057 — Batch declarative-check violations; abort on first user-code exception<a class="self" href="#d-057" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Reporting policy split: declarative checking passes batch (the full violation list is the pass's natural output); the first user-code exception (<code>exports</code> bodies, probes) aborts the phase; strata are barriers; no cascade suppression within a stratum.</p>
+<p><strong>Sections.</strong> <a class="cite" href="13.html#s13-1">§13.1</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p>Annotation (2026-10-19): <a class="cite" href="13.html#s13-1">§13.1</a> no longer says the two errors of a typo'd wire render adjacently by path. The did-you-mean names the input the other error says is unfed, so the pairing explains itself.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Uniform fail-fast:</em> N build cycles for N clustered wiring errors.</li>
+<li><em>Full compiler-style batching:</em> poisoned nodes, cascade suppression, dependent-check skipping — machinery for failures that are singular in practice.</li>
+<li><em>Suppression heuristics:</em> adjacent path-sorted pairs are self-explanatory.</li>
+</ul>
+<h2 id="d-058">D-058 — Diagnostics as structured values under one <code>BuildError</code> carrier<a class="self" href="#d-058" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Diagnostics are plain structured values from a closed kind set — paths and names as strings, expected/observed port types, lists-in-hand, severity — carried by a single <code>BuildError</code> thrown at the stratum barrier, with compiler-style rendering.</p>
+<ul>
+<li>User-code exceptions are wrapped in framing diagnostics, the original riding as <code>cause</code>.</li>
+<li>Warnings ride the same stream and never throw.</li>
+<li>The didactic style is policy.</li>
+<li>Tests match kind + payload, never message text.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="13.html#s13-2">§13.2</a>, <a class="cite" href="C.html#sC">Appendix C</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p>Annotation (2026-10-19): amended by <a class="cite" href="log-201.html#d-222">D-222</a> and <a class="cite" href="log-201.html#d-250">D-250</a>. The one carrier is <code>DiagnosticError{P}</code>, which replaces <code>BuildError</code> (<a class="cite" href="log-201.html#d-222">D-222</a>). Warnings ride no shared stream: a warning raised while producing an artifact lives on that artifact, and one raised while mutating state lives in that state's status (<a class="cite" href="log-201.html#d-250">D-250</a>). The fourth rejection counts blocking a warnings-as-errors switch against a separate channel; <a class="cite" href="log-201.html#d-250">D-250</a> rejects that switch, and <a class="cite" href="13.html#s13-2">§13.2</a> states the rejection.</p>
+<p>Annotation (2026-11-30): the third rejection's reason, stated. A component's type may carry many parameters, its children's types among them, so an instance or a type rendered in a message runs to many lines and buries the message. FlightCore met this in its stack traces and wrote <code>compact_backtrace</code> to print each frame's function, file and line without the argument types. Paths and names stay short whatever the component's type.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em><code>error()</code> strings:</em> acceptance tests pinned to message text; no batch carrier.</li>
+<li><em>One exception type per failure class:</em> throw vehicles for data that is collected, not thrown.</li>
+<li><em>Instances/model types in diagnostics:</em> the <code>compact_backtrace</code> lesson.</li>
+<li><em>A separate warning channel:</em> two pipelines; blocks a warnings-as-errors switch.</li>
+</ul>
+<h2 id="d-059">D-059 — Catch runtime failures at one boundary site into <code>StepError</code><a class="self" href="#d-059" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Runtime failures are caught at one site, around the boundary macro-sequence, against an execution cursor — schedule index, function kind, boundary phase, one plain store per dispatch.</p>
+<ul>
+<li><code>StepError</code> carries the cursor frame, the boundary time, a replay pointer and <code>cause</code>.</li>
+<li><a class="cite" href="9.html#s9-5">§9.5</a>'s conformance failure is a species of it.</li>
+<li>A loop-level nonfinite-<code>x</code> check runs at the boundary.</li>
+<li>Status goes terminal <code>stopped</code>/<code>errored</code>, and synchronous runs rethrow after the tail.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="12.html#s12-6">§12.6</a>, <a class="cite" href="9.html#s9-5">§9.5</a>, <a class="cite" href="13.html#s13-4">§13.4</a>, <a class="cite" href="13.html#s13-6">§13.6</a>, <a class="cite" href="14.html#s14">§14</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p>Annotation (2026-11-26): amended by <a class="cite" href="log-201.html#d-223">D-223</a>, <a class="cite" href="log-401.html#d-429">D-429</a>, <a class="cite" href="log-401.html#d-441">D-441</a> and <a class="cite" href="log-451.html#d-482">D-482</a>. The one <code>StepError</code> constructor serves several catch sites. These are the frame (host <code>:loop</code>), boundary zero, the overlay settling and the restore door, plus the stretches of the services' evaluations.</p>
+<p>Annotation (2026-12-02): amended by <a class="cite" href="log-451.html#d-499">D-499</a>. The cursor names a component and a function only inside a pass over the executor's entries, and each pass clears them as it returns.</p>
+<p>Annotation (2026-12-02): <a class="cite" href="log-501.html#d-502">D-502</a> supersedes <a class="cite" href="log-451.html#d-499">D-499</a>. The cursor names a component and a function only inside a dispatch, and each dispatch clears them as it returns.</p>
+<p>Annotation (2026-12-27): amended by <a class="cite" href="log-551.html#d-577">D-577</a>. The replay pointer is <code>t_entry</code>, the start of the failing step.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Per-call try/catch:</em> exception frames in the hot path to gather what a cursor store provides.</li>
+<li><em>Naked task death:</em> unframed exception, hanging devices.</li>
+<li><em>Resumable-after-error simulations:</em> stores may be mid-boundary; reproduction is trace replay, not resurrection.</li>
+</ul>
+<h2 id="d-060">D-060 — Graceful termination is model state, never an exception<a class="self" href="#d-060" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Graceful termination is model state, never an exception: detection by ordinary guard/handler machinery (Tier-2 event where the stop must be localized), publication as an exported <code>Bool</code> face, policy as <code>stop_on</code> root faces at <code>Simulation</code> construction (OR-combined, <code>Build</code>-validated, metadata-recorded, sampled at completed boundaries); exceptions from model code always abnormal; no <code>SimulationTermination</code> exception type.</p>
+<p><strong>Sections.</strong> <a class="cite" href="9.html#s9-3">§9.3</a>, <a class="cite" href="12.html#s12-4">§12.4</a>, <a class="cite" href="12.html#s12-5">§12.5</a>, <a class="cite" href="13.html#s13-5">§13.5</a>, <a class="cite" href="14.html#s14-4">§14.4</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p>Annotation (2026-10-08): superseded in part by <a class="cite" href="log-301.html#d-316">D-316</a>. Publication is a <code>StopFlag</code> output port anywhere in the tree, and the policy is <code>ignore_stop_requests</code> on each advance, every request honoured by default. The scanned-terminal-type rejection is superseded on its own terms, and the observation-by-path rejection is narrowed: the ignore list reads no cell and addresses the <code>Build</code>'s requester roster. The rule that termination is state, never an exception, stands.</p>
+<p>Annotation (2026-10-19): the Tier-2 event of the detection clause is a localized event, which a stop that must be localized declares as a sign-form event (<a class="cite" href="13.html#s13-5">§13.5</a>). The <code>stop_on</code> root faces are stop requests since <a class="cite" href="log-301.html#d-316">D-316</a>, and the policy binds per advance, not at <code>Simulation</code> construction (<a class="cite" href="log-251.html#d-255">D-255</a>).</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Termination-by-exception:</em> aborts a boundary <a class="cite" href="12.html#s12-4">§12.4</a> is built on completing; models never state their terminal dynamics.</li>
+<li><em><code>stop_when</code> predicate closures:</em> opaque, unserializable, a public snapshot API — <code>user_callback!</code> redux. Annotation (from <a class="cite" href="13.html#s13-5">§13.5</a>'s inline treatment, migrated): the closure rejection also rests on the extra expressiveness being logic that belongs in-model in every use found.</li>
+<li><em>Root-type-declared policy:</em> stopping is run policy; absolutes bind at deployment.</li>
+<li><em>Scanned terminal types / <code>terminal</code> event flags:</em> action at a distance: deep declarations halt the world, root contract silent, disabling needs masking; the localization they promise is the event idiom under <code>stop_on</code> anyway. The scanned-terminal-type rejection also rests on substitution — swapping an aircraft silently changes when runs end, with the root contract still silent about it.</li>
+<li><em>Control-plane capability components</em> (<a class="cite" href="12.html#s12-1">§12.1</a>): components live inside boundary semantics.</li>
+<li><em>Observation-by-path:</em> service observation must speak the contract; inspection observation sees everything — <a class="cite" href="6.html#s6-1">§6.1</a>'s knowledge rule applied to reads.</li>
+</ul>
+<h2 id="d-061">D-061 — <code>resolve</code> walks declared types to enforce the generic-boundary rule<a class="self" href="#d-061" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> <code>resolve(asm, path)</code> walks declared field types alongside instances, enforcing <a class="cite" href="6.html#s6-1">§6.1</a>'s generic-boundary rule at the primitive (past-generic segment = diagnostic even where the instance resolves; client-scoped by <a class="cite" href="log-101.html#d-130">D-130</a> — wiring and service clients enforce, the inspection client takes the instance walk); <code>input_faces</code>/<code>output_faces</code> return declaration-ordered face-name strings; the wiring resolver splits a terminal path's final segment (slash the only structural separator).</p>
+<p><strong>Sections.</strong> <a class="cite" href="13.html#s13-3">§13.3</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p>Annotation (2026-10-12): <a class="cite" href="6.html#s6-1">§6.1</a> has stated no generic-boundary rule since <a class="cite" href="log-201.html#d-207">D-207</a>, which made the generic-seam stop the universal rule. The wiring client's duty is the one-level rule, and an endpoint reaching past the immediate child is <code>PathResolution</code> (<a class="cite" href="13.html#s13-3">§13.3</a>, <a class="cite" href="C.html#sC">Appendix C</a>). The generic-holding rule, with its past-generic diagnostic, governs the deep paths the read side still writes, under <a class="cite" href="log-101.html#d-130">D-130</a>'s client scoping (<a class="cite" href="13.html#s13-3">§13.3</a>). The declared-type walk, the face lists and the terminal split stand.</p>
+<p>Annotation (2026-10-19): the public <code>resolve</code> resolves one level, an immediate child, and the declared-type walk is the service walk (<a class="cite" href="13.html#s13-3">§13.3</a>). Since <a class="cite" href="log-401.html#d-406">D-406</a> and <a class="cite" href="log-401.html#d-407">D-407</a>, device read bindings and log extraction by series resolve on the service side; GUI panels are parked (<a class="cite" href="log-301.html#d-310">D-310</a>). The inspection case is snapshot and log inspection (<a class="cite" href="13.html#s13-3">§13.3</a>).</p>
+<p>Annotation (2026-10-19): <a class="cite" href="log-401.html#d-414">D-414</a> retires the past-generic diagnostic. The service walk follows declared children and refuses an unknown segment; it no longer refuses traversal past a generically held child, so the declared-type walk's remaining duty is the children listing. The face lists and the terminal split stand.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Instance-only walk:</em> blind to generic holding — <a class="cite" href="6.html#s6-1">§6.1</a> unenforceable where paths are actually resolved.</li>
+<li><em>Set-valued face lists:</em> nondeterministic printouts and unstable diagnostics.</li>
+</ul>
+<h2 id="d-062">D-062 — Tooling commitments: face predicates, build printer, component library<a class="self" href="#d-062" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Three tooling commitments are made:</p>
+<ul>
+<li><code>faces</code> gains predicate selection.</li>
+<li>The <code>Build</code> printer renders face routes, the root face → producing terminal chain.</li>
+<li>A standard component library (summing junctions, Bool gates) ships as ordinary components, demand-driven, arity by type parameter (<code>Or{N}</code> — computed contracts), stateless-continuous hence tier-transparent.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="13.html#s13-7">§13.7</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p>Annotation (2026-10-12): the summing junction and the Bool gates are one leaf, <code>Junction{In, Out, N, F}</code>, since <a class="cite" href="log-301.html#d-311">D-311</a>, and <code>SumJunction{V, N}</code>, <code>Or{N}</code> and <code>And{N}</code> are its aliases. A block joins the library by judgement against three guidelines, not by demonstrated need (<a class="cite" href="log-301.html#d-313">D-313</a>). Ordinary components, arity by type parameter and tier transparency stand (<a class="cite" href="13.html#s13-7">§13.7</a>).</p>
+<p>Annotation (2026-10-19): predicate selection is <code>select</code>, a selector of <code>input_passthrough</code> and <code>output_passthrough</code> (<a class="cite" href="log-251.html#d-251">D-251</a>), not a <code>faces</code> method. The face-route printer is <code>show(::Structure)</code> (<a class="cite" href="log-251.html#d-257">D-257</a>), not the <code>Build</code> printer (<a class="cite" href="13.html#s13-7">§13.7</a>).</p>
+<p>Annotation (2026-11-12): the library's components, blocks in the rejection below, are library components since <a class="cite" href="log-451.html#d-453">D-453</a>. The commitments stand.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Framework-privileged library blocks:</em> schema authority no longer total; the library stops testing the declaration layer's ergonomics.</li>
+<li><em>Upfront Simulink-scale inventory:</em> a language, not a toolbox.</li>
+<li><em>Per-site hand-written junctions:</em> prices <a class="cite" href="6.html#s6-2">§6.2</a>'s explicit-junction doctrine dishonestly.</li>
+</ul>
+<h2 id="d-063">D-063 — Conditions are path-addressed sparse overlays on <code>init_*</code> defaults<a class="self" href="#d-063" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Conditions are path-addressed values: sparse overlays of <code>x</code>/<code>m</code>/<code>z</code> fields (<a class="cite" href="8.html#s8-6">§8.6</a> path + field) and root slots (by face) on the declared <code>init_*</code> defaults; never outputs or workspace; warm restart = <code>capture</code> reads current stores back as a condition value (capture → tweak → apply).</p>
+<p><strong>Sections.</strong> <a class="cite" href="8.html#s8-6">§8.6</a>, <a class="cite" href="14.html#s14-1">§14.1</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p>Annotation (2026-10-20): the warm-restart clause is retired. The cycle capture → tweak → apply retires with <code>capture</code>'s condition form, and a resume is a checkpoint and a restore (<a class="cite" href="log-251.html#d-273">D-273</a>). The overlay clauses stand.</p>
+<p>Annotation (2026-10-20): the rejected current-stores base returns as the base of <code>overlay!</code> (<a class="cite" href="log-401.html#d-429">D-429</a>), whose trajectory's header is taken after the overlay settles, so run-history dependence never reaches a header. The <code>init!</code> base stands.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Mirror-tree spelling:</em> a second structure artifact, ragged under partiality, outside the path vocabulary.</li>
+<li><em>Current-stores overlay base:</em> run-history dependence breaks header reproducibility.</li>
+<li><em>Condition-by-contract-only:</em> forfeits the concrete-build authoring idiom that <code>connections</code> already occupies.</li>
+</ul>
+<h2 id="d-064">D-064 — Compose per-component init by pull, via fragment functions<a class="self" href="#d-064" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Per-component init knowledge = fragment-returning user functions dispatched on component types, composed by pull (<code>at</code>/<code>merge</code> invoked by the structure's owner); pre-sweep doctrine: a condition value needing swept outputs is caller-computable (trim's <code>α_filt = α_a</code> — a decision variable) or an equilibrium constraint for the trim service.</p>
+<p><strong>Sections.</strong> <a class="cite" href="14.html#s14-1">§14.1</a>, <a class="cite" href="14.html#s14-2">§14.2</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em><code>initialize(::C, spec)</code> schema + assembly routing:</em> call-tree composition reborn: spec tree mirrors assembly tree = <a class="cite" href="log-001.html#d-039">D-039</a> two-artifact drift; spec defaults = second home competing with <code>init_x</code>; per-field partiality protocol; slots still need the path layer — two mechanisms.</li>
+<li><em>Init as a third scheduled sweep:</em> what "component-local <code>α_filt = α</code>" actually requires.</li>
+</ul>
+<h2 id="d-065">D-065 — Fragments form a lazy inert tree, resolved against the <code>Build</code><a class="self" href="#d-065" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Fragments form a lazy inert tree (<code>Fragment</code>/<code>Scoped</code>/<code>Merged</code>; <code>at</code>/<code>merge</code> store, never apply — stack-only rebuild per iteration); all flattening/validation/addressing at resolution against the <code>Build</code>; duplicate leaf = error with both origins; converters and <code>m</code>/<code>z</code> overlay bases baked at compile; slots resolve through export chains (unexported = unwritable, init included); locality law = <a class="cite" href="6.html#s6-1">§6.1</a>'s, third instance (own fields, declared children, own faces; deep <code>at</code> only within owned concrete subtrees) — absolute paths are compiled derivatives, so <a class="cite" href="13.html#s13-5">§13.5</a>'s observation-by-path rejection is untouched.</p>
+<p><strong>Sections.</strong> <a class="cite" href="6.html#s6-1">§6.1</a>, <a class="cite" href="13.html#s13-5">§13.5</a>, <a class="cite" href="14.html#s14-2">§14.2</a>, <a class="cite" href="14.html#s14-3">§14.3</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p>Annotation (2026-10-13): <a class="cite" href="log-201.html#d-207">D-207</a> amends the locality clause's face reading. An <code>at</code> prefix stops at the faces of any child, owned or generically held. The clause stands for deep structural paths, and its two halves are enforced differently. Its concrete half is machine-checked, since a service path may not traverse past a generically-held field (<a class="cite" href="log-051.html#d-061">D-061</a>, <a class="cite" href="log-101.html#d-130">D-130</a>, <a class="cite" href="13.html#s13-3">§13.3</a>). Its owned half is convention, because ownership is not build-visible. The Rejected list's "same convention status as <a class="cite" href="6.html#s6-1">§6.1</a>" is stale, since <a class="cite" href="log-201.html#d-207">D-207</a> made <a class="cite" href="6.html#s6-1">§6.1</a>'s one-level rule a check in <code>resolve</code>. The lazy tree, resolution against the <code>Build</code> and the duplicate-leaf error stand.</p>
+<p>Annotation (2026-10-20): the earlier annotation's machine-checked concrete half predates <a class="cite" href="log-401.html#d-414">D-414</a>. <code>:past_generic</code> retired from <code>PathResolution</code>, so a deep path resolves wherever the structure has it, and the locality law for shipped fragments and problems is authoring guidance, not a framework check (<a class="cite" href="log-401.html#d-414">D-414</a>).</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Eager path concatenation in <code>at</code>:</em> strings and allocation on the hot path.</li>
+<li><em>Eager duplicate checks in <code>merge</code>:</em> requires flattening at composition.</li>
+<li><em>Last-writer-wins merge:</em> silent near-certain bug — slot-exclusivity spirit.</li>
+<li><em>Machine-enforced ownership:</em> not build-visible; same convention status as <a class="cite" href="6.html#s6-1">§6.1</a>.</li>
+</ul>
+<h2 id="d-066">D-066 — Two ways to apply one plan: specialized <code>apply!</code> vs dynamic entry-list walk<a class="self" href="#d-066" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> superseded → <a class="cite" href="log-501.html#d-550">D-550</a></p>
+<p><strong>Position.</strong> Two ways to apply one compiled plan: specialized <code>apply!</code> (<code>Getter{P}</code> lenses, unrolled baked stores, zero-alloc; <a class="cite" href="9.html#s9-5">§9.5</a>-style shape check via tree type + literal <code>===</code> sweep; ~10–50 ms codegen once per shape) for iterating services; dynamic entry-list walk (microseconds, no per-shape codegen, allocation fine per <a class="cite" href="9.html#s9-8">§9.8</a>) for one-shot init; compiled readers as the gather twin (cost reads, linearization gather, <code>capture</code>) — one primitive family in the <code>Build</code>'s client kit.</p>
+<p><strong>Sections.</strong> <a class="cite" href="9.html#s9-5">§9.5</a>, <a class="cite" href="9.html#s9-8">§9.8</a>, <a class="cite" href="14.html#s14-4">§14.4</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p>Annotation (2026-10-02): the codegen cost grows with the shape's writes. The Position's 10 to 50 ms holds up to 32 writes. It measures 0.09 s at 64 writes and 0.2 s at 128 (<code>design/reports/20261002_tuple_walks/</code>).</p>
+<p>Annotation (2026-11-26): <code>capture</code> retires (<a class="cite" href="log-251.html#d-273">D-273</a>). The compiled readers serve trim's cost reads and the linearization gather, and a checkpoint copies the stores wholesale (<a class="cite" href="log-251.html#d-274">D-274</a>).</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>A single always-specialized form:</em> per-shape codegen tax on scripted one-shot conditions.</li>
+<li><em>A single always-dynamic form:</em> forfeits the zero-alloc trim loop.</li>
+<li><em>Per-write convert decisions:</em> the converter is a resolution-time fact; <a class="cite" href="9.html#s9-5">§9.5</a>'s no-convert-on-write stands for table cells.</li>
+</ul>
+<h2 id="d-067">D-067 — Boundary zero runs the macro-sequence with an empty integrate<a class="self" href="#d-067" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Boundary zero is the <a class="cite" href="10.html#s10-6">§10.6</a> macro-sequence run with an empty integrate: project → sweep (every tick due; discrete stages publish from the authored <code>z</code>) → events to quiescence → due <code>g</code> updates → header capture + first snapshot.</p>
+<ul>
+<li>Interval alignment is a taught contract, sibling of <a class="cite" href="8.html#s8-6">§8.6</a>'s boundary-sampling line: a boundary's update is the <em>outgoing</em> transition — <code>z_{k+1}</code> from <code>t_k</code>'s samples — so boundary zero's incoming transitions on both tiers are replaced by authorship, and the update at <code>t₀</code> is the <code>t₀</code> sample's only chance.</li>
+<li><code>t₀</code> is an init-service argument anchoring the harmonic grid (conditions time-free; <code>capture</code> returns condition and time separately).</li>
+<li>Trim iterations bypass boundaries entirely — raw write→sweep→read on the activation — and only the commit runs boundary zero, a guard firing at commit replacing today's hand-written trim asserts.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="10.html#s10-6">§10.6</a>, <a class="cite" href="14.html#s14-5">§14.5</a>, <a class="cite" href="5.html#s5-3">§5.3</a>, <a class="cite" href="8.html#s8-6">§8.6</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p>Annotation (2026-10-02): amended by <a class="cite" href="log-151.html#d-185">D-185</a>, <a class="cite" href="log-201.html#d-205">D-205</a> and <a class="cite" href="log-251.html#d-291">D-291</a>. At boundary zero the due set is the <code>Φ = 0</code> components, which governs the <code>s_update</code> calls alone; every discrete output stage publishes, due or not.</p>
+<p>Annotation (2026-11-26): <code>capture</code> retires (<a class="cite" href="log-251.html#d-273">D-273</a>). <code>init!</code> takes <code>t0</code> as its argument and sets the origin before boundary zero, and a checkpoint carries the clock past the initial instant (<a class="cite" href="log-251.html#d-274">D-274</a>).</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Condition-authoritative boundary zero:</em> no events/updates: delays the identical firings one step while hiding non-quiescence — <a class="cite" href="11.html#s11-7">§11.7</a>'s insurance-masking-invariants pattern; skipping the update deletes the <code>t₀</code> sample and starts the sampled-data lattice one period late — the authored <code>z(0)</code> needs no protection, it is published at <code>t₀</code> regardless.</li>
+<li><em>Update before the sweep or republish-from-<code>z⁺</code>:</em> stale-table sampling or Mealy update-feedthrough: same-boundary circularity, kills <a class="cite" href="10.html#s10-6">§10.6</a>'s structural termination.</li>
+<li><em><code>t₀</code> as a condition entry:</em> time is not a store.</li>
+</ul>
+<h2 id="d-068">D-068 — Enforce slot totality at the init/commit service boundary<a class="self" href="#d-068" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Slot totality is enforced at the service: <code>init!</code> and commit compare resolved slot coverage against <code>input_faces</code> before writing anything, and a shortfall raises one batched, declaration-ordered <code>UninitializedSlots</code> diagnostic, all-or-nothing — a rejected init leaves the sim untouched.</p>
+<ul>
+<li><code>probe_value</code> is structurally unreachable from the services path: a condition value or an error, no third branch; replay applies header-recorded slots and never synthesizes, header slot capture being complete by construction.</li>
+<li>Baselines are aircraft-shipped full-coverage condition functions (<code>ready_for_taxi(ac)</code> — <code>SystemsInitializer</code> defaults reborn as user math, one home).</li>
+<li><code>override(base, patch)</code> is admitted as the fourth node kind: ordered and asymmetric against <code>merge</code>'s symmetric collision-intolerance, patch winning with an origin recording both layers; within-layer collisions still error; layering is variadic; trim commits <code>override(baseline, solution)</code>.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="14.html#s14-6">§14.6</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p>Annotation (2026-10-20): the commit is spelled <code>override(baseline, condition(d*))</code>, the problem's condition at the solution, as <a class="cite" href="log-101.html#d-149">D-149</a>'s Rationale and the code spell it.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Face-declaration defaults:</em> condition data inside the wiring contract; reopens <a class="cite" href="11.html#s11-3">§11.3</a> bare-types and the competing-defaults problem.</li>
+<li><em>Silent zero-fill of uncovered slots:</em> the <a class="cite" href="9.html#s9-3">§9.3</a> probe-value leak — a fabricated zero is a fine probe input and a terrible flight condition.</li>
+<li><em>Totality as a condition-value property:</em> conditions are legitimately partial; totality belongs to boundary-zero application.</li>
+<li><em>Service-level base keyword:</em> hard-codes two layers; composition semantics in a service signature instead of the condition algebra.</li>
+</ul>
+<h2 id="d-069">D-069 — Trim problem spelling: NamedTuples, residual vector, exact AD Jacobians<a class="self" href="#d-069" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> A trim problem is spelled as a residual <em>vector</em>: the user returns a physically scaled NamedTuple, making trim a nonlinear least squares on <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>r</mi><mo stretchy="false" form="prefix">(</mo><mi>d</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">r(d)</annotation></semantics></math> with exact AD Jacobians, the Dual activation seeded through the <code>T</code>-generic assignment math.</p>
+<ul>
+<li>Decisions, guess and bounds are same-shaped all-<code>Float64</code> NamedTuples, which the service packs and unpacks by field order; <code>TrimParameters</code> is a plain user struct.</li>
+<li>Assignment is the pure <code>trim_condition</code> fragment function, and reads are declared via <code>deriv</code>/<code>output</code> selectors compiled to a stack NamedTuple reader.</li>
+<li>The vector formulation carries per-residual tolerances, unbalanced-equation failure reports, graceful non-squareness, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>∂</mi><mi>r</mi><mi>/</mi><mi>∂</mi><mi>d</mi></mrow><annotation encoding="application/x-tex">\partial r / \partial d</annotation></semantics></math> as free control-effectiveness data.</li>
+<li>The analytic-elimination doctrine (<code>θ_constraint</code>, by-construction filter/actuator equilibria) is preserved verbatim as user math.</li>
+<li>The derivative-free scalar fallback is the service squaring the residuals, today's BOBYQA as the degenerate case.</li>
+<li>Recorded unbuilt: closed-loop trim via <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>h</mi><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><mi>z</mi></mrow><annotation encoding="application/x-tex">h(z) - z</annotation></semantics></math> scratch residuals, and ground static equilibrium as another problem value.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="14.html#s14-7">§14.7</a>, <a class="cite" href="14.html#s14-8">§14.8</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p>Annotation (2026-10-20): the reads are declared with the full read-selector family since <a class="cite" href="log-101.html#d-124">D-124</a>, which calls the two-selector alternation a pre-<a class="cite" href="log-051.html#d-095">D-095</a> straggler. The selectors carry <a class="cite" href="log-051.html#d-095">D-095</a>'s <code>get_</code> prefix.</p>
+<p>Annotation (2026-11-30): the recorded closed-loop trim, written in <a class="cite" href="14.html#s14-7">§14.7</a> as <code>s_update(s) - s = 0</code> residuals, rests on <code>s_update</code> returning the next discrete state as a value. The service evaluates it on scratch stores at the candidate <code>s</code>, so forming the residual writes no authoritative store. FlightCore's <code>f_periodic!</code> wrote the next discrete state over the current one in place, so no residual could be formed on it without destroying the candidate. Closed-loop trim was structurally impossible there.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Framework decision-variable supertype</em> (<code>AbstractTrimState</code>/<code>FieldVector</code>): vocabulary whose only job was vectorization.</li>
+<li><em>Scalar cost as the primary formulation:</em> flat <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mo stretchy="false" form="prefix">|</mo><mi>r</mi><msup><mo stretchy="false" form="prefix">|</mo><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">|r|^2</annotation></semantics></math> valley for derivative-free search, absolute <code>stopval</code> brittleness, per-equation diagnostics discarded — FlightCore's rational choice only because Jacobians through mutating <code>f_ode!</code> were unreachable.</li>
+<li><em><code>local_types</code>-addressable readers:</em> private intermediates; a cost needing one is an export signal.</li>
+</ul>
+<p>Annotation (2026-12-24): amended by <a class="cite" href="log-551.html#d-552">D-552</a>. An integer among the numbers is taken as its <code>Float64</code>.</p>
+<h2 id="d-070">D-070 — Trim service: in-house dense LM behind a swappable backend<a class="self" href="#d-070" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> The trim service defaults to an in-house dense LM solver behind a value-passed backend contract: the <code>NLoptBackend</code> extension takes squared residuals, putting today's algorithm one keyword away, and core carries zero optimizer deps.</p>
+<ul>
+<li>Box bounds are applied by step projection, with saturated-at-solution flagged in the report.</li>
+<li>Scratch store sets are instantiated per invocation from activation layouts — the layout reusable, the buffers dying with the call, Dual un-aliasability being defense in depth and not the mechanism — while authoritative stores have exactly one writer, the commit through boundary zero.</li>
+<li><code>TrimReport</code> is a no-throw structured value: non-convergence is an expected envelope-sweep outcome, a malformed problem a <code>BuildError</code> at setup.</li>
+<li>The AD obligation is scoped to continuous stages, <code>f</code> and user assignment/residual math, the discrete tier frozen-exact — identical to linearization's activation, and build-checked by the Dual probe.</li>
+<li>The C172 audit is Interpolations tables (prefer cubic knots), saturation rank-deficiency (LM-tolerated, reported), gear zero airborne.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="14.html#s14-8">§14.8</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p>Annotation (2026-10-20): the audit bullet's "reported" overstates the report. Its <code>saturated</code> list names a decision only at its own bound, the first bullet's saturated-at-solution flag. An in-model saturation is LM-tolerated and shows in zero Jacobian columns, not in the report (<a class="cite" href="14.html#s14-8">§14.8</a>).</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>External NLS packages:</em> heavy dep for ~100 lines; <a class="cite" href="10.html#s10-2">§10.2</a> stepper precedent; per-residual tolerance test not natively spelled.</li>
+<li><em>NLopt as core dependency:</em> no LM; fallback-only role.</li>
+<li><em>Iterating on the nominal activation's singleton buffers:</em> aliases the sim's authoritative stores — warn-but-assign reborn.</li>
+<li><em>Throw-on-non-convergence:</em> an expected outcome, not broken machinery.</li>
+</ul>
+<p>Annotation (2026-12-24): amended by <a class="cite" href="log-551.html#d-552">D-552</a>. The solver steps on residuals in their tolerances' units, undamped at the start and in least-squares form.</p>
+<h2 id="d-071">D-071 — Mount trim as an implicitly specified condition via <code>at</code><a class="self" href="#d-071" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> A <code>TrimProblem</code> is an implicitly specified condition — a condition-valued function over decisions plus pinning equations, made explicit by solving and committed by initializing with the solved condition — which unifies the services as condition-algebra clients.</p>
+<ul>
+<li><p><code>at(prefix, problem)</code> lifts a problem in five lines: the condition is post-composed and the reads wrapped, inert selector data reusing the <code>Scoped</code> node, while guess, bounds and residuals pass through path-free.</p>
+<p>Annotation (2026-09-30): amended by <a class="cite" href="log-251.html#d-277">D-277</a>. The read set carries its chain, and <code>Scoped</code> never wraps one.</p></li>
+<li><p>Slots resolve through export chains from the mount point, so an unexported face is untrimmable from outside — correctly, it being a model-driven input, named by the build.</p></li>
+<li><p>The world-level <code>f_init!</code> wrapper dissolves into the <code>baseline</code> condition: method nesting becomes value layering.</p></li>
+<li><p><code>design_world(ac)</code> promotes today's ad-hoc linearize models to a shipped rig ("root" = shallowest world, one idiom).</p></li>
+<li><p>A swarm takes one problem per solve — sequential commits, or user-side joint composition (concatenated decisions, merged trees, stacked residuals).</p></li>
+<li><p>A <code>product()</code> helper is recorded for the <a class="cite" href="13.html#s13-7">§13.7</a> library, unbuilt.</p></li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="14.html#s14-9">§14.9</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p>Annotation (2026-10-19): the helper is recorded in <a class="cite" href="14.html#s14-9">§14.9</a>. <a class="cite" href="13.html#s13-7">§13.7</a>'s library holds components only.</p>
+<p>Annotation (2026-10-20): two bullets read stale. The build raises nothing for an internally wired face; resolution refuses it with the producer named, as <a class="cite" href="log-401.html#d-427">D-427</a> states for a condition entry and <a class="cite" href="log-251.html#d-277">D-277</a> for a <code>get_input</code>. And no source ships a <code>design_world</code>; it is the rig this design records for design-time work (<a class="cite" href="14.html#s14-9">§14.9</a>).</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>World-level trim wrapper methods:</em> call-tree reuse: one method per container, ad-hoc plumbing per multi-aircraft case.</li>
+<li><em>Literal aircraft-as-root idiom:</em> environment inputs must be wired from providers; a second idiom to maintain.</li>
+<li><em>Framework-side joint-trim machinery now:</em> user-side value composition suffices until routine.</li>
+</ul>
+<h2 id="d-072">D-072 — Linearization surface: three selector lists, one chunked Dual pass<a class="self" href="#d-072" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> The linearization surface is three selector lists — <code>state</code>/<code>slot</code>/<code>output</code>, each entry with an optional component index and a NamedTuple key that is the control-design label — validated against schema, compiled to offsets, relocatable via <code>at</code>.</p>
+<ul>
+<li>The <code>get_*_ss</code>/<code>assign_*_ss!</code> shuttle layer is deleted, discharging <a class="cite" href="7.html#s7-1">§7.1</a>.</li>
+<li>Evaluation is one chunked Dual pass on per-invocation scratch at the operating point, yielding exact <code>A</code>/<code>B</code>/<code>C</code>/<code>D</code> and <code>ẋ₀</code>/<code>y₀</code> simultaneously; unseeded states stay constant, the discrete tier frozen-exact.</li>
+<li>Linearization is a pure query — no commit, no boundary zero, no restore dance — and its default operating point is <code>capture(sim)</code>, <code>capture</code> settled as the full-store gather returning <code>(condition, t)</code>.</li>
+<li>It returns labeled data, with <code>subsystem</code>/<code>delete_vars</code> as pure label-indexed slicing.</li>
+<li><code>LinearizedSS</code> survives as an ordinary continuous component.</li>
+<li>Guidance: surfaces select minimal-coordinate mechanizations, the <code>{NED}</code> rig practice, now stated.</li>
+</ul>
+<p><strong>Sections.</strong> <a class="cite" href="7.html#s7-1">§7.1</a>, <a class="cite" href="7.html#s7-2">§7.2</a>, <a class="cite" href="14.html#s14-10">§14.10</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p>Annotation (2026-10-20): the default operating point is the checkpoint of the simulation as it stands (<a class="cite" href="log-251.html#d-274">D-274</a>), and <code>capture</code> no longer produces a condition (<a class="cite" href="log-251.html#d-273">D-273</a>).</p>
+<p>Annotation (2026-11-21): <code>linearize</code> returns plain arrays in the order of the taps, and label-indexed slicing, <code>subsystem</code>/<code>delete_vars</code> included, now needs the labeled form that <code>labeled</code> returns (<a class="cite" href="log-451.html#d-475">D-475</a>).</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Four <code>FiniteDiff</code> jacobians:</em> step-size heuristics, ~4n evaluations, exactness lost.</li>
+<li><em>Hand-written per-variant gather/scatter structs:</em> ~150 lines of bookkeeping each.</li>
+<li><em>Linearize-as-committing-service:</em> nothing becomes authoritative.</li>
+<li><em>Post-linearization trim restoration:</em> an artifact of probing the live model.</li>
+<li><em>Naive quaternion-component seeding:</em> off-manifold; the coordinate choice is the surface author's.</li>
+</ul>
+<p>Annotation (2026-12-24): amended by <a class="cite" href="log-551.html#d-551">D-551</a>. The pass runs at <code>ServiceDual</code>, eight directions at a time, the scalar trim runs at too.</p>
+<h2 id="d-073">D-073 — Companion sketches carry the settled condition-algebra design<a class="self" href="#d-073" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Companion sketches: <code>sketch_decoder.jl</code>/<code>sketch_io.jl</code> carry the settled design; a runnable dependency-free <code>condition_demo.jl</code> exercises the <a class="cite" href="14.html#s14">§14</a> algebra and <a class="cite" href="14.html#s14-9">§14.9</a> mounting (printed trees and flattened entry lists); declaration-by-initial-value upheld (<a class="cite" href="8.html#s8-2">§8.2</a>); sampled-data Dual activation recorded unbuilt (<a class="cite" href="14.html#s14-10">§14.10</a>); <a class="cite" href="13.html#s13-7">§13.7</a>'s <code>SumJunction</code> dispatches on its unparametrized type constructor.</p>
+<p><strong>Sections.</strong> <a class="cite" href="8.html#s8-2">§8.2</a>, <a class="cite" href="13.html#s13-7">§13.7</a>, <a class="cite" href="14.html#s14">§14</a>, <a class="cite" href="14.html#s14-9">§14.9</a>, <a class="cite" href="14.html#s14-10">§14.10</a></p>
+<p><strong>Rationale.</strong> Recorded only through the rejections below.</p>
+<p>Annotation (2026-10-12): <a class="cite" href="log-301.html#d-311">D-311</a> makes the junction's type parameter the nominal type, as in <code>SumJunction{Wrench{Float64}, 3}</code>, never an unparametrized constructor, and <a class="cite" href="6.html#s6-2">§6.2</a> writes it so.</p>
+<p>Annotation (2026-11-26): <code>sketch_io.jl</code> and <code>condition_demo.jl</code> are removed. <code>sketch_decoder.jl</code> remains under <code>design/prototypes/</code>, and <code>test/test_conditions.jl</code> exercises the <a class="cite" href="14.html#s14">§14</a> algebra and the <a class="cite" href="14.html#s14-9">§14.9</a> mounting.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Split-form sketch files and separate <code>navsensors.jl</code>/<code>imu.md</code> notes:</em> retired, content absorbed into <a class="cite" href="3.html#s3-4">§3.4</a> and <a class="cite" href="8.html#s8-6">§8.6</a>.</li>
+<li><em><code>init_*</code> as types + <code>probe_value</code> synthesis:</em> defaults are the <a class="cite" href="14.html#s14-1">§14.1</a> overlay base; the <a class="cite" href="14.html#s14-6">§14.6</a> probe-value barrier; a per-field two-form protocol, <a class="cite" href="14.html#s14-2">§14.2</a>. The <code>init_*</code>-as-types grounds spelled out (<a class="cite" href="8.html#s8-2">§8.2</a>): the condition substrate needs an authored value under every leaf (<a class="cite" href="14.html#s14-1">§14.1</a>'s overlays fall back leaf by leaf and the compiled store writers bake <code>merge(defaults, overlay)</code>), a synthesized initial state crosses <a class="cite" href="14.html#s14-6">§14.6</a>'s probe-value barrier (a fabricated zero is a fine probe input and a terrible flight condition — states no less than slots), and every field where synthesis picks wrong (modes, <code>Ranged</code> values excluding zero, trim-sensitive states) would need an authored default <em>beside</em> its type — the per-field two-form protocol <a class="cite" href="14.html#s14-2">§14.2</a> kills for <code>initialize</code> specs, aggravated in Julia by types being first-class values, the two forms distinguishable only by <code>isa Type</code>.</li>
+<li><em>Extending differentiation through the discrete tier now:</em> frozen-<code>z</code> is exact for every built consumer; <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi mathvariant="normal">Φ</mi><annotation encoding="application/x-tex">\Phi</annotation></semantics></math> differentiability breaks at events — kept as an opt-in door.</li>
+<li><em>Deferring the demo to the framework prototype:</em> the algebra is freestanding — strings, NamedTuples, four structs.</li>
+</ul>
+<h2 id="d-074">D-074 — Hand off component-function arguments as one named bundle<a class="self" href="#d-074" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Named-bundle hand-off: every component function is <code>fn(comp, args)</code> — one NamedTuple bundle of zero-copy views, destructured by name in the signature; <code>project(comp, x)</code> alone stays positional.</p>
+<p><strong>Sections.</strong> <a class="cite" href="5.html#s5-2">§5.2</a>, <a class="cite" href="7.html#s7-3">§7.3</a>, <a class="cite" href="8.html#s8-2">§8.2</a>, <a class="cite" href="11.html#s11-4">§11.4</a>, <a class="cite" href="13.html#s13-2">§13.2</a></p>
+<p><strong>Rationale.</strong> The bundle law (a field exists iff the store or tier fact exists: undeclared stores absent, never <code>nothing</code>-filled; <code>t</code> everywhere, <code>Δt</code> discrete-only, <code>ws</code> iff <code>workspace</code> declared); closed per-function-kind name sets, growth = a decision-log event; probe failures carry did-you-mean against the legal set, synthesized from a <code>FieldError</code> (structured: type + field as data, Julia ≥ 1.12) matched against the bundle's own NamedTuple type — no message-text scraping, the bundle staying a bare NamedTuple, a getproperty wrapper the recorded fallback.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Positional signatures + a clock-view type:</em> dead slots written unread, un-droppable mid-list holes; the view type subsumed by naming.</li>
+<li><em>Keyword arguments via <code>Base.kwarg_decl</code> reflection:</em> a relied-on seam on an internal binding — the <a class="cite" href="log-001.html#d-017">D-017</a> <code>task_local_storage</code> lesson.</li>
+<li><em>Keyword + <code>_...</code> slurp:</em> permanent noise; "signature = read-set" weakens to "at least".</li>
+<li><em>One context object carrying workspace too:</em> grab-bag accretion; mutable member muddies the immutable-views teaching.</li>
+<li><em>Time as a wired <code>Clock</code> component:</em> time is ambient in <code>f</code>/output stages/guards/handlers — two access idioms for one quantity.</li>
+<li><em><code>nothing</code>/<code>(;)</code> padding for undeclared stores:</em> defers the error from destructuring to first field access, with a worse message.</li>
+<li><em>A <code>comp.Δt</code> virtual property:</em> <a class="cite" href="log-001.html#d-019">D-019</a> — the period is a schedule-position fact, and <code>===</code>-identical siblings may sit under different <code>rates</code> keys.</li>
+<li><em>Positional signatures, additionally:</em> leave the <code>t</code>/<code>Δt</code> scalar pair swappable without any error, both being bare same-typed reals.</li>
+</ul>
+<h2 id="d-075">D-075 — Name flow/update/output stages by letter and dependence class<a class="self" href="#d-075" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Letters and stage names: <code>f</code> = continuous flow, <code>g</code> = discrete update, <code>h_x</code>/<code>h_xu</code> (continuous) and <code>h_z</code>/<code>h_zu</code> (discrete) = output stages with products <code>y_x</code>/<code>y_xu</code>/<code>y_z</code>/<code>y_zu</code> — the hybrid-systems flow/jump pair (Goebel–Sanfelice–Teel) joined to the control/estimation <code>y = h(x, u)</code> convention.</p>
+<p><strong>Sections.</strong> <a class="cite" href="5.html#s5-3">§5.3</a>, <a class="cite" href="8.html#s8-1">§8.1</a></p>
+<p><strong>Rationale.</strong> Bare <code>h</code> = step size only (double booking retired); suffix = the <em>dependence class</em> (state-only vs state-plus-input — <code>y = h(x)</code> vs <code>y = h(x, u)</code> in the name; modes fold under the state letter, ambient <code>t</code>/<code>Δt</code>/<code>ws</code> unnamed); the tier pairs mirror exactly (<code>x</code>/<code>xu</code> ↔︎ <code>z</code>/<code>zu</code>); declaration on the wrong tier = build error (<code>DeclarationOnWrongTier</code> — widened from stage names to all tier markers, <code>events</code> included, <a class="cite" href="log-101.html#d-112">D-112</a>); three-level narrowing taught (stage name ⊇ bundle ⊇ destructured reads).</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em><code>h</code> for the discrete update:</em> collides with the step size; forfeits the jump-map alignment.</li>
+<li><em><code>g</code> for outputs:</em> the complementary collision.</li>
+<li><em><code>h_xm</code>/<code>h_xmu</code> letter-exhaustive suffixes:</em> traded for tier symmetry and the textbook mirror — the suffix's job is the feedthrough split, not an argument inventory.</li>
+<li><em>Verb names (<code>decode</code>/<code>compute</code>):</em> encode nothing.</li>
+<li><em><code>Moore</code>/<code>Mealy</code>:</em> exact, opaque.</li>
+<li><em>A tier-neutral stage pair:</em> no honest neutral state letter; tier-distinct names double as cheap drift checks. Superseded on this point by <a class="cite" href="log-151.html#d-173">D-173</a> — fusing the discrete state into <code>x</code> supplies the honest neutral state letter whose absence was the rejection's whole ground, and the drift-check value dies with the distinction it policed.</li>
+<li><em>The earlier <code>g_s1</code>/<code>g_s2</code> stage spelling:</em> numbered stages name a schedule position, not a dependence class, and leave <code>h</code> double-booked.</li>
+</ul>
+<h2 id="d-076">D-076 — Name declarations <code>input_types</code>/<code>output_types</code>/<code>local_types</code> by convention<a class="self" href="#d-076" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Declaration names: <code>input_types</code>/<code>output_types</code>/<code>local_types</code> — the inventory becomes self-classifying by convention (by value <code>init_*</code>, by type <code>*_types</code>, by allocation <code>workspace</code>).</p>
+<p><strong>Rationale.</strong> The <code>input_types</code>-vs-<code>input_faces</code> types/names near-collision dissolves; tier comes from declaration shape (<a class="cite" href="log-051.html#d-079">D-079</a>), not from the method signature.</p>
+<p>Annotation (2026-09-25): <code>input_types</code>/<code>output_types</code> are <code>u_types</code>/<code>y_types</code>, the family being named by the bundle field it defines (<a class="cite" href="log-251.html#d-267">D-267</a>); the <code>_types</code> suffix and the separation from <code>input_faces</code> stand.</p>
+<p>Annotation (2026-11-26): amended by <a class="cite" href="log-251.html#d-267">D-267</a>. One rule names the inventory. Each declaration takes the bundle field it fills and then a qualifier: <code>x_init</code>/<code>s_init</code>/<code>m_init</code> by value, <code>u_types</code>/<code>y_types</code> by type, <code>ws_init</code> by allocation. <code>local_types</code> is deleted (<a class="cite" href="log-151.html#d-165">D-165</a>, <a class="cite" href="log-151.html#d-194">D-194</a>).</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em><code>*_ports</code>:</em> the methods type ports, not just enumerate them.</li>
+<li><em><code>*_schema</code>:</em> vaguer than what it replaces.</li>
+<li><em>The bare <code>inputs</code>/<code>outputs</code>/<code>locals</code> status quo:</em> two unmarked classes in one inventory; <code>inputs(c)</code> vs <code>input_faces(c)</code> ambiguity.</li>
+</ul>
+<h2 id="d-077">D-077 — Allocate workspace via a per-activation <code>workspace</code> method<a class="self" href="#d-077" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Workspace by allocation: <code>workspace(::C, ::Type{T})</code> (continuous) / <code>workspace(::C)</code> (discrete) — the method <em>is</em> the allocator, called per activation and per scratch-store set.</p>
+<p><strong>Sections.</strong> <a class="cite" href="7.html#s7-3">§7.3</a>, <a class="cite" href="8.html#s8-1">§8.1</a>, <a class="cite" href="8.html#s8-2">§8.2</a>, <a class="cite" href="9.html#s9-1">§9.1</a>, <a class="cite" href="9.html#s9-3">§9.3</a>, <a class="cite" href="14.html#s14-8">§14.8</a></p>
+<p><strong>Rationale.</strong> Sizes from the instance, eltypes from the activation; <code>undef</code> construction the recommended idiom; availability on both tiers (continuous scratch joins the <code>T</code>-generic surface, generic in-place fallbacks under <code>Dual</code>); scoped debug poison (<code>NaN</code> on float eltypes, <code>typemin</code> on integer eltypes, element types with no sentinel skipped and the skip reported once per activation) and no-information-between-calls contract.</p>
+<p>Annotation (2026-09-24): the allocator takes the scalar on both tiers, the discrete side always receiving <code>Float64</code>, so its arity is no longer a tier fact; the rejection of <code>similar</code>-based re-scalaring is what keeps the scalar in the signature at all (<a class="cite" href="log-251.html#d-263">D-263</a>).</p>
+<p>Annotation (2026-10-02): the scoped debug poison is retired by <a class="cite" href="log-151.html#d-183">D-183</a>, and so is the poison the Rejected list's second and fourth items name. The framework never inspects or mutates a workspace, and <code>undef</code> allocation is the sole visible marker of meaningless contents. Sizes from the instance, eltypes from the activation, both tiers and the no-information-between-calls contract stand.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Concrete-nominal allocation + framework <code>similar</code>-based re-scalaring (<a class="cite" href="log-051.html#d-079">D-079</a>-style):</em> no schema stake here; reconstruction cannot cover non-array scratch (plans, factorizations, index buffers); authors legitimately allocate scalar-dependent structure (<code>Dual</code> chunk-width buffers).</li>
+<li><em>Superseded position — <code>init_workspace</code> by value (earlier design of record):</em> a workspace is not memory that conditions overlay, and no <a class="cite" href="8.html#s8-2">§8.2</a> by-value argument (condition overlay base, probe-value barrier) covers a store conditions exclude and the poison overwrites.</li>
+<li><em><code>workspace_type</code> returning types with framework instantiation:</em> array types carry no dimensions; runtime sizes like <code>kf.n</code> invisible to any zero-arg constructor; size-in-type-parameters lands on the <code>MMatrix</code> codegen catastrophe.</li>
+<li><em>Keeping the discrete-only restriction:</em> an asymmetry without a principle; the multiplicity of continuous calls is the poison check's case, not prohibition's.</li>
+</ul>
+<h2 id="d-078">D-078 — Treat input entries as face constraints checked by subtyping<a class="self" href="#d-078" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Input entries are face constraints: wiring check <code>producer_face &lt;: entry</code> at nominal faces — one uniform rule, exact equality the concrete degenerate.</p>
+<p><strong>Sections.</strong> <a class="cite" href="4.html#s4-4">§4.4</a>, <a class="cite" href="6.html#s6-1">§6.1</a>, <a class="cite" href="8.html#s8-2">§8.2</a>, <a class="cite" href="9.html#s9-1">§9.1</a></p>
+<p><strong>Rationale.</strong> Abstract entries = structural substitutability (<a class="cite" href="4.html#s4-4">§4.4</a> field handles), never needed for eltype genericity (an eltype-generic producer's nominal face is concrete by construction); root-slot carve-out — only a tight (concrete) bound determines a producerless cell's type, abstract-at-root a build error; under fan-out the slot type is the unique concrete declaration among consumers, abstract co-consumers checked against it; doctrine: declarations record choices, obligations are checked.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Exact-equality-only status quo:</em> welds <a class="cite" href="4.html#s4-4">§4.4</a> consumers to one concrete producer type, or leaks wiring facts into component type parameters — <code>Strut{H}</code> cascading through every owning assembly.</li>
+<li><em>Symmetric <code>T</code> as genericity envelope:</em> a per-leaf marking that is a constant function across components — zero information, wrong granularity, false-affordance pins; the predictive reading remains impossible per <a class="cite" href="log-051.html#d-054">D-054</a>.</li>
+<li><em>Phantom root producer with <code>output_types</code>-style slot declarations:</em> re-enumerates what exports already are — <a class="cite" href="log-001.html#d-043">D-043</a>'s <code>add_input!</code> reborn; two-artifact drift; root-ness is deployment, not type; its pin bit is policy wearing a description's syntax — pinned ≡ unseeded to every derivative.</li>
+</ul>
+<h2 id="d-079">D-079 — Type declarations concretely, resolved by an activation leaf walk<a class="self" href="#d-079" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Concrete nominal declarations + activation leaf walk: <code>output_types(::C)</code>/<code>local_types(::C)</code> plain on both tiers; per-activation cell types from the framework leaf walk — on continuous producers <code>Float64</code> leaves and <code>Real</code> <em>type</em> parameters follow the activation scalar, <code>Int</code>/<code>Bool</code>/enum leaves, reference-typed fields and non-type (value) parameters pin, with the companion obligation that a Tier-1 type be constructible at the walked type — enforced by construction at the <code>Dual</code> probe.</p>
+<p><strong>Sections.</strong> <a class="cite" href="7.html#s7-1">§7.1</a>, <a class="cite" href="7.html#s7-2">§7.2</a>, <a class="cite" href="8.html#s8-2">§8.2</a>, <a class="cite" href="8.html#s8-5">§8.5</a>, <a class="cite" href="9.html#s9-4">§9.4</a>, <a class="cite" href="9.html#s9-5">§9.5</a>, <a class="cite" href="14.html#s14-10">§14.10</a></p>
+<p><strong>Rationale.</strong> The type derived from <code>init_x</code> walks like a continuous producer's (<a class="cite" href="7.html#s7-1">§7.1</a>'s all-real-leaves rule checked in Stratum A, didactic diagnostic) while <code>init_m</code>/<code>init_z</code> pin wholesale, declared <code>Float64</code> initial values embedding as zero-partial constants; discrete producers pin wholesale (frozen-exact by typing rule; tier from declaration shape, <a class="cite" href="8.html#s8-5">§8.5</a>); root slots walk the consumer declaration; conformance split: exact match at nominal, parametrized leaves accept exactly <code>{T, Float64}</code> with zero-partial embedding — exact because promotion is airtight and there is no lossy <code>Dual → Float64</code> cast (an observed <code>Float64</code> means no <code>Dual</code> entered the computation; true derivative zero); differentiation participation = per-invocation seeding, never typing; deliberate <code>value()</code> stripping = stop-gradient, deliberate-lie class, schema-visible freezing a recorded <a class="cite" href="14.html#s14-10">§14.10</a> door.</p>
+<p>Annotation (2026-11-26): amended by <a class="cite" href="log-151.html#d-165">D-165</a>, <a class="cite" href="log-151.html#d-194">D-194</a> and <a class="cite" href="log-251.html#d-263">D-263</a>. <code>local_types</code> is deleted, and <code>output_types</code> (<code>y_types</code> since <a class="cite" href="log-251.html#d-267">D-267</a>) is the one plain contract declaration on both tiers. The walk substitutes <code>Float64</code> in type-parameter positions, so a type parameter at any other <code>Real</code> type, <code>Int</code> included, pins.</p>
+<p>Annotation (2026-12-04): amended by <a class="cite" href="log-501.html#d-509">D-509</a>. The obligation binds a type that user code builds at the walked scalar, a stage's return or a condition's conversion of a value that carries the scalar. The store lifts a root input's value with no constructor (<a class="cite" href="log-501.html#d-507">D-507</a>) and asks nothing of its type.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Superseded position — the <code>T</code>-signature on the output side (<a class="cite" href="log-001.html#d-033">D-033</a>/<a class="cite" href="log-051.html#d-055">D-055</a>, earlier design of record):</em> participation ceremony on every continuous component; the forgotten-<code>T</code> bug class; piecewise <code>0.0</code> branches detonating state-dependently under <code>Dual</code>; its two real losses — schema-visible participation and whole-leaf stripping detection — are tooling niceties, both equally blind to mid-expression stripping.</li>
+<li><em>Probe-inferred participation:</em> inverts declarations-define-probes-check; one probe point cannot speak for branch-dependent participation.</li>
+<li><em>Per-surface slot typing:</em> layouts keyed by seed set defeat activation caching.</li>
+</ul>
+<h2 id="d-080">D-080 — Keep Tier-2 event detection pace-independent<a class="self" href="#d-080" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Tier-2 detection is pace-independent: localization runs identically in every execution mode, its sweep cost absorbed as <a class="cite" href="10.html#s10-7">§10.7</a> pacer debt like any other expensive frame.</p>
+<p><strong>Sections.</strong> <a class="cite" href="2.html#s2-3">§2.3</a>, <a class="cite" href="10.html#s10-4">§10.4</a>, <a class="cite" href="10.html#s10-7">§10.7</a></p>
+<p><strong>Rationale.</strong> Events are rare by nature.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Superseded position — degrade to Tier-1 under real-time pacing (earlier design of record):</em> reversed because it moves <code>t*</code> and diverges paced from unpaced trajectories, violating <a class="cite" href="10.html#s10-7">§10.7</a>'s bit-identical invariant; the "blowing the frame budget" worry it answered is dissolved by absolute deadlines + debt accounting.</li>
+</ul>
+<h2 id="d-081">D-081 — Treat <code>t*</code> as a boundary, not a frame<a class="self" href="#d-081" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> <code>t*</code> is a boundary, not a frame: frames = grid steps, the scheduling unit (input drain, pacer deadlines, tick eligibility); boundaries = published consistency points (grid, <code>t*</code>, boundary zero).</p>
+<p><strong>Sections.</strong> <a class="cite" href="10.html#s10-1">§10.1</a>, <a class="cite" href="10.html#s10-4">§10.4</a>, <a class="cite" href="10.html#s10-6">§10.6</a>, <a class="cite" href="12.html#s12-3">§12.3</a></p>
+<p><strong>Rationale.</strong> At <code>t*</code> the full <a class="cite" href="10.html#s10-6">§10.6</a> iteration runs with once-per-event scoped per boundary, snapshot published, <a class="cite" href="12.html#s12-3">§12.3</a> boundary counter incremented, <code>stop_on</code> checked (a crash localized at <code>t*</code> ends the run from that snapshot; boundary zero likewise checked before the first step); ticks never due at <code>t*</code>, staged inputs not drained, publication not separately paced; replay pointers = monotonic boundary counter + recorded <code>t</code>, trace stays frame-indexed.</p>
+<p>Annotation (2026-10-02): amended by <a class="cite" href="log-151.html#d-181">D-181</a>, <a class="cite" href="log-101.html#d-128">D-128</a> and <a class="cite" href="log-201.html#d-230">D-230</a>. At <code>t*</code> the event phase runs under <code>firing_budget</code>. Replay pointers are the frame-entry boundary index, and a snapshot carries the published-boundary ordinal.</p>
+<p>Annotation (2026-11-11): superseded in part by <a class="cite" href="log-401.html#d-445">D-445</a>. Every end of an integration step is a boundary too, and tick eligibility keys to due instants, not to frames. The frame keeps the drain and the pacer deadlines.</p>
+<p>Annotation (2026-12-27): amended by <a class="cite" href="log-551.html#d-577">D-577</a>. <code>t*</code> is a boundary and never the end of a step. The drain and the pacer's deadlines are the step's, and no index of steps is kept.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Frame-only publication:</em> contradicts <a class="cite" href="13.html#s13-5">§13.5</a>'s snapshot-at-the-crossing promise.</li>
+<li><em>Drain at <code>t*</code>:</em> input timing dependent on localization arithmetic — replay indeterminism.</li>
+<li><em>Per-<code>t*</code> pacing:</em> wall placement below pacer resolution; the <a class="cite" href="10.html#s10-7">§10.7</a> invariant concerns trajectories.</li>
+<li><em>A frame counter in <a class="cite" href="12.html#s12-3">§12.3</a>:</em> devices assuming fixed-<code>h</code> wake spacing — nothing settled does.</li>
+</ul>
+<h2 id="d-082">D-082 — Define guard conditions against a per-event baseline<a class="self" href="#d-082" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Guard conditions and baselines: a guard defines a condition (<code>Bool</code> predicate, or continuous with positive = holding, <code>σ ≥ 0</code>); events fire on not-holding → holding edges against a per-event baseline held in loop state (previous boundary's quiescent sample, updated at quiescence — detection bookkeeping, not model memory: not in <code>z</code>, not captured, reconstructed on warm restart).</p>
+<p><strong>Sections.</strong> <a class="cite" href="2.html#s2-3">§2.3</a>, <a class="cite" href="10.html#s10-4">§10.4</a>, <a class="cite" href="10.html#s10-6">§10.6</a>, <a class="cite" href="14.html#s14-5">§14.5</a></p>
+<p><strong>Rationale.</strong> Boundary-zero baseline = nothing-holds (authored guard-true conditions fire at <code>t₀</code>, <a class="cite" href="14.html#s14-5">§14.5</a> derived); opposite direction = second event with negated guard; localization returns the holding endpoint of the final bracket — <code>t* = tₙ</code> structurally impossible (left end strictly not-holding; published boundaries immutable), guard observably holds at <code>t*</code>, <code>t* = tₙ₊₁</code> degenerates to the grid boundary (Tier-1-coincident, one snapshot); grid times indexed, never accumulated (remainder step targets the grid point).</p>
+<p>Annotation (2026-10-02): refined by <a class="cite" href="log-251.html#d-274">D-274</a>. The prior is in no state store and no condition, and a re-run from a condition rebuilds it at boundary zero. Every checkpoint, the trace header included, carries it, and <code>restore!</code> copies it back.</p>
+<p>Annotation (2026-11-11): amended by <a class="cite" href="log-401.html#d-446">D-446</a>. The remainder step targets the end of the step the crossing was found in, and <code>t*</code> at that end degenerates to its boundary. Indexed instants stand, on every lattice (<a class="cite" href="log-401.html#d-445">D-445</a>).</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Direction-agnostic sign-change firing:</em> no coherent boundary-zero behavior; hysteresis wants two events anyway.</li>
+<li><em>Baseline in <code>z</code>:</em> detection policy leaking into model state, wrongly captured and replayed.</li>
+<li><em>Level-triggered per-boundary firing:</em> sticky flags re-fire every boundary.</li>
+<li><em>Midpoint or not-holding-end <code>t*</code> return:</em> handler fires where its own condition reads false; baseline records an assumption.</li>
+<li><em>Suppressing <code>t₀</code> firings:</em> <a class="cite" href="14.html#s14-5">§14.5</a>'s anti-diagnostic insurance.</li>
+<li><em>Accumulated time <code>t ← t* + h′</code>:</em> ulp drift into every tick comparison and deadline.</li>
+</ul>
+<h2 id="d-083">D-083 — Bind output-device reads to snapshot paths, not just faces<a class="self" href="#d-083" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Output-device reads are snapshot-path bindings: writes speak the root contract (faces, claims, exclusivity — service by definition), reads see the whole table (inspection observation, the log/GUI/replay clients; local cells accessible — presentation filters are defaults, not walls).</p>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-2">§11.2</a>, <a class="cite" href="13.html#s13-3">§13.3</a>, <a class="cite" href="13.html#s13-5">§13.5</a>, <a class="cite" href="14.html#s14-4">§14.4</a></p>
+<p><strong>Rationale.</strong> Attach validation against the <code>Build</code> makes structural drift loud; two-sided guidance — deep path = inspection (zero promises, right for this build), exported output face = integration (curated writer-independent meaning, the only shield against silent semantic drift under same-path/same-type substitution); generic consumers bind faces, aircraft families export conventional surfaces with wrapper types (<code>VelocityData</code> — field meaning defined at the type; wrong quantity = deliberate lie, not drift) as the checkable fraction of semantics; <a class="cite" href="13.html#s13-5">§13.5</a>'s observation-by-path rejection rests on the service/inspection split alone.</p>
+<p>Annotation (2026-10-13): no local cells remain (<a class="cite" href="log-151.html#d-165">D-165</a>, <a class="cite" href="log-151.html#d-194">D-194</a>), so the clause on local cells and presentation filters is historical.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Faces-only reads:</em> export bloat: the root contract as a peripheral dumping ground; no decoupling gained: diagnostic consumers are build-specific by nature; unenforceable: the log and GUI already see everything; and restricting reads does not create meaning-stability — exporting curated surfaces does.</li>
+<li><em>Semantic validation machinery:</em> meaning is not in the schema; the wrapper-type idiom is the checkable fraction.</li>
+</ul>
+<h2 id="d-084">D-084 — Drop the unconnected-output warning<a class="self" href="#d-084" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> No unconnected-output warning: under mandatory <code>output_types</code> models carry many observation-oriented ports no wire consumes (<a class="cite" href="11.html#s11-2">§11.2</a> blesses exactly that), and <a class="cite" href="log-051.html#d-083">D-083</a>'s path-bound readers attach post-build, so "unused" is undecidable at build.</p>
+<p><strong>Sections.</strong> <a class="cite" href="6.html#s6-1">§6.1</a>, <a class="cite" href="6.html#s6-2">§6.2</a>, <a class="cite" href="11.html#s11-2">§11.2</a>, <a class="cite" href="11.html#s11-7">§11.7</a>, <a class="cite" href="13.html#s13-2">§13.2</a>, <a class="cite" href="13.html#s13-5">§13.5</a>, <a class="cite" href="C.html#sC">Appendix C</a></p>
+<p><strong>Rationale.</strong> Such a warning fires on every honest port and poisons the sole warning stream (<a class="cite" href="11.html#s11-7">§11.7</a>'s anti-diagnostic lesson); the hazard it would guard (a wire someone meant to draw) is the consumer side's unconnected-<em>input</em> error, where the information actually lives; the warning stream survives, empty.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Superseded position — warning on unconnected outputs (earlier design of record):</em> a stream of false positives trains users to skip it.</li>
+<li><em>Narrowing it:</em> no principled subset exists — "should have been wired" is not decidable from structure, and every candidate predicate still hits honest diagnostic ports.</li>
+</ul>
+<h2 id="d-085">D-085 — Unpack <code>Tuple</code>/<code>NamedTuple</code> fields as container children<a class="self" href="#d-085" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Container children: <code>Tuple</code>/<code>NamedTuple</code> fields with all-component elements unpack as children (<code>"field/1"</code>/<code>"field/key"</code> path segments, declaration-order layout); containers are transparent grouping — no contract, no <code>connections</code>, no rate scope.</p>
+<p><strong>Sections.</strong> <a class="cite" href="6.html#s6-1">§6.1</a>, <a class="cite" href="8.html#s8-5">§8.5</a>, <a class="cite" href="8.html#s8-6">§8.6</a>, <a class="cite" href="8.html#s8-7">§8.7</a>, <a class="cite" href="8.html#s8-8">§8.8</a>, <a class="cite" href="14.html#s14-9">§14.9</a></p>
+<p><strong>Rationale.</strong> Elements are the <em>parent's</em> children, wired/exported/rated by element name; parametric rosters (<code>Formation{NT &lt;: NamedTuple}</code>) compose per instantiation via <a class="cite" href="8.html#s8-8">§8.8</a> generic holding, wires generated by comprehension (arity-via-computed-contracts at structure scale; <a class="cite" href="14.html#s14-9">§14.9</a> swarms and <code>at</code>-mounting consume directly); mixed component/non-component elements = build error, zero-component containers = inert data, no container nesting (first cut), empty containers legal, <code>rates</code> keys = element names with bare-field-name uniform-<code>K</code> sugar.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>One-field-per-child + programmatic struct generation:</em> roster frozen in source text; fights the no-macros stance.</li>
+<li><em>Homogeneous-<code>NTuple</code>-only:</em> the per-element complexity objection was hollow — element types are static either way; named and mixed rosters are the <a class="cite" href="14.html#s14-9">§14.9</a> case, user call.</li>
+<li><em><code>Vector{C}</code> children:</em> runtime-sized, mutable — breaks the immutable tree and the type-stable layout.</li>
+<li><em>Containers as anonymous assemblies:</em> a second composition boundary without a type — wiring must stay with the parent.</li>
+</ul>
+<h2 id="d-086">D-086 — Compile the executor's schedule into unrolled statically-typed entries<a class="self" href="#d-086" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> superseded → <a class="cite" href="log-551.html#d-556">D-556</a></p>
+<p><strong>Position.</strong> The compiled executor (<a class="cite" href="9.html#s9-7">§9.7</a>): schedule data compiled per activation into a concretely-typed entry tuple over statically typed storage, walked by compile-time unrolling — <a class="cite" href="9.html#s9-8">§9.8</a>/<a class="cite" href="9.html#s9-5">§9.5</a>/<a class="cite" href="5.html#s5-1">§5.1</a> are reachable only under full specialization.</p>
+<p><strong>Sections.</strong> <a class="cite" href="5.html#s5-1">§5.1</a>, <a class="cite" href="9.html#s9-5">§9.5</a>, <a class="cite" href="9.html#s9-7">§9.7</a>, <a class="cite" href="9.html#s9-8">§9.8</a></p>
+<p><strong>Rationale.</strong> Phase bodies as the semantically forced outer decomposition (order-free <code>h_x</code>/<code>f</code>/<code>g</code> blocks, topo-ordered <code>h_xu</code> block, event callables — seams cost nothing; parallel-evaluation and incremental-recompile doors recorded); chunking behind statically-typed function barriers bounds compile cost (superlinear → linear, measured; chunk size the only representation freedom); mitigation ladder = lazy activations, reduced opt-level for non-nominal activations, precompile-workload caching (TTFX a CI artifact); views rebuild-per-call (hoisting = compiler CSE, whose legality condition is the staleness rule); schedule tuples constructed type-opaquely, consumed only by the walk.</p>
+<p>Annotation (2026-10-02): amended by <a class="cite" href="log-251.html#d-289">D-289</a>. <a class="cite" href="log-251.html#d-289">D-289</a> restates the compile-cost figures and the mitigation ladder, and the ladder drops the reduced optimizer level for non-nominal activations. The rejection of type-erased call tables stands, now measured.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Vector-of-abstract entries:</em> per-entry dynamic dispatch boxes stage returns — kills <a class="cite" href="9.html#s9-8">§9.8</a> and its canary role, unfolds <a class="cite" href="9.html#s9-5">§9.5</a>'s check; union splitting rescues only toy scale and cannot close an open method set.</li>
+<li><em>Type-erased call tables (<code>FunctionWrapper</code>-style):</em> same specialization count as chunk-of-one with extra machinery, no cross-entry inlining/SROA, a relied-on seam on internal ABI — the <a class="cite" href="log-001.html#d-017">D-017</a> lesson.</li>
+<li><em>Framework-maintained view hoisting:</em> manual cache-invalidation duty for loads the compiler hoists exactly where legal; mis-scoping = silent stale-state reads.</li>
+</ul>
+<h2 id="d-087">D-087 — Freeze the device roster as a build-validated immutable value<a class="self" href="#d-087" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Device roster representation and trace tags (<a class="cite" href="11.html#s11-3">§11.3</a>), as narrowed by the <a class="cite" href="log-101.html#d-106">D-106</a> freeze: the roster (entries, claims, order) is a plain immutable value the loop reads once at <code>run!</code> — no republication, no per-frame acquire-load, no sequence numbers (attachment order = the roster's own order).</p>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-3">§11.3</a></p>
+<p><strong>Rationale.</strong> The roster post-dates the build and <code>attach!</code> validates against the <code>Build</code> artifact; trace device tags are stable ids, never roster indices — ids read across runs, where the roster does change.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Superseded position — attach/detach legal at any time, an atomically republished roster acquire-loaded per frame top with mid-frame attach taking effect next frame, sequence numbers for order stability, claim release on detach and on the <code>should_close</code> exit path (earlier design of record):</em> superseded wholesale by the <a class="cite" href="log-101.html#d-106">D-106</a> roster freeze.</li>
+<li><em>Roster fixed at build:</em> devices post-date the build.</li>
+<li><em>Roster-index trace tags:</em> indices unstable <em>across runs</em> — the replay's trace tag broken.</li>
+<li><em>Mid-run claim release on task death:</em> the freeze adopts the reverse: see <a class="cite" href="log-101.html#d-106">D-106</a>'s reversal note.</li>
+</ul>
+<h2 id="d-088">D-088 — Define the run lifecycle: built → initialized → running → stopped/errored<a class="self" href="#d-088" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Run lifecycle (<a class="cite" href="12.html#s12-6">§12.6</a>): built → initialized (<code>init!</code> ran boundary zero) → running → stopped/errored; <code>init!</code> mandatory before <code>run!</code>/<code>step!</code> (its absence a distinct diagnostic from <code>UninitializedSlots</code>).</p>
+<p><strong>Sections.</strong> <a class="cite" href="12.html#s12-4">§12.4</a>, <a class="cite" href="12.html#s12-6">§12.6</a></p>
+<p><strong>Rationale.</strong> Deviceless <code>run!</code> synchronous on the calling task; <code>step!(sim; frames)</code> = synchronous partial advance through ordinary frames, bit-identical to the same frames under <code>run!</code>; stopped → <code>init!</code> → <code>run!</code> supported (trace <em>and</em> log cleared at <code>init!</code>; attachments persist as roster entries — orthogonal to the run lifecycle, tasks per-run per <a class="cite" href="log-051.html#d-093">D-093</a>); between <code>step!</code> calls the status is <code>initialized</code> (boundary-consistent, ready to advance), <code>run!</code> may follow <code>step!</code> from the current boundary, <code>t_end</code>/<code>stop_on</code> honored during <code>step!</code> through the ordinary <a class="cite" href="12.html#s12-4">§12.4</a> tail, and <code>step!</code> returns the frames <em>actually</em> advanced; <code>t_end</code>/<code>stop_on</code> re-bindable per run at <code>run!</code> (<a class="cite" href="log-051.html#d-091">D-091</a>); <code>errored</code> terminal (<a class="cite" href="log-051.html#d-059">D-059</a>).</p>
+<p>Annotation (2026-10-15): <code>UninitializedSlots</code> is <code>UninitializedInputs</code> since <a class="cite" href="log-201.html#d-206">D-206</a>. Since <a class="cite" href="log-251.html#d-255">D-255</a> <code>init!</code> allocates a fresh trace and log rather than clearing them, and <a class="cite" href="log-251.html#d-255">D-255</a> supersedes <a class="cite" href="log-051.html#d-091">D-091</a>: <code>t_end</code> and <code>stop_on</code> are keywords of <code>run!</code> and <code>replay!</code>, validated per call. <code>stop_on</code> is <code>ignore_stop_requests</code> since <a class="cite" href="log-301.html#d-316">D-316</a>.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em><code>run!</code>-only surface:</em> kills the test-harness advance-assert idiom and the REPL fly-inspect-continue idiom — neither is a <a class="cite" href="12.html#s12-5">§12.5</a> script.</li>
+<li><em>Implicit auto-<code>init!</code>:</em> which condition? silent defaults are <a class="cite" href="14.html#s14-6">§14.6</a>'s rejected zero-fill.</li>
+<li><em>Resumable errored sims:</em> <a class="cite" href="log-051.html#d-059">D-059</a> — stores may be mid-boundary.</li>
+</ul>
+<h2 id="d-089">D-089 — Route supervisor gains and resets through ordinary ports<a class="self" href="#d-089" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Supervisor idioms (<a class="cite" href="5.html#s5-3">§5.3</a>): scheduled gains are input ports — scheduler components own lookup tables as inert parameters and publish per-compensator gain bundles (gain trajectories observable in log/trace/replay, dependency visible to the feedthrough graph, linearization holds unseeded gains constant).</p>
+<p><strong>Sections.</strong> <a class="cite" href="5.html#s5-3">§5.3</a>, <a class="cite" href="A.html#sA">Appendix A</a></p>
+<p><strong>Rationale.</strong> One-shot design-time gains = construction-time parameters or stopped-sim service outputs; commanded resets are same-tick inputs consumed in the <em>output stage</em> with <code>g</code> storing the matching <code>z⁺</code> (<a class="cite" href="A.html#sA">Appendix A</a> entry; reset honored only in <code>g</code> = one-tick-late outputs, legal where that is meant).</p>
+<p>Annotation (2026-11-26): the trace holds only the drained inputs, so gain trajectories are observable in the log and in replay, which re-drives the ordinary loop from the trace; <a class="cite" href="5.html#s5-3">§5.3</a>.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Writable parameter store / <code>Ref</code>-mutable component parameters:</em> invisible to log, trace, replay and the feedthrough graph — <a class="cite" href="log-001.html#d-031">D-031</a>'s raw-poke rejection applied to parameters; breaks immutable component structs.</li>
+<li><em>A framework reset capability:</em> ordinary ports suffice — a second mechanism.</li>
+<li><em>Reset-in-<code>g</code>-only as the idiom:</em> publishes the stale command at the engagement tick — the bump bumpless transfer removes; <a class="cite" href="10.html#s10-6">§10.6</a>'s <code>z⁻¹</code> discipline makes the output stage the only same-tick path, <a class="cite" href="log-051.html#d-067">D-067</a>.</li>
+</ul>
+<h2 id="d-090">D-090 — Return handler updates as bundle-law NamedTuples<a class="self" href="#d-090" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Handler returns are NamedTuples under the bundle law (<a class="cite" href="5.html#s5-2">§5.2</a>, <a class="cite" href="9.html#s9-5">§9.5</a>): <code>(; x, m)</code>, a key present iff the store exists AND the handler updates it — a pure FSM returns <code>(; m = …)</code>, a reset map <code>(; x = …)</code>.</p>
+<p><strong>Sections.</strong> <a class="cite" href="3.html#s3-1">§3.1</a>, <a class="cite" href="5.html#s5-2">§5.2</a>, <a class="cite" href="9.html#s9-5">§9.5</a></p>
+<p><strong>Rationale.</strong> Checks per key: <code>x</code> present ⇒ complete against the state field set, <code>m</code> present ⇒ names-subset, unknown key ⇒ did-you-mean against <code>{x, m}</code> narrowed to the declared stores — the argument-side <code>FieldError</code> machinery run in both directions.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Positional pair <code>(x⁺, m⁺)</code>:</em> reintroduces the padding <a class="cite" href="log-051.html#d-074">D-074</a> bans on arguments — <code>((;), m⁺)</code> / <code>(x⁺, (;))</code> for single-store components — and lets the two stores swap with a diff-shaped rather than name-shaped error.</li>
+</ul>
+<h2 id="d-091">D-091 — Override <code>t_end</code>/<code>stop_on</code> per run at <code>run!</code><a class="self" href="#d-091" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> superseded → <a class="cite" href="log-251.html#d-255">D-255</a></p>
+<p><strong>Position.</strong> <code>t_end</code>/<code>stop_on</code> are <code>Simulation</code> defaults overridable per run at <code>run!</code> (<a class="cite" href="13.html#s13-5">§13.5</a>, <a class="cite" href="12.html#s12-6">§12.6</a>): the <code>run!</code> argument binds that run only, nothing on the <code>Simulation</code> mutates.</p>
+<p><strong>Sections.</strong> <a class="cite" href="12.html#s12-6">§12.6</a>, <a class="cite" href="13.html#s13-5">§13.5</a></p>
+<p><strong>Rationale.</strong> Effective values recorded in run metadata, <code>stop_on</code> face validation identical at both binding sites.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Ctor-only binding:</em> a different stop policy across <a class="cite" href="12.html#s12-6">§12.6</a>'s re-run/<code>step!</code> cycles costs a rebuild.</li>
+<li><em>Root-type-declared policy:</em> <a class="cite" href="log-051.html#d-060">D-060</a> stands — the override moves binding <em>later</em> along the deployment axis, not into the model; the root-declared <em>default</em> variant remains the residual recorded in <code>pending.md</code>.</li>
+</ul>
+<h2 id="d-092">D-092 — Normative diagnostic kind table (Appendix C)<a class="self" href="#d-092" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> The diagnostic kind set is a normative table — <a class="cite" href="C.html#sC">Appendix C</a>: kind name, payload fields, owning section, severity (five values, incl. <code>service</code> for post-build validation against the <code>Build</code>; six since <a class="cite" href="log-151.html#d-159">D-159</a>).</p>
+<p><strong>Sections.</strong> <a class="cite" href="C.html#sC">Appendix C</a></p>
+<p><strong>Rationale.</strong> <a class="cite" href="log-051.html#d-058">D-058</a>'s missing deliverable and the acceptance-test contract — adding a kind is a decision-log entry.</p>
+<p>Annotation (2026-11-26): amended by <a class="cite" href="log-201.html#d-214">D-214</a>. Severity takes two values, <code>error</code> and <code>warning</code>. The former severity column splits into severity, raised (<code>build</code>, <code>service</code>, <code>runtime</code>) and policy; <a class="cite" href="C.html#sC">Appendix C</a>.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Illustrative prose enumeration ("roughly one per rule"):</em> <a class="cite" href="log-051.html#d-058">D-058</a> makes tests bind to kinds, so the set is API and "roughly" is unwritable-against.</li>
+<li><em>Deferring the table to migration:</em> assembling it is itself a spec audit — it surfaced kinds named in prose with no payload stated anywhere.</li>
+</ul>
+<h2 id="d-093">D-093 — Spawn device tasks per run, not per attach<a class="self" href="#d-093" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Device tasks are per-run artifacts (<a class="cite" href="11.html#s11-1">§11.1</a>, <a class="cite" href="12.html#s12-4">§12.4</a>, <a class="cite" href="12.html#s12-6">§12.6</a>): <code>run!</code> spawns one task per roster entry after per-run device <code>init!</code> (resource acquisition per run — FlightCore's create-a-new-socket-each-<code>init!</code> in network.jl the precedent; <code>attach!</code> never spawns — one semantics, register, <a class="cite" href="log-101.html#d-106">D-106</a>).</p>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-1">§11.1</a>, <a class="cite" href="11.html#s11-6">§11.6</a>, <a class="cite" href="12.html#s12-2">§12.2</a>, <a class="cite" href="12.html#s12-3">§12.3</a>, <a class="cite" href="12.html#s12-4">§12.4</a>, <a class="cite" href="12.html#s12-6">§12.6</a>, <a class="cite" href="13.html#s13-4">§13.4</a></p>
+<p><strong>Rationale.</strong> <a class="cite" href="12.html#s12-4">§12.4</a> joins all tasks at every stop with <code>shutdown!</code> releasing OS resources; what persists across <code>stopped → init! → run!</code> is the roster entry (binding, claims, stable device id); spawn-inside-<code>run!</code> replaces the start gate, and first-boundary synchronization is <a class="cite" href="12.html#s12-3">§12.3</a>'s counter-plus-condition predicate wait; <code>should_close</code> and the <a class="cite" href="12.html#s12-2">§12.2</a> liveness heartbeat are run-scoped, unplug-while-stopped surfaces as the next run's device-<code>init!</code> failure. The GUI is the one rostered device <em>without</em> a spawned task — CImGui pins rendering to the calling task, so the loop is the movable piece: with a calling-task device rostered the loop moves to a spawned task for the run — roster-derived, <code>gui = true</code> mere ensure-rostered sugar (<a class="cite" href="log-101.html#d-109">D-109</a>) — otherwise the loop runs on the calling task (preserving <a class="cite" href="13.html#s13-4">§13.4</a>'s synchronous rethrow and inline threading of parallel batch sweeps); <code>run!</code> blocks its caller either way. Stepping sessions are deviceless by construction (<code>attach!</code> registers only, tasks appear at the next <code>run!</code>); the write/read paths while stepping are <a class="cite" href="log-051.html#d-096">D-096</a>'s harness writer; <code>init!</code> discards staged batches along with trace and log.</p>
+<p>Annotation (2026-10-13): since <a class="cite" href="log-301.html#d-310">D-310</a> every rostered device, the GUI included, runs on a spawned task, so the GUI-without-task clause and the movable loop are historical.</p>
+<p>Annotation (2026-10-15): <a class="cite" href="12.html#s12-2">§12.2</a> no longer makes the cannot-fail-to-be-scheduled argument that the item <em>GUI as a genuinely spawned task pinned to thread 1</em> cites. That argument came from the GUI running on the calling task, which <a class="cite" href="log-301.html#d-310">D-310</a> withdrew. <a class="cite" href="12.html#s12-2">§12.2</a>'s thread budget rests on two grounds now. The loop yields every frame, and nothing couples a stall to anyone else.</p>
+<p>Annotation (2026-12-26): amended by <a class="cite" href="log-551.html#d-571">D-571</a>. A task that exceeds the join timeout survives the stop, and <code>run!</code> leaves its device out while it lives.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em><code>Event</code> start gate "as today":</em> <a class="cite" href="12.html#s12-3">§12.3</a>'s rejected primitive — the <code>io_start</code> reset race, re-imported for the re-run cycle <a class="cite" href="12.html#s12-6">§12.6</a> newly supports.</li>
+<li><em>Persistent tasks parked across stops:</em> <code>while running(handle)</code> false from the first iteration; contradicts <a class="cite" href="12.html#s12-4">§12.4</a>'s guaranteed <code>finally shutdown!</code>; gives liveness and <code>should_close</code> no meaning while stopped.</li>
+<li><em>Task handles or lifecycle state in the roster:</em> mixes mutable lifecycle into <a class="cite" href="log-051.html#d-087">D-087</a>'s immutable roster value.</li>
+<li><em>Always-spawned loop task FlightCore-style:</em> uniform topology whose only beneficiary is the GUI case: costs the <a class="cite" href="13.html#s13-4">§13.4</a> synchronous rethrow — <code>TaskFailedException</code> wrapping — inline <code>@threads</code> composability of batch sweeps, and direct interrupt delivery.</li>
+<li><em>GUI as a genuinely spawned task pinned to thread 1:</em> falsifies <a class="cite" href="12.html#s12-2">§12.2</a>'s cannot-fail-to-be-scheduled argument; buys nothing CImGui permits.</li>
+</ul>
+<h2 id="d-094">D-094 — Close the state-leaf vocabulary to plain scalars and <code>SArray</code>s<a class="self" href="#d-094" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> State leaf vocabulary closed (<a class="cite" href="7.html#s7-1">§7.1</a>): <code>init_x</code> leaves are plain real scalars and <code>SArray</code>s at the common eltype — no domain wrapper types.</p>
+<p><strong>Sections.</strong> <a class="cite" href="3.html#s3-1">§3.1</a>, <a class="cite" href="7.html#s7-1">§7.1</a>, <a class="cite" href="8.html#s8-2">§8.2</a>, <a class="cite" href="10.html#s10-4">§10.4</a>, <a class="cite" href="14.html#s14-3">§14.3</a></p>
+<p><strong>Rationale.</strong> Views therefore materialize by ordinary invariant-free construction (bit-faithful round trip, no constructor bypass, no layout-coincidence machinery in the executor), <code>Ẋ</code> has <code>X</code>'s shape at <code>T</code>, and off-manifold state is visible to <a class="cite" href="10.html#s10-4">§10.4</a>'s probes by construction; domain semantics are explicit casts at the point of use (<code>RQuat(x.q, normalization = false)</code> — today's <code>f_ode!</code>-over-raw-views pattern made immutable); invariants live in <code>project</code> and on the write paths (condition apply's baked converts <a class="cite" href="14.html#s14-3">§14.3</a>, <code>capture</code>'s gather, handlers' own constructors).</p>
+<p>Annotation (2026-09-14): the declaration is also flat. A <code>NamedTuple</code> field would materialize without invariants, but the condition algebra and the readers address an <code>init_x</code> field as one leaf (<a class="cite" href="14.html#s14-3">§14.3</a>, <a class="cite" href="14.html#s14-4">§14.4</a>), and structure is the component tree's to express; the check that enforces the vocabulary refuses nesting with the rest.</p>
+<p>Annotation (2026-10-29): the flat declaration admits a bare leaf. A declaration that is not a <code>NamedTuple</code> is one leaf with no field name, checked against the same vocabulary and addressed by the component path alone (<a class="cite" href="log-401.html#d-435">D-435</a>).</p>
+<p>Annotation (2026-12-04): amended by <a class="cite" href="log-501.html#d-507">D-507</a>. The store rebuilds every value from its leaves without its constructor, a view of the state included, so "no constructor bypass" no longer describes the mechanism. The rebuild uses no <code>reinterpret</code> and no layout coincidence, which is what the second rejected alternative turned on. The Position stands on the rest of the Rationale.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Invariant-carrying leaves with constructors run on read:</em> <code>reconstruct(flatten(x)) ≠ x</code>: every consumer sees a silently projected value over a runaway buffer — a clamped <code>Ranged</code> hiding its own divergence — <code>project</code> view-redundant yet buffer-necessary, <a class="cite" href="10.html#s10-4">§10.4</a>'s off-manifold probes impossible.</li>
+<li><em>Invariant-carrying leaves with constructor bypass:</em> <code>reinterpret</code>/<code>unsafe_load</code> over the struct-buffer layout coincidence — documented-C-layout-safe under the common-eltype rule and build-time verifiable via <code>fieldoffset</code>, but internals-adjacent cleverness in the executor core to save one cast line per method.</li>
+<li><em>Per-leaf lossless-round-trip certification:</em> an unverifiable convention, not a checkable rule.</li>
+</ul>
+<h2 id="d-095">D-095 — Prefix the read-selector family with <code>get_</code><a class="self" href="#d-095" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Read-selector family spelled with a <code>get_</code> prefix and completed (<a class="cite" href="14.html#s14-4">§14.4</a>): <code>get_state</code>/<code>get_deriv</code>/<code>get_output</code>/<code>get_local</code>/<code>get_slot</code>/<code>get_face</code> — a selector is a <em>deferred read</em>, so the prefix names the eventual action, keeps six short common nouns out of the namespace user declarations share with domain code, and restores the <code>local_types</code> ↔︎ <code>get_local</code> pairing.</p>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-2">§11.2</a>, <a class="cite" href="14.html#s14-4">§14.4</a></p>
+<p><strong>Rationale.</strong> <code>get_face</code> gives <a class="cite" href="11.html#s11-2">§11.2</a>'s integration reads their spelling (previously recommended but unspellable); validation = three policies: the services <code>get_state</code>/<code>get_deriv</code>/<code>get_output</code>/<code>get_slot</code> (completed by <a class="cite" href="log-101.html#d-125">D-125</a>: <code>get_face</code> admitted) within owned scopes (no <code>get_local</code> — export instead), inspection readers the whole family (within <a class="cite" href="log-051.html#d-098">D-098</a>'s later source axis), <code>stop_on</code> outside the family entirely (root-exported <code>Bool</code> faces only, <a class="cite" href="log-051.html#d-060">D-060</a>).</p>
+<p>Annotation (2026-10-20): the family <a class="cite" href="14.html#s14-4">§14.4</a> states has five members, <code>get_state</code>, <code>get_deriv</code>, <code>get_output</code>, <code>get_input</code> and <code>get_face</code>. <code>get_local</code> retired from it with <code>local_types</code> (<a class="cite" href="log-151.html#d-165">D-165</a>), and <code>get_slot</code> is spelled <code>get_input</code> since <a class="cite" href="log-201.html#d-206">D-206</a>.</p>
+<p>Annotation (2026-11-30): superseded in part by <a class="cite" href="log-451.html#d-487">D-487</a>. <code>get_input</code> and <code>get_face</code> are spelled <code>get_input_face</code> and <code>get_output_face</code> since <a class="cite" href="log-451.html#d-487">D-487</a>. The <code>get_</code> prefix and the closed family stand. <a class="cite" href="log-451.html#d-490">D-490</a> adds <code>get_mode</code>, the family's sixth member.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Bare-noun family:</em> <code>local(path, field)</code> is unparseable — reserved word, parses as a scope declaration — and <code>state</code>/<code>output</code>/<code>face</code> collide with domain code exactly where declarations use them unqualified.</li>
+<li><em><code>intermediate</code> rename alone:</em> fixes the parse, breaks the declaration-selector symmetry.</li>
+<li><em>Unexported qualification (<code>Sel.state(…)</code>):</em> taxes every use site and one <code>using</code> reinstates the collisions.</li>
+<li><em><code>stop_on</code> as a family client:</em> <a class="cite" href="13.html#s13-5">§13.5</a> forbids path-addressed termination — the round-1 slip that motivated the rewrite.</li>
+<li><em><code>get_slot</code> doubling for output faces:</em> opposite directions under one name.</li>
+</ul>
+<h2 id="d-096">D-096 — Define the harness writer: <code>stage!</code>/<code>latest</code>/<code>step!</code> duration<a class="self" href="#d-096" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> The harness writer (<a class="cite" href="12.html#s12-6">§12.6</a>, <a class="cite" href="11.html#s11-3">§11.3</a>, <a class="cite" href="11.html#s11-2">§11.2</a>): <code>stage!(sim, "face" =&gt; value, ...)</code> = task-free staging from the calling task into the interactive writer (<a class="cite" href="log-001.html#d-044">D-044</a>'s derived surface) — traced, surface-checked, drained <em>last</em> at the frame top (the explicit hand of code beats a widget interaction; sequencing within one writer, not cross-device policy), so the mutation doctrine (staging and control, nothing else) and replay bit-identity hold.</p>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-2">§11.2</a>, <a class="cite" href="11.html#s11-3">§11.3</a>, <a class="cite" href="12.html#s12-6">§12.6</a></p>
+<p><strong>Rationale.</strong> <code>latest(sim)</code> = the current published snapshot, the same immutable value device handles read; <code>step!</code> gains the duration spelling <code>t_plus</code> (whole frames until the boundary time covers the duration, mutually exclusive with <code>frames</code>); together the write/read halves of <a class="cite" href="log-051.html#d-088">D-088</a>'s advance-assert and fly-inspect idioms and the migration path for the suite's dominant write-<code>u</code> → <code>step!</code> → assert idiom.</p>
+<p>Annotation (2026-10-13): <code>stage!</code> runs on any task (<a class="cite" href="log-151.html#d-200">D-200</a>) and writes the harness writer's cell (<a class="cite" href="log-151.html#d-174">D-174</a>). The harness cell still drains last, now as plain convention; the stated reason is objectless once surfaces are disjoint (<a class="cite" href="log-151.html#d-174">D-174</a>).</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>A special harness device:</em> a device with no task is <code>stage!</code> with extra ceremony.</li>
+<li><em><code>step!(sim; inputs = …)</code> drain-from-argument:</em> a second staging spelling with no <code>run!</code> analogue.</li>
+<li><em>Direct slot pokes from the calling task:</em> <a class="cite" href="2.html#s2-5">§2.5</a>/<a class="cite" href="12.html#s12-5">§12.5</a>'s rejected unrecorded-mutation idiom — breaks replay.</li>
+<li><em>Leaving reads to device handles or the log:</em> the log can be off, a handle needs a device, and <a class="cite" href="log-051.html#d-088">D-088</a>'s "inspect" must be spellable.</li>
+<li><em>A public closure-evaluation API:</em> <a class="cite" href="13.html#s13-5">§13.5</a>'s rejected cost — an inspection <em>accessor</em> returning the immutable snapshot is not it.</li>
+</ul>
+<h2 id="d-097">D-097 — Split device shutdown failures into two diagnostic kinds<a class="self" href="#d-097" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Device shutdown diagnostics get kinds: <code>DeviceJoinTimeout</code> (device id, the join timeout, boundary time/index at shutdown) and <code>DeviceCrash</code> (device id, exception as <code>cause</code>, the <code>should_abort</code> disposition), both warning (runtime).</p>
+<p><strong>Sections.</strong> <a class="cite" href="12.html#s12-4">§12.4</a>, <a class="cite" href="13.html#s13-2">§13.2</a>, <a class="cite" href="13.html#s13-4">§13.4</a>, <a class="cite" href="C.html#sC">Appendix C</a></p>
+<p><strong>Rationale.</strong> <a class="cite" href="12.html#s12-4">§12.4</a>'s committed abandoned-join warning and device-crash log join <a class="cite" href="13.html#s13-2">§13.2</a>'s closed inventory per <a class="cite" href="log-051.html#d-092">D-092</a>'s rule; two kinds, not one, because the payloads differ in the decisive field (<code>cause</code>) and <a class="cite" href="13.html#s13-4">§13.4</a>'s domain separation already treats the crash path as its own species.</p>
+<p>Annotation (2026-10-15): amended by <a class="cite" href="log-201.html#d-228">D-228</a>. A rate-limited diagnostic kind names its subjects in the payload and never its writer, and <code>DeviceCrash</code> is written to the crashing device's own cell, so its payload is the exception as <code>cause</code> and whether <code>should_abort</code> was set, with no device id (<a class="cite" href="C.html#sC">Appendix C</a>).</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>A single merged device-failure kind:</em> union payload; blurs abandoned-join vs caught-crash, which <a class="cite" href="log-051.html#d-058">D-058</a>'s kind+payload test binding must distinguish.</li>
+<li><em>Leaving them prose-only warnings:</em> a committed warning with no kind is <a class="cite" href="log-051.html#d-092">D-092</a>'s rejected "unwritable-against" state.</li>
+</ul>
+<h2 id="d-098">D-098 — Resolve selectors against a source before client policy<a class="self" href="#d-098" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Selector source axis: a selector resolves against a <em>source</em> before any client policy — table selectors (<code>get_output</code>/<code>get_local</code>/<code>get_slot</code>/<code>get_face</code>) against boundary snapshots; store selectors (<code>get_state</code>/<code>get_deriv</code>) only against live stores, which only stopped-sim service evaluations, <code>capture</code> and post-run inspection ever hold.</p>
+<p><strong>Sections.</strong> <a class="cite" href="14.html#s14-4">§14.4</a></p>
+<p><strong>Rationale.</strong> A snapshot-bound reader naming a store selector is an attach-time <code>ReadBindingUnresolved</code> (new <code>reason</code> payload field), didactic style, remedy = declare the field public and read the auto-published port; <a class="cite" href="log-051.html#d-083">D-083</a>'s client split rides on top unchanged, <a class="cite" href="log-051.html#d-095">D-095</a>'s family stays closed and identically spelled.</p>
+<p>Annotation (2026-10-13): <a class="cite" href="log-251.html#d-252">D-252</a> removed auto-publication, so the remedy is to return the field from <code>output_state</code>.</p>
+<p>Annotation (2026-10-20): <code>capture</code> reads <code>checkpoint</code> here. A checkpoint is a distinct value with no condition algebra (<a class="cite" href="log-251.html#d-273">D-273</a>, <a class="cite" href="log-251.html#d-274">D-274</a>). Of the holders of live stores, only the services' readers take a store selector (<a class="cite" href="14.html#s14-4">§14.4</a>). <a class="cite" href="log-401.html#d-406">D-406</a>'s Position makes the source rule "the resolver's, not a client's", and its Rationale says the family "splits by source and not by client".</p>
+<p>Annotation (2026-11-30): <code>get_face</code> is spelled <code>get_output_face</code> since <a class="cite" href="log-451.html#d-487">D-487</a>. <a class="cite" href="log-451.html#d-488">D-488</a> adds a source, a model or a simulation between frames, on which <code>gather</code> resolves the table selectors and <code>get_state</code> and refuses <code>get_deriv</code>. <a class="cite" href="log-451.html#d-490">D-490</a> adds a third store selector, <code>get_mode</code>, which resolves only against live stores.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Client-only validation:</em> <a class="cite" href="log-051.html#d-095">D-095</a>'s original "diagnostic readers admit the whole family": an output device binding <code>get_state</code> passes attach — the schema knows the field — then has nothing to gather from at run time, the silent-garbage failure attach validation exists to prevent; <code>get_deriv</code> worse — <code>ẋ</code> is integrator scratch, not boundary-consistent.</li>
+<li><em>Runtime resolution failure:</em> defers the error <a class="cite" href="11.html#s11-2">§11.2</a> and the C172X case study (<code>flight_case_studies.md</code>) deliberately moved to attach.</li>
+<li><em>Snapshots carrying stores to make such bindings resolvable:</em> <a class="cite" href="log-001.html#d-038">D-038</a> stands — the source axis enforces it.</li>
+</ul>
+<h2 id="d-099">D-099 — Spell the CI activation invariant with a canonical probe scalar type<a class="self" href="#d-099" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> CI activation invariant spelled with an exported canonical concrete probe scalar: <code>const ProbeDual = ForwardDiff.Dual{ProbeTag, Float64, 1}</code>, so the pin reads <code>build(world; activations = (Float64, ProbeDual))</code>.</p>
+<p><strong>Sections.</strong> <a class="cite" href="9.html#s9-4">§9.4</a>, <a class="cite" href="14.html#s14-10">§14.10</a></p>
+<p><strong>Rationale.</strong> Activations are keyed by concrete scalar types (<a class="cite" href="log-051.html#d-052">D-052</a>) and a bare <code>Dual</code> <code>UnionAll</code> cannot key one, be walked to, or answer <code>zero(T)</code>; the width is arbitrary (CI pins genericity, not a Jacobian — <a class="cite" href="14.html#s14-10">§14.10</a> chunks at its own widths).</p>
+<p>Annotation (2026-11-26): a bare <code>Dual</code> does answer <code>zero(T)</code>, as a tagless <code>Dual{Nothing,Int64,0}</code> at no scalar a model holds. <a class="cite" href="9.html#s9-4">§9.4</a> now says only that it cannot key an activation or be walked to.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Bare <code>Dual</code> in the invariant:</em> <a class="cite" href="9.html#s9-4">§9.4</a> contradicted its own caching paragraph twelve lines down.</li>
+<li><em>Documented sugar (<code>build</code> expanding <code>Dual</code> to the canonical type):</em> type-rewriting magic inside an entry-point keyword.</li>
+<li><em>A <code>probe_dual()</code> helper method:</em> the value is in essence a type alias, and a tuple mixing a type with a call result reads incoherent.</li>
+</ul>
+<h2 id="d-100">D-100 — Freeze <code>u</code> at round start for within-round event visibility<a class="self" href="#d-100" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> Within-round event visibility: handler-phase <code>u</code> gathers materialize at round start — after guard evaluation, before any handler runs — and the per-event re-decode reuses that round-start <code>u</code>; <code>y</code> binds live (own cells only, disjoint from <code>u</code>'s foreign set), so same-component successors see refreshed own ports (handler returns latch per-event) while foreign transitions arrive only through the next round's re-sweep.</p>
+<p><strong>Sections.</strong> <a class="cite" href="5.html#s5-3">§5.3</a>, <a class="cite" href="10.html#s10-6">§10.6</a>, <a class="cite" href="11.html#s11-2">§11.2</a>, <a class="cite" href="13.html#s13-4">§13.4</a></p>
+<p><strong>Rationale.</strong> Immutable cell values make early reference-loading a zero-copy, zero-allocation capture (<a class="cite" href="11.html#s11-2">§11.2</a>'s publication trick applied within a boundary); cross-component handler order is thereby semantically unobservable and is fixed (executor component order, declaration order within a component) only for <a class="cite" href="13.html#s13-4">§13.4</a> cursor/diagnostic determinism; <code>u</code> binds round-start uniformly, the own-wired corner included.</p>
+<p>Annotation (2026-10-02): mechanism superseded by <a class="cite" href="log-151.html#d-154">D-154</a>. The round-start materialization and the per-event re-decode are gone; the round-start-<code>u</code> semantics holds by construction, and the Rejected list stands.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Live-table reads under the canonical order:</em> deterministic, but trajectories then depend on the executor's schedule order — a rewiring that permutes it silently changes model semantics, the structure-the-framework-inserts class <a class="cite" href="10.html#s10-6">§10.6</a> rejects.</li>
+<li><em>A table copy per firing round:</em> identical semantics, pays an allocation pre-materialization avoids.</li>
+<li><em>An opt-in for same-round foreign visibility:</em> same-instant cross-component coupling is a cascade — one round per link — and tighter coupling belongs inside one component, the synchronous-languages position.</li>
+</ul>
+</article>
+<nav class="steps" aria-label="Neighbouring pages"><a href="log-001.html"><small>Previous</small>Log, D-001 to D-050</a><a href="log-101.html"><small>Next</small>Log, D-101 to D-150</a></nav>
+</main>
+<div id="pop" role="dialog" aria-label="Definition" tabindex="-1" hidden></div>
+</body></html>

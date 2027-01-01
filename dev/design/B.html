@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Appendix B. API synopsis: the entry points · Redstone.jl design</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="pages.css">
+<script src="popups.js" defer></script><script src="pages.js" defer></script>
+</head><body>
+<header>
+<button type="button" id="menu" aria-expanded="false" aria-controls="side">Menu</button>
+<nav aria-label="Sources"><a href="index.html" aria-current="true">Design</a><a href="log.html">Log</a><a href="../index.html">Docs</a></nav>
+<input type="search" id="query" placeholder="Search, or type 13.4 or D-577" aria-label="Search the design document and the log" autocomplete="off" spellcheck="false">
+</header>
+<div id="results" role="region" aria-label="Search results" hidden></div>
+<nav id="side" aria-label="Pages"><ul><li><a href="index.html">Contents</a></li><li class="part"><a href="index.html#part-i--foundations">Part I — Foundations</a></li><li><a href="1.html">1. Introduction</a></li><li><a href="2.html">2. Formalism</a></li><li><a href="3.html">3. Component taxonomy</a></li><li><a href="4.html">4. Ports and signals</a></li><li><a href="5.html">5. Evaluation order and feedthrough</a></li><li><a href="6.html">6. Composition: connections, aggregation and hierarchy</a></li><li><a href="7.html">7. State and data representation</a></li><li class="part"><a href="index.html#part-ii--authoring-and-build">Part II — Authoring and build</a></li><li><a href="8.html">8. The declaration layer: components and assemblies</a></li><li><a href="9.html">9. The build pipeline</a></li><li class="part"><a href="index.html#part-iii--execution">Part III — Execution</a></li><li><a href="10.html">10. Time and execution</a></li><li><a href="11.html">11. Runtime periphery: the data plane</a></li><li><a href="12.html">12. Runtime periphery: lifecycle and orchestration</a></li><li class="part"><a href="index.html#part-iv--failure-and-services">Part IV — Failure and services</a></li><li><a href="13.html">13. Error discipline</a></li><li><a href="14.html">14. Stopped-sim services</a></li><li class="part"><a href="index.html#appendices">Appendices</a></li><li><a href="A.html">Appendix A. Taught contracts: the author-facing index</a></li><li><a href="B.html" aria-current="page">Appendix B. API synopsis: the entry points</a><ul><li class="l4"><a href="#authoring">Authoring</a></li><li class="l4"><a href="#the-component-library">The component library</a></li><li class="l4"><a href="#build">Build</a></li><li class="l4"><a href="#deployment-and-the-model">Deployment and the model</a></li><li class="l4"><a href="#the-simulation-and-its-devices">The simulation and its devices</a></li><li class="l4"><a href="#condition-algebra">Condition algebra</a></li><li class="l4"><a href="#stopped-sim-services">Stopped-sim services</a></li><li class="l4"><a href="#running">Running</a></li></ul></li><li><a href="C.html">Appendix C. The diagnostic kind set</a></li><li><a href="D.html">Appendix D. Glossary</a></li></ul></nav>
+<main>
+<article>
+<h1 id="sB">Appendix B. API synopsis: the entry points<a class="self" href="#sB" aria-label="Address of this heading">#</a></h1>
+<p>The user-facing surface on one page. Like <a class="cite" href="A.html#sA">Appendix A</a> it is an index, and a signature's owning section is right where the two disagree. A signature here may leave out argument annotations and return types, and may name a type by its family. Every name here is public by being here, reached by qualified name or by per-name <code>import</code> (<a class="cite" href="log-201.html#d-226">D-226</a>). The holder types are public as a group, the way the library is (<a class="cite" href="log-201.html#d-226">D-226</a>). They are the values a listed call returns or takes and a user never constructs by name, and each heading below names its own. The module exports nothing until the exported-name audit (<code>pending.md</code>) fixes the list (<a class="cite" href="log-201.html#d-226">D-226</a>). The author-side declaration surface comes first, then the operator surface by lifecycle.</p>
+<h3 id="authoring">Authoring<a class="self" href="#authoring" aria-label="Address of this heading">#</a></h3>
+<p>What a <a class="term" href="D.html#g-component">component</a> or <a class="term" href="D.html#g-assembly">assembly</a> defines (<a class="cite" href="8.html#s8-2">§8.2</a>, <a class="cite" href="8.html#s8-5">§8.5</a>–<a class="cite" href="8.html#s8-7">§8.7</a>):</p>
+<ul>
+<li>The root type. <code>AbstractComponent</code>, the one root of primitives and assemblies alike, with no <code>AbstractAssembly</code> beside it (<a class="cite" href="8.html#s8-5">§8.5</a>, <a class="cite" href="log-001.html#d-039">D-039</a>).</li>
+<li>Continuous primitive. <code>x_init</code> and <code>m_init</code> (by value, a <code>NamedTuple</code> or a <a class="term" href="D.html#g-bare-store">bare store</a>, one leaf, the field <code>x</code> or <code>m</code>, <a class="cite" href="8.html#s8-2">§8.2</a>), <code>ws_init(::C, ::Type{T})</code> (by allocation), <code>u_types</code> and <code>y_types</code> (by type, a <code>NamedTuple</code> or one type, a <a class="term" href="D.html#g-bare-contract">bare contract</a>, <a class="cite" href="8.html#s8-2">§8.2</a>; <code>Pinned{P}</code> marking a frozen leaf, and <code>NoFeedthrough{P}</code> an input that no output stage reads), and <code>state_events</code>. <code>drop_partials(x)</code> strips a leaf for a pinned output (<a class="cite" href="log-551.html#d-598">D-598</a>). Its <a class="term" href="D.html#g-stage-function">stages</a> are <code>y_state</code> and <code>y_feedthrough</code>, its update law <code>x_deriv</code>, and its event functions <a class="term" href="D.html#g-guard">guard</a>/handler pairs (<a class="term" href="D.html#g-state-event"><code>StateEvent(guard, handler; localized)</code></a>) and <code>x_projection</code>.</li>
+<li>Discrete primitive. <code>s_init</code> (by value, in the same two forms), <code>ws_init(::C, ::Type{T})</code> and <code>u_types</code>/<code>y_types</code>, with <code>NoFeedthrough{P}</code> as on the continuous tier. Its stages are <code>y_state</code> and <code>y_feedthrough</code>, and its update law <code>s_update</code>.</li>
+<li>Assembly. <code>local_wires</code> (the <a class="term" href="D.html#g-class">class</a> marker), <code>input_wires</code>, <code>output_wires</code> and <code>sample_times</code>, and the optional <code>transparent_container</code> (default <code>nothing</code>).</li>
+<li>The assembly as a value. <code>Group(children; local_wires = (), input_wires = (), output_wires = (), sample_times = (;))</code>, a type of the core, and <code>Group(g; …)</code>, the copy of <code>g</code> with the given keywords replaced (<a class="cite" href="8.html#s8-5">§8.5</a>, <a class="cite" href="log-451.html#d-472">D-472</a>, <a class="cite" href="log-451.html#d-473">D-473</a>).</li>
+<li>Sample-time entries. <code>Relative(D, Φ = 0)</code> in scope ticks, its child's <code>Dₛ</code> and <code>Φₛ</code>, each an integer, and <code>Absolute(Δt, τ = 0)</code> in exact rational seconds, each an integer or a <code>Rational</code> (<a class="cite" href="8.html#s8-7">§8.7</a>, <a class="cite" href="log-151.html#d-185">D-185</a>, <a class="cite" href="log-451.html#d-469">D-469</a>, <a class="cite" href="log-451.html#d-478">D-478</a>). The <code>Φ = 0</code> is shorthand for <code>Relative(D)</code>, a method of its own.</li>
+<li>Any component. <code>stop_reason</code> (optional, default <code>""</code>), the reason its <a class="term" href="D.html#g-stop-request">stop requests</a> report (<a class="cite" href="8.html#s8-2">§8.2</a>, <a class="cite" href="log-301.html#d-316">D-316</a>).</li>
+<li>Shipped <a class="term" href="D.html#g-condition">conditions</a>. <code>condition(::C; kw)</code>, methods of the framework's <code>condition</code> generic that return the component's <a class="term" href="D.html#g-fragment">fragment</a> (<a class="cite" href="14.html#s14-2">§14.2</a>).</li>
+</ul>
+<p>Bundle contents by <a class="term" href="D.html#g-function-family">function family</a> (the maximal legal sets, <a class="cite" href="5.html#s5-2">§5.2</a>):</p>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>tier</th>
+<th>bundle fields</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>y_state</code></td>
+<td>continuous</td>
+<td><code>x, m, t [, ws]</code></td>
+</tr>
+<tr>
+<td><code>y_feedthrough</code></td>
+<td>continuous</td>
+<td><code>x, m, u, y_x, t [, ws]</code></td>
+</tr>
+<tr>
+<td><code>x_deriv</code></td>
+<td>continuous</td>
+<td><code>x, m, y, u, t [, ws]</code></td>
+</tr>
+<tr>
+<td><code>y_state</code></td>
+<td>discrete</td>
+<td><code>s, t, Δt [, ws]</code></td>
+</tr>
+<tr>
+<td><code>y_feedthrough</code></td>
+<td>discrete</td>
+<td><code>s, u, y_s, t, Δt [, ws]</code></td>
+</tr>
+<tr>
+<td><code>s_update</code></td>
+<td>discrete</td>
+<td><code>s, y, u, t, Δt [, ws]</code></td>
+</tr>
+<tr>
+<td>guard / handler</td>
+<td>continuous</td>
+<td><code>x, m, y, u, t [, ws]</code></td>
+</tr>
+<tr>
+<td><code>x_projection</code></td>
+<td>continuous</td>
+<td>positional <code>(comp, x)</code>, no bundle</td>
+</tr>
+</tbody>
+</table>
+<p>Each field is present only if it exists for the component, under the <a class="term" href="D.html#g-bundle">bundle</a> law (<a class="cite" href="5.html#s5-2">§5.2</a>). Returns follow three rules, among them the handler's <code>(; x, m)</code> under the return law (<a class="cite" href="5.html#s5-2">§5.2</a>, <a class="cite" href="7.html#s7-1">§7.1</a>, <a class="cite" href="log-051.html#d-090">D-090</a>).</p>
+<h3 id="the-component-library">The component library<a class="self" href="#the-component-library" aria-label="Address of this heading">#</a></h3>
+<p>The standard library is the submodule <code>Redstone.Library</code>, and it is public as a whole. Every component in the inventory of <code>companions/library_inventory.md</code>, section 3, is reached by import from the submodule, as the examples do (<a class="cite" href="13.html#s13-7">§13.7</a>, <a class="cite" href="log-301.html#d-313">D-313</a>, <a class="cite" href="log-451.html#d-453">D-453</a>). The inventory, not this appendix, is the list, since a listed component is built whenever wanted, and the API reference renders it. The design document names a <a class="term" href="D.html#g-library-component">library component</a> only where a ruling spells it (<a class="cite" href="13.html#s13-7">§13.7</a>). <code>Group</code>, the on-the-fly assembly, is not a member. The Authoring list above carries it.</p>
+<h3 id="build">Build<a class="self" href="#build" aria-label="Address of this heading">#</a></h3>
+<ul>
+<li><code>build(root; activations = ()) → Build</code>. Standalone. It yields the inspectable derived-contract artifact, <a class="term" href="D.html#g-structure"><code>Structure</code></a>, <a class="term" href="D.html#g-outputs"><code>Outputs</code></a>, <a class="term" href="D.html#g-events"><code>Events</code></a>, the <a class="term" href="D.html#g-activation">activations</a> and <code>warnings</code> (<a class="cite" href="9.html#s9-2">§9.2</a>). <code>activations = (Float64, ProbeDual)</code> additionally pins activation invariants for CI, and pre-materializes activations for a parallel sweep (<a class="cite" href="11.html#s11-1">§11.1</a>, <a class="cite" href="9.html#s9-4">§9.4</a>).</li>
+<li><code>descriptor(build)</code> / <code>descriptor(deployment)</code> / <code>descriptor(err) → NamedTuple</code>. The <a class="term" href="D.html#g-descriptor">descriptor</a> (a serialized projection of the artifact under a published format): a tree of <code>NamedTuple</code>s and vectors the consumer encodes, with the deployment's body embedding the build's. The third method takes a <a class="term" href="D.html#g-carrier-exception">carrier exception</a> and renders a failure: its diagnostics, its warnings, and the structure when the throw left the door past the structure step (<a class="cite" href="13.html#s13-9">§13.9</a>, <a class="cite" href="log-401.html#d-434">D-434</a>).</li>
+<li><a class="term" href="D.html#g-probedual"><code>ProbeDual</code></a>. The public canonical concrete probe scalar (<a class="cite" href="9.html#s9-4">§9.4</a>).</li>
+<li><code>ServiceDual</code>. The public scalar <code>trim!</code> and <code>linearize</code> evaluate at, a <code>Dual</code> of eight partials. An implicit method takes its Jacobian at it (<a class="cite" href="10.html#s10-2">§10.2</a>, <a class="cite" href="log-551.html#d-595">D-595</a>). Listed in <code>activations</code>, it holds the activation of all three (<a class="cite" href="14.html#s14-10">§14.10</a>, <a class="cite" href="log-551.html#d-551">D-551</a>).</li>
+<li><code>resolve(assembly, path) → AbstractComponent</code>. Resolves an immediate child, a container element's key segment included (<a class="cite" href="13.html#s13-3">§13.3</a>).</li>
+<li><code>input_faces(c)</code> / <code>output_faces(c) → Vector{String}</code>. Declaration-ordered <a class="term" href="D.html#g-face">face</a> names, a bare contract listing as <code>u</code> or <code>y</code> (<a class="cite" href="13.html#s13-3">§13.3</a>).</li>
+<li><code>input_passthrough(assembly, child_path; sep = "_", prefix = replace(child_path, "/" =&gt; sep), except = (), only = (), select = nothing)</code> and <code>output_passthrough</code> with the same arguments. The declaration-site helpers for computed interface connections (<a class="cite" href="8.html#s8-8">§8.8</a>). More than one selector given is <code>UnknownFaceSelection</code> with reason <code>:multiple_selectors</code>, and a selector that keeps nothing warns <code>EmptyFaceSelection</code> (<a class="cite" href="8.html#s8-8">§8.8</a>).</li>
+</ul>
+<h3 id="deployment-and-the-model">Deployment and the model<a class="self" href="#deployment-and-the-model" aria-label="Address of this heading">#</a></h3>
+<ul>
+<li><p><code>Deployment(build; h_max, Δt_base = nothing, h_min = nothing, h_max_start = nothing, algorithm = RK4(), firing_budget = 4, localization_reltol = nothing, localization_abstol = nothing, localization_budget = 8, attempt_budget = 7) → Deployment</code>. The <a class="term" href="D.html#g-deployment">deployment</a> (the scalar-free artifact the grid parameters fix), carrying the <a class="term" href="D.html#g-schedule"><code>Schedule</code></a> (the typed per-component <code>(D₀, Φ₀, Δt)</code> tick table) and its <code>warnings</code> (<a class="cite" href="9.html#s9-2">§9.2</a>).</p>
+<table>
+<thead>
+<tr>
+<th>keyword</th>
+<th>default</th>
+<th>meaning</th>
+<th>owning section</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>algorithm</code></td>
+<td><code>RK4()</code></td>
+<td>the integration method, <code>RK4()</code>, <code>Heun()</code>, <code>BS3(…)</code>, <code>DP5(…)</code> or <code>Rodas5P(…)</code>, bound to a stepper at <a class="term" href="D.html#g-model"><code>Model</code></a> construction (<a class="cite" href="log-401.html#d-442">D-442</a>, <a class="cite" href="log-451.html#d-461">D-461</a>, <a class="cite" href="log-551.html#d-589">D-589</a>, <a class="cite" href="log-551.html#d-594">D-594</a>)</td>
+<td><a class="cite" href="10.html#s10-2">§10.2</a></td>
+</tr>
+<tr>
+<td><a class="term" href="D.html#g-h_max"><code>h_max</code></a></td>
+<td>—</td>
+<td>the longest <a class="term" href="D.html#g-step">step</a> (an integer or a <code>Rational</code> of any integer type, held as a <code>Rational{Int}</code>, <a class="cite" href="log-451.html#d-459">D-459</a>), positive and finite, required and refused as <code>DeploymentInvalid</code> when absent, in no required ratio to <code>Δt_base</code> (<a class="cite" href="log-401.html#d-449">D-449</a>, <a class="cite" href="log-551.html#d-578">D-578</a>)</td>
+<td><a class="cite" href="9.html#s9-2">§9.2</a>, <a class="cite" href="10.html#s10-5">§10.5</a></td>
+</tr>
+<tr>
+<td><a class="term" href="D.html#g-dt_base"><code>Δt_base</code></a></td>
+<td><code>nothing</code></td>
+<td>the base tick period (an integer or a <code>Rational</code> of any integer type, held as a <code>Rational{Int}</code>, <a class="cite" href="log-451.html#d-459">D-459</a>), positive and finite, in no required ratio to <code>h_max</code> (<a class="cite" href="log-401.html#d-445">D-445</a>). When absent it is refused where an unanchored discrete component exists, derived as <code>gcd(pool)</code> where an anchor exists and none is unanchored, and unbound otherwise (<a class="cite" href="log-451.html#d-484">D-484</a>)</td>
+<td><a class="cite" href="9.html#s9-2">§9.2</a></td>
+</tr>
+<tr>
+<td><code>h_min</code></td>
+<td><code>nothing</code></td>
+<td>the step <a class="term" href="D.html#g-floor">floor</a>, taking the values <code>h_max</code> takes and refused above half of <code>h_max</code>. When absent it is <code>h_max / 10^6</code>, rounded to a <code>1//n</code>, under a proposing method, and unbound under a fixed-step one, which leaves it unused (<a class="cite" href="log-451.html#d-460">D-460</a>, <a class="cite" href="log-451.html#d-463">D-463</a>, <a class="cite" href="log-551.html#d-587">D-587</a>)</td>
+<td><a class="cite" href="10.html#s10-2">§10.2</a>, <a class="cite" href="10.html#s10-5">§10.5</a></td>
+</tr>
+<tr>
+<td><code>h_max_start</code></td>
+<td><code>nothing</code></td>
+<td>the longest <a class="term" href="D.html#g-starting-estimate">starting estimate</a> of a run, taking the values <code>h_max</code> takes and refused above <code>h_max</code> or below <code>2·h_min</code>. When absent it is <code>h_max</code> under a proposing method, and unbound under a fixed-step one, which leaves it unused (<a class="cite" href="log-551.html#d-590">D-590</a>)</td>
+<td><a class="cite" href="9.html#s9-2">§9.2</a>, <a class="cite" href="10.html#s10-2">§10.2</a></td>
+</tr>
+<tr>
+<td><code>attempt_budget</code></td>
+<td><code>7</code></td>
+<td>the attempts a proposing method's substep makes before its next is at the floor, an integer ≥ 1; the floor warns <code>StepFloor</code></td>
+<td><a class="cite" href="10.html#s10-2">§10.2</a></td>
+</tr>
+<tr>
+<td><code>localization_reltol</code></td>
+<td><code>nothing</code></td>
+<td>the bracket width at which localization stops, a fraction of the length of the step the crossing lies in, <code>1e-6</code> where neither tolerance is given (<a class="cite" href="log-551.html#d-582">D-582</a>)</td>
+<td><a class="cite" href="10.html#s10-4">§10.4</a></td>
+</tr>
+<tr>
+<td><code>localization_abstol</code></td>
+<td><code>nothing</code></td>
+<td>the same width in seconds, which replaces the relative one; both given are refused with the reason <code>:both_given</code> (<a class="cite" href="log-551.html#d-582">D-582</a>)</td>
+<td><a class="cite" href="10.html#s10-4">§10.4</a></td>
+</tr>
+<tr>
+<td><code>localization_budget</code></td>
+<td><code>8</code></td>
+<td>the localizations one step admits, an integer ≥ 1; exhaustion warns <code>ChatteringBudget</code></td>
+<td><a class="cite" href="10.html#s10-4">§10.4</a></td>
+</tr>
+<tr>
+<td><a class="term" href="D.html#g-firing-budget"><code>firing_budget</code></a></td>
+<td><code>4</code></td>
+<td>the per-event, per-boundary firing allowance, an integer ≥ 1; exhaustion warns <code>FiringBudget</code></td>
+<td><a class="cite" href="10.html#s10-6">§10.6</a></td>
+</tr>
+</tbody>
+</table></li>
+<li><p><code>Deployment(root; kw...)</code>. The composed form, which calls <code>build</code> first.</p></li>
+<li><p><code>RK4()</code> and <code>Heun()</code>. The algorithm instances the <code>algorithm</code> keyword takes, each a token that carries no step (<a class="cite" href="10.html#s10-2">§10.2</a>, <a class="cite" href="log-401.html#d-442">D-442</a>, <a class="cite" href="log-401.html#d-449">D-449</a>).</p></li>
+<li><p><code>BS3(; reltol = 1e-3, abstol = 1e-6) → BS3</code>, <code>DP5(; reltol = 1e-3, abstol = 1e-6) → DP5</code> and <code>Rodas5P(; reltol = 1e-3, abstol = 1e-6) → Rodas5P</code>. The adaptive instances, each a token carrying its two tolerances, which are refused as <code>ArgumentInvalid</code> unless positive and finite (<a class="cite" href="10.html#s10-2">§10.2</a>, <a class="cite" href="log-451.html#d-461">D-461</a>, <a class="cite" href="log-551.html#d-589">D-589</a>). <code>Rodas5P</code> is the implicit one, for stiff models (<a class="cite" href="log-551.html#d-594">D-594</a>).</p></li>
+<li><p><code>Model(deployment, T = Float64; chunk_size = 16) → Model{T}</code>. Materializes a deployment at a scalar type, allocating the buffers and binding the stepper (<a class="cite" href="9.html#s9-2">§9.2</a>, <a class="cite" href="10.html#s10-2">§10.2</a>, <a class="cite" href="log-301.html#d-317">D-317</a>).</p>
+<table>
+<thead>
+<tr>
+<th>keyword</th>
+<th>default</th>
+<th>meaning</th>
+<th>owning section</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>chunk_size</code></td>
+<td><code>16</code></td>
+<td>the <a class="term" href="D.html#g-executor">executor</a>'s unroll width, an integer ≥ 1, a performance knob that never moves the trajectory; any other value is refused as <code>ArgumentInvalid</code> <code>:range</code></td>
+<td><a class="cite" href="9.html#s9-7">§9.7</a>, <a class="cite" href="12.html#s12-6">§12.6</a></td>
+</tr>
+</tbody>
+</table></li>
+<li><p><code>Model(build, T = Float64; kw...)</code> and <code>Model(root, T = Float64; kw...)</code>. The two composed forms. The first composes the <code>Deployment</code> constructor with the materialization, and the second calls <code>build</code> first.</p></li>
+<li><p><code>Model</code>'s own entry points, for a model stepped on its own (<a class="cite" href="9.html#s9-2">§9.2</a>, <a class="cite" href="log-301.html#d-317">D-317</a>, <a class="cite" href="log-301.html#d-318">D-318</a>, <a class="cite" href="log-301.html#d-319">D-319</a>). The entry points below that write are <code>init!</code>, <code>step!</code>, <code>restore!</code>, <code>overlay!</code> and <code>trim!</code>. Each is refused on a model a simulation has claimed, as <code>ArgumentInvalid</code> with reason <code>:claimed</code>.</p>
+<ul>
+<li><code>init!(model, condition = set(); t0 = 0, hooks = NoHooks())</code> (<code>set</code>, under Condition algebra). The model's entry point that makes it consistent (<a class="cite" href="log-301.html#d-317">D-317</a>). It runs <a class="term" href="D.html#g-boundary-zero">boundary zero</a> at <code>t0</code>, which settles through the hooks (<a class="cite" href="14.html#s14-5">§14.5</a>, <a class="cite" href="log-301.html#d-317">D-317</a>).</li>
+<li><code>step!(model, hooks = NoHooks(); land_at = Inf) → Bool</code>. Advances the model by one step and settles every <a class="term" href="D.html#g-boundary">boundary</a> in it (<a class="cite" href="10.html#s10-1">§10.1</a>, <a class="cite" href="10.html#s10-5">§10.5</a>, <a class="cite" href="13.html#s13-4">§13.4</a>, <a class="cite" href="log-551.html#d-577">D-577</a>). The step does not cross the one instant <code>land_at</code> (<a class="cite" href="log-551.html#d-579">D-579</a>). The call returns <code>true</code> when a hook asked to end the run (<a class="cite" href="13.html#s13-5">§13.5</a>, <a class="cite" href="log-301.html#d-317">D-317</a>). After a <code>true</code> at a <code>t*</code> the rest of the step stays unrun, and the next call opens a new step there. On a model that is not consistent it is <code>ServiceLifecycle</code> (<a class="cite" href="12.html#s12-6">§12.6</a>, <a class="cite" href="log-501.html#d-526">D-526</a>). A step that meets the clock's limit throws a <code>StepError</code> whose cause is <code>ClockLimit</code> (<a class="cite" href="10.html#s10-5">§10.5</a>, <a class="cite" href="log-551.html#d-572">D-572</a>). <code>StepHooks</code> is the hooks' type. <code>step_start!(hooks) → Bool</code> runs before the step touches any state. It returns whether it wrote a value into the model. A value written raises the stepper's <a class="term" href="D.html#g-discontinuity-notice">discontinuity notice</a>, and the step then sweeps at its start (<a class="cite" href="10.html#s10-2">§10.2</a>, <a class="cite" href="10.html#s10-3">§10.3</a>, <a class="cite" href="log-401.html#d-447">D-447</a>, <a class="cite" href="log-451.html#d-452">D-452</a>). <code>settled!(hooks) → Bool</code> runs at every settled boundary and writes nothing into the model. <code>NoHooks()</code> is the no-op. Its <code>step_start!</code> and its <code>settled!</code> return <code>false</code> (<a class="cite" href="log-301.html#d-317">D-317</a>). A step run by this call never takes the table it starts from as fresh, since only a simulation's advance can say that a step continues the last one (<a class="cite" href="10.html#s10-3">§10.3</a>).</li>
+<li><code>signal(model, path, leaf = "")</code>, <code>state(model, path)</code> and <code>modes(model, path)</code>, with the <code>Simulation</code> forms <code>signal(sim, path, leaf = "")</code>, <code>state(sim, path)</code> and <code>modes(sim, path)</code>. The <a class="term" href="D.html#g-value-read">value reads</a> (the reads that return what one home holds) of a <a class="term" href="D.html#g-signal">signal</a> (the value a cell holds) the table holds at a path, or one leaf of it, a component's whole state from whichever home owns it, and its modes (<a class="cite" href="7.html#s7-3">§7.3</a>, <a class="cite" href="14.html#s14-4">§14.4</a>, <a class="cite" href="log-301.html#d-317">D-317</a>, <a class="cite" href="log-451.html#d-488">D-488</a>, <a class="cite" href="log-551.html#d-553">D-553</a>). The leaf is a <a class="term" href="D.html#g-leaf-address">leaf address</a> whose head names an output <a class="term" href="D.html#g-port">port</a> of a primitive, an output face of an assembly, an input of either or a root input. Left out, it names a bare output's face <code>y</code> (<a class="cite" href="log-401.html#d-437">D-437</a>). A path naming no component is refused as <code>PathResolution</code>, with the children of the level it stopped at (<a class="cite" href="log-401.html#d-440">D-440</a>). Every other miss of <code>signal</code> is a <code>ReadResolution</code> with no label, a name left out at a named output contract or at an assembly included (<a class="cite" href="log-451.html#d-488">D-488</a>). <code>state</code> and <code>modes</code> return <code>nothing</code> at a component with no store of the kind (<a class="cite" href="log-401.html#d-440">D-440</a>). The <code>Simulation</code> forms are <code>ServiceLifecycle</code> while <code>running</code>, and the refusal of <code>signal</code> points to <code>latest(sim)</code> (<a class="cite" href="log-451.html#d-488">D-488</a>).</li>
+<li><code>signal(snapshot, path, leaf = "")</code>. A signal's value off a published <a class="term" href="D.html#g-snapshot">snapshot</a>, addressed exactly as the live table, the same default and the same refusals included (<a class="cite" href="11.html#s11-2">§11.2</a>, <a class="cite" href="log-451.html#d-489">D-489</a>).</li>
+<li><code>gather(model, selector)</code>, <code>gather(model, read_set)</code> and <code>gather(model, tap_set)</code>, with the <code>Simulation</code> and snapshot forms. One <a class="term" href="D.html#g-selector">selector</a> evaluated now, a <a class="term" href="D.html#g-read-set">read set</a>'s values as a labeled NamedTuple, or a <a class="term" href="D.html#g-taps">tap set</a>'s as <code>(x = …, u = …, y = …)</code>, through the family's one resolver (<a class="cite" href="14.html#s14-4">§14.4</a>, <a class="cite" href="log-451.html#d-488">D-488</a>). A snapshot refuses a store selector, a tap set's <code>x</code> list among them, and a model or a simulation refuses <code>get_deriv</code>. The <code>Simulation</code> forms are <code>ServiceLifecycle</code> while <code>running</code>, and the refusal points to <code>latest(sim)</code>.</li>
+<li><code>warnings(model) → Vector</code>. The <a class="term" href="D.html#g-build">build</a>'s list and the deployment's, concatenated (<a class="cite" href="9.html#s9-2">§9.2</a>, <a class="cite" href="log-301.html#d-317">D-317</a>).</li>
+<li><code>checkpoint(model) → ModelState</code>. The model's state alone (<a class="cite" href="12.html#s12-6">§12.6</a>). On a model that is not consistent it is <code>ServiceLifecycle</code> (<a class="cite" href="14.html#s14">§14</a>, <a class="cite" href="log-301.html#d-319">D-319</a>). A <code>t*</code> where a hook ended the run is a state like any other (<a class="cite" href="log-551.html#d-581">D-581</a>).</li>
+<li><code>restore!(model, model_state; hooks = NoHooks())</code>. Copies the state back, settles through the hooks and marks the model consistent last (<a class="cite" href="12.html#s12-6">§12.6</a>). A throw inside marks it not consistent and arrives as a <code>StepError</code> with host <code>:restore</code> (<a class="cite" href="13.html#s13-4">§13.4</a>). A mismatch of <a class="term" href="D.html#g-fingerprint">fingerprint</a> (the structural layout of a build) or deployment is <code>CheckpointMismatch</code> (<a class="cite" href="12.html#s12-6">§12.6</a>), and a clock built by hand that no run from its origin reaches is <code>ArgumentInvalid</code> (<a class="cite" href="log-551.html#d-581">D-581</a>).</li>
+<li><code>overlay!(model, condition = set(); hooks = NoHooks())</code>. Writes the condition onto the model at rest and settles the overlaid state with no discrete output stage and no update (<a class="cite" href="12.html#s12-6">§12.6</a>).</li>
+<li><code>trim!(model, problem; baseline = set(), t0 = 0, backend = LevenbergMarquardt()) → TrimReport</code>. The trim service on a <code>Model{Float64}</code>, committing through the model's <code>init!</code> (<a class="cite" href="14.html#s14-8">§14.8</a>).</li>
+<li><code>linearize(model, taps; about = nothing, t0 = nothing) → Linearization</code>. The query on a <code>Model{Float64}</code>, its default operating point <code>checkpoint(model)</code> (<a class="cite" href="14.html#s14-10">§14.10</a>).</li>
+</ul>
+<p>The stepping primitives <code>evaluate!</code>, <code>boundary!</code>, <code>offtick_boundary!</code> and <code>boundary_zero!</code> are framework internals, outside this API and outside the claim's gate (<a class="cite" href="log-301.html#d-318">D-318</a>). <code>apply!</code> is an internal outside this API too, and the claim's gate refuses it on a claimed model (<a class="cite" href="log-301.html#d-318">D-318</a>, <a class="cite" href="log-301.html#d-319">D-319</a>).</p></li>
+</ul>
+<h3 id="the-simulation-and-its-devices">The simulation and its devices<a class="self" href="#the-simulation-and-its-devices" aria-label="Address of this heading">#</a></h3>
+<ul>
+<li><p><code>Simulation(model::Model{Float64}; join_timeout = 5.0) → Simulation</code>. Runs a <code>Model{Float64}</code> beside the data plane, the <a class="term" href="D.html#g-control-plane">control plane</a> and the <a class="term" href="D.html#g-run">run</a>, and offers the <a class="term" href="D.html#g-stopped-sim">stopped-sim</a> services. A <code>Model</code> already claimed by a simulation or consistent is <code>ArgumentInvalid</code>, reasons <code>:claimed</code> and <code>:consistent</code> (<a class="cite" href="9.html#s9-2">§9.2</a>, <a class="cite" href="log-301.html#d-318">D-318</a>, <a class="cite" href="log-501.html#d-527">D-527</a>).</p>
+<table>
+<thead>
+<tr>
+<th>keyword</th>
+<th>default</th>
+<th>meaning</th>
+<th>owning section</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>join_timeout</code></td>
+<td><code>5.0</code></td>
+<td>the shutdown <a class="term" href="D.html#g-tail">tail</a>'s join cap, in seconds of wall clock</td>
+<td><a class="cite" href="12.html#s12-4">§12.4</a></td>
+</tr>
+</tbody>
+</table>
+<p>The five recording keywords are <code>init!</code>'s, <code>overlay!</code>'s, <code>restore!</code>'s and <code>replay!</code>'s, the <a class="term" href="D.html#g-door">doors</a> that build a run (below, <a class="cite" href="log-251.html#d-261">D-261</a>).</p></li>
+<li><p><code>Simulation(deployment; kw...)</code>, <code>Simulation(build; kw...)</code> and <code>Simulation(root; kw...)</code>. The three convenience forms (<a class="cite" href="9.html#s9-2">§9.2</a>). They take the <code>Model</code> and <code>Simulation</code> keywords above, the last two the deployment keywords as well (<a class="cite" href="log-301.html#d-317">D-317</a>).</p></li>
+<li><p><code>attach!(sim, dev::AbstractDevice, new_binding::AbstractBinding; required = true) → DeviceHandle</code>. A stopped-sim operation that adds a <a class="term" href="D.html#g-device">device</a> and its <a class="term" href="D.html#g-binding">binding</a> to the <a class="term" href="D.html#g-roster">roster</a> and returns the device's handle (<a class="cite" href="11.html#s11-3">§11.3</a>, <a class="cite" href="11.html#s11-6">§11.6</a>). It is legal while <code>built</code> or <code>stopped</code>. It is <code>ServiceLifecycle</code> while <code>running</code>, in <code>initialized</code> and on an <code>errored</code> simulation. A second roster entry for one instance is <code>AlreadyAttached</code>, and an overlapping claim is <code>ClaimConflict</code> (<a class="cite" href="11.html#s11-3">§11.3</a>).</p>
+<table>
+<thead>
+<tr>
+<th>argument</th>
+<th>default</th>
+<th>meaning</th>
+<th>owning section</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dev::AbstractDevice</code></td>
+<td>—</td>
+<td>the device instance; the root type is mandatory</td>
+<td><a class="cite" href="11.html#s11-6">§11.6</a></td>
+</tr>
+<tr>
+<td><code>new_binding::AbstractBinding</code></td>
+<td>—</td>
+<td>the binding value; the root type is mandatory</td>
+<td><a class="cite" href="11.html#s11-6">§11.6</a></td>
+</tr>
+<tr>
+<td><a class="term" href="D.html#g-required"><code>required</code></a></td>
+<td><code>true</code></td>
+<td>the per-attachment failure policy. The departure of a required device stops the run</td>
+<td><a class="cite" href="11.html#s11-6">§11.6</a>, <a class="cite" href="12.html#s12-4">§12.4</a></td>
+</tr>
+</tbody>
+</table>
+<p>Sides are declared by the binding's Bool traits, and each declared side carries its own methods:</p>
+<table>
+<thead>
+<tr>
+<th>trait / method</th>
+<th>default</th>
+<th>meaning</th>
+<th>owning section</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>is_input(b)</code></td>
+<td><code>false</code> on <code>AbstractBinding</code></td>
+<td>declares the input side</td>
+<td><a class="cite" href="11.html#s11-6">§11.6</a></td>
+</tr>
+<tr>
+<td><code>is_output(b)</code></td>
+<td><code>false</code> on <code>AbstractBinding</code></td>
+<td>declares the output side</td>
+<td><a class="cite" href="11.html#s11-6">§11.6</a></td>
+</tr>
+<tr>
+<td><code>is_greedy(b)</code></td>
+<td><code>false</code> on <code>AbstractBinding</code></td>
+<td><code>true</code> switches the claim's <em>source</em></td>
+<td><a class="cite" href="11.html#s11-3">§11.3</a>, <a class="cite" href="11.html#s11-6">§11.6</a></td>
+</tr>
+<tr>
+<td><code>claims(b)</code> / <code>map_input(datum, b)</code></td>
+<td>—</td>
+<td>the input side. The enumerated face set <em>is</em> the <a class="term" href="D.html#g-claim">claim</a></td>
+<td><a class="cite" href="11.html#s11-3">§11.3</a>, <a class="cite" href="11.html#s11-4">§11.4</a></td>
+</tr>
+<tr>
+<td><code>reads(b)</code> / <code>map_output(nt, b)</code></td>
+<td>—</td>
+<td>the output side</td>
+<td><a class="cite" href="14.html#s14-4">§14.4</a>, <a class="cite" href="11.html#s11-2">§11.2</a>, <a class="cite" href="11.html#s11-6">§11.6</a></td>
+</tr>
+</tbody>
+</table>
+<p>A declared side without its method, or a method under a false trait, is <code>BindingContractMismatch</code> (<a class="cite" href="11.html#s11-6">§11.6</a>). An empty greedy remainder is legal and reported as <code>EmptyGreedyClaim</code> (<a class="cite" href="11.html#s11-6">§11.6</a>).</p></li>
+<li><p><code>TableBinding</code>. The shipped data-driven binding (<a class="cite" href="11.html#s11-6">§11.6</a>).</p></li>
+<li><p><code>detach!(sim, dev)</code>. Removes the roster entry and releases the device's claims (<a class="cite" href="11.html#s11-3">§11.3</a>). Legal while <code>built</code> or <code>stopped</code> only, like <code>attach!</code>.</p></li>
+<li><p>Device authoring. <code>MyDevice &lt;: AbstractDevice</code> (an illustrative name), with <code>loop(dev, handle)</code> mandatory and <code>init!(dev)</code>, <code>shutdown!(dev)</code> and <code>unblock!(dev)</code> optional hooks (<a class="cite" href="11.html#s11-6">§11.6</a>, <a class="cite" href="log-351.html#d-366">D-366</a>). A throw in the per-run <code>init!(dev)</code> is <code>shutdown!</code> plus <code>DeviceCrash</code> (<a class="cite" href="11.html#s11-6">§11.6</a>). A throw in either of the other two is <code>DeviceHookFailure</code> (<a class="cite" href="12.html#s12-4">§12.4</a>).</p></li>
+<li><p>The device handle, <code>DeviceHandle</code>. One type, with capabilities rather than a taxonomy: <code>latest(handle)</code>, <code>wait_next_snapshot(handle)</code> (<a class="cite" href="12.html#s12-3">§12.3</a>), <code>running(handle)</code>, <code>stage!(handle, writes::Pair...)</code>, <code>binding(handle)</code>, <code>gather(handle, snapshot)</code>, <code>report!(handle, occurrence)</code> (<a class="cite" href="11.html#s11-6">§11.6</a>), and <code>stop!(handle)</code>, which requests a stop (<a class="cite" href="11.html#s11-6">§11.6</a>, <a class="cite" href="log-251.html#d-268">D-268</a>). <code>stage!</code>, <code>report!</code> and <code>stop!</code> refuse on a handle that acts on no run (<a class="cite" href="log-551.html#d-571">D-571</a>). <code>latest(handle)</code> and <code>wait_next_snapshot(handle)</code> return <code>nothing</code> before the first publication.</p></li>
+<li><p>The panel kit (<a class="cite" href="11.html#s11-7">§11.7</a>). <code>port_views(handle)</code>, the baked table of port views; <code>incumbent_status(view, snapshot)</code>, with <code>orphaned(record)</code> and <code>stale(record; now = time())</code> reading the record it returns.</p></li>
+<li><p>Holder types. <code>PortView</code> is an entry of the table <code>port_views</code> returns, the view <code>incumbent_status</code> takes. <code>WriterStatus</code> is the record <code>incumbent_status</code> returns. <code>MalformedDatum</code> is the occurrence <code>report!</code> takes, which a device builds as <code>MalformedDatum(cause)</code>.</p></li>
+</ul>
+<h3 id="condition-algebra">Condition algebra<a class="self" href="#condition-algebra" aria-label="Address of this heading">#</a></h3>
+<ul>
+<li><code>set(; x = (;), s = (;), m = (;), u = (;))</code>. The leaf, a fragment of self-vocabulary payloads at the authoring level (<a class="cite" href="14.html#s14-2">§14.2</a>).</li>
+<li><code>at(prefix, node)</code>. Scoping. It stores, never applies. It also lifts a whole <a class="term" href="D.html#g-trimproblem"><code>TrimProblem</code></a> (the closed nine-field value a trim solves), a read set and a linearization tap set (<a class="cite" href="14.html#s14-2">§14.2</a>, <a class="cite" href="14.html#s14-9">§14.9</a>, <a class="cite" href="14.html#s14-10">§14.10</a>).</li>
+<li><code>combine(nodes...)</code>. Symmetric collection. Duplicate leaves error with both origins (<a class="cite" href="14.html#s14-2">§14.2</a>).</li>
+<li><code>override(base, patches...)</code>. Ordered layering. The patch wins, and the origin keeps both (<a class="cite" href="14.html#s14-6">§14.6</a>).</li>
+<li><code>condition(comp; kw)</code>. The shipped condition-method idiom (<a class="cite" href="14.html#s14-2">§14.2</a>).</li>
+<li>Holder types. <code>Fragment</code>, <code>Scoped</code>, <code>Combined</code> and <code>Override</code> are what <code>set</code>, <code>at</code>, <code>combine</code> and <code>override</code> return, and <code>ConditionNode</code>, their abstract parent, is what each combinator takes.</li>
+</ul>
+<h3 id="stopped-sim-services">Stopped-sim services<a class="self" href="#stopped-sim-services" aria-label="Address of this heading">#</a></h3>
+<ul>
+<li><p><code>init!(sim, condition = set(); t0 = 0, land_at = (), trace = true, log_signals = true, log_status = true, log_every = 1, log_max = 65536)</code>. <a class="term" href="D.html#g-root-input-totality">Root-input totality</a> is checked pre-write (<a class="cite" href="14.html#s14-6">§14.6</a>). Then boundary zero runs at <code>t0</code>, held as an exact origin (<a class="cite" href="log-451.html#d-457">D-457</a>), and the <a class="term" href="D.html#g-checkpoint">checkpoint</a> that is the run's <a class="term" href="D.html#g-trace-header">trace header</a> follows (<a class="cite" href="11.html#s11-5">§11.5</a>, <a class="cite" href="14.html#s14-5">§14.5</a>, <a class="cite" href="log-251.html#d-260">D-260</a>).</p>
+<table>
+<thead>
+<tr>
+<th>keyword</th>
+<th>default</th>
+<th>meaning</th>
+<th>owning section</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>land_at</code></td>
+<td><code>()</code></td>
+<td>the instants no step of the run crosses, a finite real or an iterable of them; anything else is <code>ArgumentInvalid</code> (<a class="cite" href="log-551.html#d-579">D-579</a>)</td>
+<td><a class="cite" href="10.html#s10-5">§10.5</a>, <a class="cite" href="12.html#s12-6">§12.6</a></td>
+</tr>
+<tr>
+<td><code>trace</code></td>
+<td><code>true</code></td>
+<td>the input <a class="term" href="D.html#g-trace">trace</a>'s plain kill switch</td>
+<td><a class="cite" href="11.html#s11-5">§11.5</a></td>
+</tr>
+<tr>
+<td><code>log_signals</code></td>
+<td><code>true</code></td>
+<td>the cells the signal <a class="term" href="D.html#g-log">log</a> keeps, <code>true</code> for every cell, <code>false</code> for none, or a read set</td>
+<td><a class="cite" href="11.html#s11-2">§11.2</a></td>
+</tr>
+<tr>
+<td><code>log_status</code></td>
+<td><code>true</code></td>
+<td>whether the status log keeps each retained boundary's <a class="term" href="D.html#g-framework-status">framework status</a></td>
+<td><a class="cite" href="11.html#s11-2">§11.2</a>, <a class="cite" href="11.html#s11-8">§11.8</a></td>
+</tr>
+<tr>
+<td><code>log_every</code></td>
+<td><code>1</code></td>
+<td>the log's keep-every-kth <a class="term" href="D.html#g-decimation">decimation</a></td>
+<td><a class="cite" href="11.html#s11-2">§11.2</a></td>
+</tr>
+<tr>
+<td><code>log_max</code></td>
+<td><code>65536</code></td>
+<td>the maximum number of retained boundaries between the first and the latest, an odd one keeping one fewer, <code>Inf</code> the opt-out</td>
+<td><a class="cite" href="11.html#s11-2">§11.2</a></td>
+</tr>
+</tbody>
+</table>
+<p>Recording. The five keywords configure the run this call builds, with its log and trace (<a class="cite" href="12.html#s12-6">§12.6</a>, <a class="cite" href="log-251.html#d-261">D-261</a>). <code>overlay!</code>, <code>restore!</code> and <code>replay!</code> take the same five. The door reserves the log's storage after its checks and before its first write, and its install replaces the last run's log, which the collector unmaps (<a class="cite" href="9.html#s9-8">§9.8</a>, <a class="cite" href="log-501.html#d-530">D-530</a>). It maps the trace's first page in the same step (<a class="cite" href="log-501.html#d-543">D-543</a>). A reservation the system refuses is <code>ArgumentInvalid</code> with the reason <code>:reservation</code>, and a finite bound past half the machine's memory warns as <code>LogMemory</code> (<a class="cite" href="11.html#s11-2">§11.2</a>).</p></li>
+<li><p><code>trim!(sim, problem; baseline = set(), t0 = 0, backend = LevenbergMarquardt()) → TrimReport</code>. It solves against the problem's own <code>tolerances</code>, by default as nonlinear least squares on the packed residuals with exact Dual Jacobians (<a class="cite" href="14.html#s14-7">§14.7</a>). <code>LevenbergMarquardt(; maxiter = 100, λ₀ = 1e-16)</code>, the default backend, is an in-house dense Levenberg–Marquardt that steps in the tolerances' units (<a class="cite" href="14.html#s14-8">§14.8</a>, <a class="cite" href="log-051.html#d-070">D-070</a>, <a class="cite" href="log-551.html#d-552">D-552</a>). The commit is <code>init!</code> with <code>override(baseline, condition(solution))</code>, gated on the report's <code>converged</code> (<a class="cite" href="14.html#s14-8">§14.8</a>).</p></li>
+<li><p><code>solve(backend, eval!, d0, lower, upper, tol) → (; d, status, n_evaluations, n_iterations)</code>. The backend <a class="term" href="D.html#g-seam">seam</a>, a pinned one-method signature (<a class="cite" href="14.html#s14-8">§14.8</a>).</p></li>
+<li><p><code>checkpoint(sim) → Checkpoint</code>. A checkpoint holds the <code>Model</code>'s state at the boundary where the run rests, with <code>t₀</code> and the deployment, beside the run's boundary ordinal, its <code>land_at</code> instants and the time of its last <a class="term" href="D.html#g-drain">drain</a> (<a class="cite" href="12.html#s12-6">§12.6</a>, <a class="cite" href="log-251.html#d-274">D-274</a>, <a class="cite" href="log-551.html#d-581">D-581</a>, <a class="cite" href="log-551.html#d-584">D-584</a>).</p></li>
+<li><p><code>restore!(sim, cp; land_at = nothing, trace = true, log_signals = true, log_status = true, log_every = 1, log_max = 65536)</code>. A door beside <code>init!</code>, <code>overlay!</code> and <code>replay!</code>, legal where <code>init!</code> is. It checks the checkpoint's deployment and its build's fingerprint (<code>CheckpointMismatch</code>), and refuses a clock or a last drain built by hand that no run from its origin reaches (<code>ArgumentInvalid</code>). The checkpoint's <code>land_at</code> instants come back with it, unless the keyword replaces them (<a class="cite" href="log-551.html#d-579">D-579</a>). The warm restart is <code>checkpoint</code> → <code>restore!</code> → <code>run!</code> (<a class="cite" href="12.html#s12-6">§12.6</a>, <a class="cite" href="log-251.html#d-274">D-274</a>).</p></li>
+<li><p><code>restore!(sim, model_state; land_at = nothing, trace = true, log_signals = true, log_status = true, log_every = 1, log_max = 65536)</code>. Takes a <code>ModelState</code> prepared on a standalone model, with the same checks. It opens a fresh trajectory at the state's time, with the keyword's instants alone, and the restored boundary publishes under ordinal 0 (<a class="cite" href="9.html#s9-2">§9.2</a>, <a class="cite" href="12.html#s12-6">§12.6</a>, <a class="cite" href="log-301.html#d-319">D-319</a>).</p></li>
+<li><p><code>overlay!(sim, condition = set(); trace = true, log_signals = true, log_status = true, log_every = 1, log_max = 65536)</code>. The state what-if. The condition's stores are written onto a stopped run's own, and a fresh run opens whose header is the checkpoint taken after the settling (<a class="cite" href="12.html#s12-6">§12.6</a>, <a class="cite" href="14.html#s14-1">§14.1</a>, <a class="cite" href="log-401.html#d-429">D-429</a>).</p></li>
+<li><p><code>linearize(sim, taps; about = nothing, t0 = nothing) → Linearization</code>. A pure query. The operating point defaults to the checkpoint of the simulation, and <code>about</code> with <code>t0</code> (default <code>0</code> beside <code>about</code>) places it anywhere else (<a class="cite" href="14.html#s14-10">§14.10</a>, <a class="cite" href="log-401.html#d-430">D-430</a>).</p></li>
+<li><p><code>labeled(linearization) → Linearization</code>. The labeled form, its arrays as component arrays under the tap labels, except an array whose tap lists are all empty. A package extension provides the method when ComponentArrays is loaded (<a class="cite" href="14.html#s14-10">§14.10</a>, <a class="cite" href="log-451.html#d-475">D-475</a>).</p></li>
+<li><p><code>get_state(path, leaf = "")</code>, <code>get_deriv(path, leaf = "")</code>, <code>get_mode(path, leaf = "")</code>, <code>get_input(path, leaf = "")</code> and <code>get_output(path, leaf = "")</code>. The closed read-selector family, one address space for every reader that takes a selector (<a class="cite" href="14.html#s14-4">§14.4</a>, <a class="cite" href="log-451.html#d-490">D-490</a>, <a class="cite" href="log-501.html#d-517">D-517</a>). The empty default stands for a bare store's letter, <code>x</code>, <code>s</code> or <code>m</code>, or a bare contract's default face, <code>u</code> or <code>y</code> (<a class="cite" href="log-401.html#d-438">D-438</a>, <a class="cite" href="log-401.html#d-437">D-437</a>). Given a tuple of names in place of the leaf, each returns a labeled selector per name (<a class="cite" href="log-551.html#d-553">D-553</a>).</p></li>
+<li><p><code>taps(; x = (;), u = (;), y = (;))</code>. Builds the tap set, three labeled selector lists with closed membership, every tap a <a class="term" href="D.html#g-leaf-address">leaf address</a> resolving to one scalar (<a class="cite" href="14.html#s14-4">§14.4</a>, <a class="cite" href="14.html#s14-10">§14.10</a>, <a class="cite" href="log-251.html#d-272">D-272</a>, <a class="cite" href="log-251.html#d-276">D-276</a>).</p></li>
+<li><p>Holder types. <code>ReadSelector</code> is what the five selectors return (<a class="cite" href="log-551.html#d-553">D-553</a>). <code>Taps</code> is what <code>taps</code> returns and <code>linearize</code> takes, and <code>Reads</code> is what <code>reads(; selectors...)</code> returns and <code>series</code> takes.</p></li>
+</ul>
+<h3 id="running">Running<a class="self" href="#running" aria-label="Address of this heading">#</a></h3>
+<ul>
+<li><p><code>run!(sim; pace = Inf, margin = 0.004, lead = 0.01, t_end = Inf, ignore_stop_requests = ())</code>. <code>run!</code> blocks until the run ends. Deviceless, it is fully synchronous on the <a class="term" href="D.html#g-calling-task">calling task</a> (<a class="cite" href="11.html#s11-1">§11.1</a>, <a class="cite" href="12.html#s12-6">§12.6</a>).</p>
+<table>
+<thead>
+<tr>
+<th>keyword</th>
+<th>default</th>
+<th>meaning</th>
+<th>owning section</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pace</code></td>
+<td><code>Inf</code></td>
+<td>the run's <a class="term" href="D.html#g-pacing">pacing</a> rate; <code>Inf</code> is pacer-off, <code>1</code> real time</td>
+<td><a class="cite" href="10.html#s10-7">§10.7</a></td>
+</tr>
+<tr>
+<td><code>margin</code></td>
+<td><code>0.004</code></td>
+<td>the part of each pacing wait spent spinning, in seconds</td>
+<td><a class="cite" href="10.html#s10-7">§10.7</a></td>
+</tr>
+<tr>
+<td><code>lead</code></td>
+<td><code>0.01</code></td>
+<td>the wall time between two pacing waits, in seconds; <code>0</code> waits at every step</td>
+<td><a class="cite" href="10.html#s10-7">§10.7</a></td>
+</tr>
+<tr>
+<td><code>t_end</code></td>
+<td><code>Inf</code></td>
+<td>the run's end time, declared for this advance, validated per call</td>
+<td><a class="cite" href="12.html#s12-6">§12.6</a>, <a class="cite" href="13.html#s13-5">§13.5</a></td>
+</tr>
+<tr>
+<td><code>ignore_stop_requests</code></td>
+<td><code>()</code></td>
+<td>the requesters this advance ignores, <code>:all</code> or paths in the <a class="term" href="D.html#g-requester-roster">requester roster</a></td>
+<td><a class="cite" href="13.html#s13-5">§13.5</a></td>
+</tr>
+</tbody>
+</table>
+<p>Each advance builds a <a class="term" href="D.html#g-stop-policy"><code>StopPolicy</code></a> from its <code>t_end</code> and <code>ignore_stop_requests</code> (<a class="cite" href="13.html#s13-5">§13.5</a>, <a class="cite" href="log-251.html#d-260">D-260</a>). <code>t_end = Inf</code> with no honoured stop request is an unbounded run, allowed, with <code>UnboundedRun</code> raised into the loop's <a class="term" href="D.html#g-diagnostic-cell">diagnostic cell</a> in <code>:live</code> only (<a class="cite" href="11.html#s11-8">§11.8</a>, <a class="cite" href="13.html#s13-5">§13.5</a>).</p></li>
+<li><p><code>step!(sim; steps = nothing, t_plus = nothing, t_until = nothing, t_end = Inf, ignore_stop_requests = ()) → Int</code>. A synchronous partial advance through the ordinary loop, bit-identical to the same steps under <code>run!</code>. It returns the steps taken. <code>steps</code>, <code>t_plus = &lt;duration&gt;</code> and <code>t_until = &lt;instant&gt;</code> are mutually exclusive spellings, and none given takes one step. The last two halt at the first step's end that covers the duration or reaches the instant, and cut no step (<a class="cite" href="12.html#s12-6">§12.6</a>, <a class="cite" href="log-551.html#d-561">D-561</a>, <a class="cite" href="log-551.html#d-580">D-580</a>).</p></li>
+<li><p><code>stage!(sim, "face" =&gt; value, …)</code>. Staging from any task, the calling task included, into the <a class="term" href="D.html#g-harness-writer">harness writer</a>. Its surface is the currently unclaimed faces (<a class="cite" href="11.html#s11-3">§11.3</a>). A face that names no root input, or a pair that does not name its root input's declared type, is refused as <code>ArgumentInvalid</code>, and nothing of the call is staged (<a class="cite" href="11.html#s11-4">§11.4</a>).</p></li>
+<li><p><code>latest(sim) → snapshot</code>. A copy of the current published snapshot, which nothing writes again, or <code>nothing</code> before the first publication (<a class="cite" href="11.html#s11-2">§11.2</a>).</p></li>
+<li><p><code>phase_bodies(model)</code> and <code>phase_bodies(sim) → named callables</code>. The compiled phase bodies of the model's activation, bound over its own buffers. A simulation's are its model's, the nominal activation's. They are the <a class="cite" href="9.html#s9-8">§9.8</a> <a class="term" href="D.html#g-measurement-seam">measurement seam</a> (<a class="cite" href="9.html#s9-7">§9.7</a>).</p></li>
+<li><p>Control plane. <code>pause!(sim)</code>, <code>resume!(sim)</code> and <code>stop!(sim)</code> are the calling code's spellings and <code>paused(sim)</code> the read (<a class="cite" href="12.html#s12-1">§12.1</a>, <a class="cite" href="log-251.html#d-268">D-268</a>). <code>pace!(sim, p)</code> and <code>margin!(sim, m)</code> set the two knobs and <code>pace(sim)</code> and <code>margin(sim)</code> read them (<a class="cite" href="log-251.html#d-269">D-269</a>). A device stops through <code>stop!(handle)</code> (<a class="cite" href="11.html#s11-6">§11.6</a>, <a class="cite" href="log-251.html#d-268">D-268</a>).</p></li>
+<li><p>Termination. The model's state ends a run via stop requests, <code>StopFlag</code> ports read at every published boundary unless the advance ignores them (<a class="cite" href="13.html#s13-5">§13.5</a>).</p></li>
+<li><p><code>termination(sim)</code>. The current run's <a class="term" href="D.html#g-termination-record">termination record</a>, whose source is a typed value, <code>EndTimeReached</code>, <code>ModelRequestedStop</code>, <code>ControlRequestedStop</code>, <code>DeviceDeparted</code> or <code>LoopError</code> (<a class="cite" href="13.html#s13-5">§13.5</a>, <a class="cite" href="log-201.html#d-203">D-203</a>, <a class="cite" href="log-551.html#d-570">D-570</a>). <code>LoopError</code> is the abnormal end of <a class="cite" href="13.html#s13-6">§13.6</a>, and <code>TerminationSource</code> is the five sources' abstract parent. The record is <code>nothing</code> until the run ends.</p></li>
+<li><p><code>reads(; selectors...)</code> and <code>reads(selectors::NamedTuple)</code>. Builds a read set, the value <code>series</code> takes, <code>log_signals</code> takes and <code>at</code> mounts (<a class="cite" href="11.html#s11-2">§11.2</a>, <a class="cite" href="log-401.html#d-407">D-407</a>, <a class="cite" href="log-551.html#d-553">D-553</a>).</p></li>
+<li><p><code>series(sim, read_set) → ts</code>. Gathers the signal log's retained boundaries into labeled columns through the read-selector family, one typed vector per labeled entry beside <code>t</code> and <code>boundary</code> (<a class="cite" href="11.html#s11-2">§11.2</a>, <a class="cite" href="log-401.html#d-407">D-407</a>). A column also reads as a property of the <code>Series</code> under its label, and the labels <code>t</code>, <code>boundary</code> and <code>columns</code> are refused (<a class="cite" href="log-451.html#d-474">D-474</a>). <code>ts(t)</code> returns the labeled values that held at <code>t</code> (<a class="cite" href="log-551.html#d-553">D-553</a>). A tap set is refused as <code>ReadSetMisuse</code> with reason <code>:tap_set</code> (<a class="cite" href="log-451.html#d-488">D-488</a>). A read whose cell the log does not keep is refused as <code>ReadResolution</code> with reason <code>:not_logged</code>, and a run opened with <code>log_signals = false</code> as <code>ArgumentInvalid</code> with reason <code>:disabled</code> (<a class="cite" href="log-501.html#d-529">D-529</a>).</p></li>
+<li><p><code>status_series(sim) → StatusSeries</code>. The status log's retained boundaries, their stamps <code>t</code> and <code>boundary</code> beside <code>status</code>, one <code>FrameworkStatus</code> each. A run opened with <code>log_status = false</code> refuses it as <code>ArgumentInvalid</code> with reason <code>:disabled</code> (<a class="cite" href="11.html#s11-2">§11.2</a>, <a class="cite" href="11.html#s11-8">§11.8</a>, <a class="cite" href="log-501.html#d-529">D-529</a>).</p></li>
+<li><p><code>trace(sim) → trc</code>. Returns the input trace, on by default, as a <code>Trace</code> decoded at the call (<a class="cite" href="11.html#s11-5">§11.5</a>, <a class="cite" href="log-501.html#d-543">D-543</a>). <code>ServiceLifecycle</code> while <code>running</code>.</p></li>
+<li><p><code>replay!(sim2, trc; from = trc.header, trace = true, log_signals = true, log_status = true, log_every = 1, log_max = 65536)</code>. A door that opens a run on a recording, from its header or from another checkpoint on its clock, and advances nothing (<a class="cite" href="log-551.html#d-561">D-561</a>). <code>run!</code> and <code>step!</code> then re-drive a fresh <code>Simulation(root)</code> bit-identically through the ordinary loop. Replay is the state-trajectory inspector and the <code>StepError</code> reproduction tool (<a class="cite" href="11.html#s11-2">§11.2</a>, <a class="cite" href="11.html#s11-5">§11.5</a>, <a class="cite" href="12.html#s12-7">§12.7</a>).</p></li>
+<li><p><code>warnings(x) → Vector</code>. The artifact's warning list, on <code>Build</code> and <code>Deployment</code>, and on <code>Simulation</code> as the concatenation of its artifacts' lists (<a class="cite" href="9.html#s9-2">§9.2</a>, <a class="cite" href="13.html#s13-2">§13.2</a>).</p></li>
+<li><p><code>closed(run) → Bool</code>. True once the loop's tail has written the run's termination record (<a class="cite" href="12.html#s12-6">§12.6</a>).</p></li>
+<li><p><code>lifecycle(sim) → Symbol</code>. The simulation's lifecycle state, one of <code>:built</code>, <code>:initialized</code>, <code>:running</code>, <code>:stopped</code> and <code>:errored</code>, derived at each read from the running flag, the run and the model, and never stored (<a class="cite" href="12.html#s12-6">§12.6</a>, <a class="cite" href="log-301.html#d-317">D-317</a>, <a class="cite" href="log-501.html#d-527">D-527</a>).</p></li>
+<li><p><code>mode(sim) → :live | :replay</code>. The <a class="term" href="D.html#g-input-mode">input mode</a>, read beside the lifecycle state. It says where the next step's drain takes its <a class="term" href="D.html#g-batch">batches</a> from, the <a class="term" href="D.html#g-staging-cell">staging cells</a> or an attached <code>replay!</code> recording (<a class="cite" href="12.html#s12-6">§12.6</a>, <a class="cite" href="12.html#s12-7">§12.7</a>).</p></li>
+<li><p><code>live!(sim)</code>. Detaches the remainder of an attached recording and sets the mode to <code>:live</code>, touching neither the trajectory nor the trace (<a class="cite" href="12.html#s12-7">§12.7</a>).</p></li>
+<li><p>Holder types. <code>Snapshot</code> is what <code>latest</code> returns and <code>signal(snapshot, path, leaf)</code> and <code>gather</code> read. <code>Run</code> is <code>sim.run</code>, the run <code>closed</code> takes. <code>TerminationRecord</code> is what <code>termination</code> returns, <code>Trace</code> what <code>trace</code> returns and <code>replay!</code> takes, and <code>Series</code> what <code>series</code> returns. <code>Diagnostic</code> is the element type of the list <code>warnings</code> returns.</p></li>
+</ul>
+<hr />
+</article>
+<nav class="steps" aria-label="Neighbouring pages"><a href="A.html"><small>Previous</small>Appendix A. Taught contracts: the author-facing index</a><a href="C.html"><small>Next</small>Appendix C. The diagnostic kind set</a></nav>
+</main>
+<div id="pop" role="dialog" aria-label="Definition" tabindex="-1" hidden></div>
+</body></html>

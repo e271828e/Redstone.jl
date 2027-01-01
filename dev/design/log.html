@@ -1,0 +1,2923 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Framework Design Decisions · Redstone.jl design</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="pages.css">
+<script src="popups.js" defer></script><script src="pages.js" defer></script>
+</head><body>
+<header>
+<button type="button" id="menu" aria-expanded="false" aria-controls="side">Menu</button>
+<nav aria-label="Sources"><a href="index.html">Design</a><a href="log.html" aria-current="true">Log</a><a href="../index.html">Docs</a></nav>
+<input type="search" id="query" placeholder="Search, or type 13.4 or D-577" aria-label="Search the design document and the log" autocomplete="off" spellcheck="false">
+</header>
+<div id="results" role="region" aria-label="Search results" hidden></div>
+<nav id="side" aria-label="Pages"><ul><li><a href="log.html" aria-current="page">Index</a></li><li><a href="log-001.html">D-001 to D-050</a></li><li><a href="log-051.html">D-051 to D-100</a></li><li><a href="log-101.html">D-101 to D-150</a></li><li><a href="log-151.html">D-151 to D-200</a></li><li><a href="log-201.html">D-201 to D-250</a></li><li><a href="log-251.html">D-251 to D-300</a></li><li><a href="log-301.html">D-301 to D-350</a></li><li><a href="log-351.html">D-361 to D-400</a></li><li><a href="log-401.html">D-401 to D-450</a></li><li><a href="log-451.html">D-451 to D-500</a></li><li><a href="log-501.html">D-501 to D-550</a></li><li><a href="log-551.html">D-551 to D-600</a></li><li><a href="log-601.html">D-601 to D-605</a></li></ul></nav>
+<main>
+<article>
+<h1 id="framework-design-decisions">Framework Design Decisions<a class="self" href="#framework-design-decisions" aria-label="Address of this heading">#</a></h1>
+<p>The decision log of the modeling &amp; simulation framework that <code>design.md</code> explains, and the home of its rulings. Each entry records a settled decision and — the reason this file exists — the alternatives that were considered and rejected, with the reasoning that rejected them.</p>
+<p>Entries are identified as <code>D-nnn</code>. Identifiers are stable and never reused; they preserve the row numbers of this log's earlier table form. The design document and its companions cite entries by identifier, as links into this file. Entries appear in numeric — that is, chronological — order.</p>
+<p>Each entry states its <strong>current</strong> position under a fixed set of fields: <strong>Status</strong> (<code>ratified</code>, or <code>superseded → D-nnn</code> when a later entry replaced it), <strong>Position</strong> (the ruling), <strong>Sections</strong> (the sections of <code>design.md</code> where the decided mechanism lives), <strong>Rationale</strong>, <strong>Rejected</strong> (one item per rejected alternative — where a position was revised within a surviving decision, the superseded position appears here with the reason it fell), and occasionally <strong>Divergence</strong> (explicit contrasts with other tools). The full chronological evolution of the design lives in the git history of <code>framework_design.md</code>, the original document from which the design document and this log were derived.</p>
+<h2 id="index">Index<a class="self" href="#index" aria-label="Address of this heading">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Title</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a class="cite" href="log-001.html#d-001">D-001</a></td>
+<td>Hybrid causal formalism with two-tier events and projection</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-002">D-002</a></td>
+<td>Adopt the causal, port-based paradigm</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-003">D-003</a></td>
+<td>Component taxonomy: hybrid primitive, periodic discrete, assemblies</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-004">D-004</a></td>
+<td>Immutable value signals in a typed signal table</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-005">D-005</a></td>
+<td>Reject algebraic loops at build</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-006">D-006</a></td>
+<td>Two-stage structural feedthrough via <code>h_x</code>/<code>h_xu</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-007">D-007</a></td>
+<td>Aggregation mechanism</td>
+<td>superseded → <a class="cite" href="log-001.html#d-037">D-037</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-008">D-008</a></td>
+<td>Function-valued environment signals with the handle pattern</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-009">D-009</a></td>
+<td>Restrict deep paths to owned assembly types</td>
+<td>superseded → <a class="cite" href="log-201.html#d-207">D-207</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-010">D-010</a></td>
+<td>Structure continuous state as immutable values over a flat backing</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-011">D-011</a></td>
+<td>Eltype genericity on the continuous path</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-012">D-012</a></td>
+<td>Set-propagation tracers and SCC-based cycle diagnostics</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-013">D-013</a></td>
+<td>Immutable discrete state via cells, workspace, and snapshot</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-014">D-014</a></td>
+<td>Scoped allocation invariant, CI-enforced</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-015">D-015</a></td>
+<td>Fused evaluation of derivatives and outputs</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-016">D-016</a></td>
+<td>Uniform component interfaces via <code>h_x</code> and per-event re-decode</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-017">D-017</a></td>
+<td>Framework-owned simulation loop with a stepper seam</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-018">D-018</a></td>
+<td>Tier-2 event localization via dense output and bracketed root-finding</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-019">D-019</a></td>
+<td>Harmonic tick grid with virtual assemblies and rate scopes</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-020">D-020</a></td>
+<td>Boundary event phase iterates to quiescence</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-021">D-021</a></td>
+<td>Pacer: piecewise-affine wall-clock mapping with bounded debt</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-022">D-022</a></td>
+<td>Periphery architecture: no shared mutable model</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-023">D-023</a></td>
+<td>Snapshot publication via atomic acquire-release</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-024">D-024</a></td>
+<td>Inbound staging: per-device atomic batch cells</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-025">D-025</a></td>
+<td>One uniform device kind</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-026">D-026</a></td>
+<td>GUI write path: panels name their own ports</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-027">D-027</a></td>
+<td>Pacer coarse phase uses task-yielding sleep</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-028">D-028</a></td>
+<td>Next-snapshot wait via monotonic counter and condition variable</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-029">D-029</a></td>
+<td>Input trace on by default</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-030">D-030</a></td>
+<td>Shutdown protocol: publish, wake, unblock, join</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-031">D-031</a></td>
+<td>Mid-run mutation doctrine: staging and control commands only</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-032">D-032</a></td>
+<td>Component declaration: trait layer with probe-checked schema authority</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-033">D-033</a></td>
+<td>Declaration inventory: by-value, by-type, by-allocation conventions</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-034">D-034</a></td>
+<td>Contract visibility: declared fields are public</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-035">D-035</a></td>
+<td>Stores and views: components read zero-copy view bundles</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-036">D-036</a></td>
+<td>Table mechanics: stage returns are NamedTuples of port values</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-037">D-037</a></td>
+<td>Aggregation by explicit summing junctions</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-038">D-038</a></td>
+<td>Snapshot and log: derived trajectory, primary trace header</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-039">D-039</a></td>
+<td>Assembly declaration is type-based</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-040">D-040</a></td>
+<td>Slash-string paths as the canonical path form</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-041">D-041</a></td>
+<td>Dedicated <code>exports</code> for assembly faces</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-042">D-042</a></td>
+<td><code>rates</code> declaration on immediate children only</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-043">D-043</a></td>
+<td>Computed exports via ordinary code and <code>faces</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-044">D-044</a></td>
+<td>Slot exclusivity and the write-surface rule</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-045">D-045</a></td>
+<td>Periphery input semantics: derived liveness, conditioning, mappings, edge logic</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-046">D-046</a></td>
+<td>Face names are opaque string tokens; slash is reserved for structure</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-047">D-047</a></td>
+<td>Stage widgets on interaction events, not every pass</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-048">D-048</a></td>
+<td>Three-stratum build pipeline: structure, schedule, activation</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-049">D-049</a></td>
+<td>Standalone <code>build(world)</code> artifact wrapped by <code>Simulation</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-001.html#d-050">D-050</a></td>
+<td>Probe every user function once at build, at nominal <code>T</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-051">D-051</a></td>
+<td>Synthesize probe inputs via a <code>probe_value(::Type)</code> fallback chain</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-052">D-052</a></td>
+<td>Scope Dual probing to each activation's executable set</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-053">D-053</a></td>
+<td>Bake one always-on conformance check at every table write</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-054">D-054</a></td>
+<td>Producers determine activation types; consumers stay generic</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-055">D-055</a></td>
+<td>Require strict <code>local_types</code> declaration for cross-stage cells</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-056">D-056</a></td>
+<td>Uphold the two-kind taxonomy against the integrate-and-dump challenge</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-057">D-057</a></td>
+<td>Batch declarative-check violations; abort on first user-code exception</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-058">D-058</a></td>
+<td>Diagnostics as structured values under one <code>BuildError</code> carrier</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-059">D-059</a></td>
+<td>Catch runtime failures at one boundary site into <code>StepError</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-060">D-060</a></td>
+<td>Graceful termination is model state, never an exception</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-061">D-061</a></td>
+<td><code>resolve</code> walks declared types to enforce the generic-boundary rule</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-062">D-062</a></td>
+<td>Tooling commitments: face predicates, build printer, component library</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-063">D-063</a></td>
+<td>Conditions are path-addressed sparse overlays on <code>init_*</code> defaults</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-064">D-064</a></td>
+<td>Compose per-component init by pull, via fragment functions</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-065">D-065</a></td>
+<td>Fragments form a lazy inert tree, resolved against the <code>Build</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-066">D-066</a></td>
+<td>Two ways to apply one plan: specialized <code>apply!</code> vs dynamic entry-list walk</td>
+<td>superseded → <a class="cite" href="log-501.html#d-550">D-550</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-067">D-067</a></td>
+<td>Boundary zero runs the macro-sequence with an empty integrate</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-068">D-068</a></td>
+<td>Enforce slot totality at the init/commit service boundary</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-069">D-069</a></td>
+<td>Trim problem spelling: NamedTuples, residual vector, exact AD Jacobians</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-070">D-070</a></td>
+<td>Trim service: in-house dense LM behind a swappable backend</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-071">D-071</a></td>
+<td>Mount trim as an implicitly specified condition via <code>at</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-072">D-072</a></td>
+<td>Linearization surface: three selector lists, one chunked Dual pass</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-073">D-073</a></td>
+<td>Companion sketches carry the settled condition-algebra design</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-074">D-074</a></td>
+<td>Hand off component-function arguments as one named bundle</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-075">D-075</a></td>
+<td>Name flow/update/output stages by letter and dependence class</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-076">D-076</a></td>
+<td>Name declarations <code>input_types</code>/<code>output_types</code>/<code>local_types</code> by convention</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-077">D-077</a></td>
+<td>Allocate workspace via a per-activation <code>workspace</code> method</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-078">D-078</a></td>
+<td>Treat input entries as face constraints checked by subtyping</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-079">D-079</a></td>
+<td>Type declarations concretely, resolved by an activation leaf walk</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-080">D-080</a></td>
+<td>Keep Tier-2 event detection pace-independent</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-081">D-081</a></td>
+<td>Treat <code>t*</code> as a boundary, not a frame</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-082">D-082</a></td>
+<td>Define guard conditions against a per-event baseline</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-083">D-083</a></td>
+<td>Bind output-device reads to snapshot paths, not just faces</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-084">D-084</a></td>
+<td>Drop the unconnected-output warning</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-085">D-085</a></td>
+<td>Unpack <code>Tuple</code>/<code>NamedTuple</code> fields as container children</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-086">D-086</a></td>
+<td>Compile the executor's schedule into unrolled statically-typed entries</td>
+<td>superseded → <a class="cite" href="log-551.html#d-556">D-556</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-087">D-087</a></td>
+<td>Freeze the device roster as a build-validated immutable value</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-088">D-088</a></td>
+<td>Define the run lifecycle: built → initialized → running → stopped/errored</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-089">D-089</a></td>
+<td>Route supervisor gains and resets through ordinary ports</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-090">D-090</a></td>
+<td>Return handler updates as bundle-law NamedTuples</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-091">D-091</a></td>
+<td>Override <code>t_end</code>/<code>stop_on</code> per run at <code>run!</code></td>
+<td>superseded → <a class="cite" href="log-251.html#d-255">D-255</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-092">D-092</a></td>
+<td>Normative diagnostic kind table (Appendix C)</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-093">D-093</a></td>
+<td>Spawn device tasks per run, not per attach</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-094">D-094</a></td>
+<td>Close the state-leaf vocabulary to plain scalars and <code>SArray</code>s</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-095">D-095</a></td>
+<td>Prefix the read-selector family with <code>get_</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-096">D-096</a></td>
+<td>Define the harness writer: <code>stage!</code>/<code>latest</code>/<code>step!</code> duration</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-097">D-097</a></td>
+<td>Split device shutdown failures into two diagnostic kinds</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-098">D-098</a></td>
+<td>Resolve selectors against a source before client policy</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-099">D-099</a></td>
+<td>Spell the CI activation invariant with a canonical probe scalar type</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-051.html#d-100">D-100</a></td>
+<td>Freeze <code>u</code> at round start for within-round event visibility</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-101">D-101</a></td>
+<td>Implement replay as the ordinary loop with two substitutions</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-102">D-102</a></td>
+<td>Author-owned device loop inside a framework-owned bracket</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-103">D-103</a></td>
+<td>Detect a binding's sides by method presence at attach</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-104">D-104</a></td>
+<td>Coalesce staged writes by CAS merge with per-attachment positional shape</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-105">D-105</a></td>
+<td>Split device-side bad-datum handling into tolerated garbage and propagated crashes</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-106">D-106</a></td>
+<td>Freeze the device roster for the duration of a run</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-107">D-107</a></td>
+<td>Match trace record density to batch density, not surface width</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-108">D-108</a></td>
+<td>Gate stopped-sim services by input-derived lifecycle preconditions</td>
+<td>superseded → <a class="cite" href="log-551.html#d-560">D-560</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-109">D-109</a></td>
+<td>Fix device identity, roster admission and calling-task topology at attach</td>
+<td>superseded → <a class="cite" href="log-301.html#d-310">D-310</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-110">D-110</a></td>
+<td>Give <code>trim!</code> an explicit <code>t0</code> argument and state its recording clear</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-111">D-111</a></td>
+<td>Fold <code>project</code> into the always-on conformance check</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-112">D-112</a></td>
+<td>Add <code>events</code> to the tier-consistency markers</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-113">D-113</a></td>
+<td>Close four kindless diagnostic rules with new payload fields</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-114">D-114</a></td>
+<td>Order snapshot publication before the boundary counter increment</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-115">D-115</a></td>
+<td>Source the bundle law's remaining probe fields <code>t</code> and <code>ws</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-116">D-116</a></td>
+<td>Expose <code>phase_bodies(sim)</code> as the zero-allocation invariant's measurement seam</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-117">D-117</a></td>
+<td>Extend declarations and stages via explicit per-name import</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-118">D-118</a></td>
+<td>TrimProblem authoring surface</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-119">D-119</a></td>
+<td>Add <code>Simulation(build::Build; …)</code> as a second constructor</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-120">D-120</a></td>
+<td>Reconcile rigs with abstract-at-root via stub children</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-121">D-121</a></td>
+<td>Partition the cell/store vocabulary and bless "staging cell"</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-122">D-122</a></td>
+<td>Resolve de-polysemy by giving each overloaded term one owner</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-123">D-123</a></td>
+<td>Add a non-normative Appendix D glossary</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-124">D-124</a></td>
+<td>Widen §14.7's <code>reads</code> grammar to the full service selector set</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-125">D-125</a></td>
+<td>Admit <code>get_face</code> to the service <code>reads</code> set</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-126">D-126</a></td>
+<td>Give trim-commit events a report channel</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-127">D-127</a></td>
+<td>Add a deployment block to the trace header for replay validation</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-128">D-128</a></td>
+<td>Define <code>to_boundary</code> as the frame-entry boundary index</td>
+<td>superseded → <a class="cite" href="log-551.html#d-561">D-561</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-129">D-129</a></td>
+<td>Restate the two-notation rule as directional (structure vs contract)</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-130">D-130</a></td>
+<td>Scope <code>resolve</code>'s generic-boundary duty by client (wiring/service/inspection)</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-131">D-131</a></td>
+<td>Apply the round-4 consistency sweep (findings 4–11)</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-132">D-132</a></td>
+<td>Treat operator interrupt (Ctrl-C) as a control-plane stop, not a failure</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-133">D-133</a></td>
+<td>Split spec-invoked numeric constants into deployment parameters vs owning-section defaults</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-134">D-134</a></td>
+<td>Declare the interactive write-surface class via a binding marker method</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-135">D-135</a></td>
+<td>Scope the activation cache to immutable compiled artifacts, keyed on the Build</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-136">D-136</a></td>
+<td>Unify diagnostics and liveness heartbeat into one per-writer diagnostic cell</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-137">D-137</a></td>
+<td>Bound snapshot-log retention by count, with amortized doubling stride</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-138">D-138</a></td>
+<td>Make device <code>init!</code> an explicit, bracketed step of the run-start protocol</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-139">D-139</a></td>
+<td>Give environment field handles a value-level constructor to prevent drift</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-140">D-140</a></td>
+<td>Add a three-rung remedy ladder for artificial algebraic-loop dependencies</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-141">D-141</a></td>
+<td>Continuous state resets are events, owned by the reimplemented PIVector</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-142">D-142</a></td>
+<td>Stage code must be total over type-valid inputs</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-143">D-143</a></td>
+<td>Add a <code>Constant</code> source block for zero-contributor aggregates</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-144">D-144</a></td>
+<td>Rename the computed-exports helper <code>faces</code> to <code>passthrough</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-145">D-145</a></td>
+<td>Deduplicate pass-through <code>except</code> lists with a shared feed-list idiom</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-146">D-146</a></td>
+<td>Rename <code>faces</code>/<code>selectors</code> to <code>claims</code>/<code>reads</code> on the binding interface</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-147">D-147</a></td>
+<td>Split the sweep into static interior and boundary variants</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-148">D-148</a></td>
+<td>Select converters per leaf by resolved condition-shape type</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-149">D-149</a></td>
+<td>Check slot totality wherever a virgin world is established</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-101.html#d-150">D-150</a></td>
+<td>Make the service the sole authority on convergence</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-151">D-151</a></td>
+<td>Canonicalize NamedTuple field order at every author↔︎framework seam</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-152">D-152</a></td>
+<td>Join auto-publication to the per-event re-decode at stage 1</td>
+<td>superseded → <a class="cite" href="log-151.html#d-154">D-154</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-153">D-153</a></td>
+<td>Add re-arm tracking to complete the once-per-event rule</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-154">D-154</a></td>
+<td>Remove per-event re-decode; serialize same-component events</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-155">D-155</a></td>
+<td>Name projection as the second legitimate mover of the committed point</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-156">D-156</a></td>
+<td>Legalize the three degenerate trim/integration shapes</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-157">D-157</a></td>
+<td>Check for nonfinite <code>x</code> immediately after integrate</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-158">D-158</a></td>
+<td>Pin the backend seam to one required <code>solve</code> signature</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-159">D-159</a></td>
+<td>Define <code>warning (service)</code> as a sixth severity</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-160">D-160</a></td>
+<td>Rename <code>report</code> to <code>report!</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-161">D-161</a></td>
+<td>Grow the naming audit to the full class-violation set</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-162">D-162</a></td>
+<td>Adopt per-eltype homogeneous cell stores over per-instance</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-163">D-163</a></td>
+<td>Ban <code>==</code> for separately-compiled float comparisons</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-164">D-164</a></td>
+<td>Reject components that declare nothing and define no stage</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-165">D-165</a></td>
+<td>Split output-stage returns into public <code>y</code> and private <code>w</code></td>
+<td>superseded → <a class="cite" href="log-151.html#d-194">D-194</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-166">D-166</a></td>
+<td>Mandate <code>Type{T}</code> output signatures on continuous producers</td>
+<td>superseded → <a class="cite" href="log-251.html#d-263">D-263</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-167">D-167</a></td>
+<td>Mandate <code>Type{T}</code> input signatures under the permissive reading</td>
+<td>superseded → <a class="cite" href="log-251.html#d-263">D-263</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-168">D-168</a></td>
+<td>Root-slot fan-out tolerance combines by meet, not agreement</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-169">D-169</a></td>
+<td><code>y_x</code>/<code>y_z</code> carry stage-1 ports only, auto-published excluded</td>
+<td>superseded → <a class="cite" href="log-251.html#d-252">D-252</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-170">D-170</a></td>
+<td>Split assembly connections into child/input/output declarations</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-171">D-171</a></td>
+<td>Rename <code>passthrough</code> to <code>input_passthrough</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-172">D-172</a></td>
+<td>Rule "face" kind-blind, defined at first use</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-173">D-173</a></td>
+<td>Fuse the discrete state letter <code>z</code> into <code>x</code></td>
+<td>superseded → <a class="cite" href="log-151.html#d-195">D-195</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-174">D-174</a></td>
+<td>Re-class the GUI as an ordinary enumerated writer</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-175">D-175</a></td>
+<td>Re-scope <code>gui = true</code> to a run-scoped attachment</td>
+<td>superseded → <a class="cite" href="log-301.html#d-310">D-310</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-176">D-176</a></td>
+<td>Unify trace retention on one sparse record format</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-177">D-177</a></td>
+<td>Re-found the periphery on mandatory roots plus declared traits</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-178">D-178</a></td>
+<td>Reaffirm component-side rejections against the periphery's new idiom</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-179">D-179</a></td>
+<td>Derive detection policy from the guard's return type</td>
+<td>superseded → <a class="cite" href="log-551.html#d-566">D-566</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-180">D-180</a></td>
+<td>Bank per-event <code>direction</code> as an unbuilt guarded addition</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-181">D-181</a></td>
+<td>Replace once-per-boundary firing with budgeted re-firing</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-182">D-182</a></td>
+<td>Add a θ=0 validation probe to the localization trigger</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-183">D-183</a></td>
+<td>Retire workspace poisoning</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-184">D-184</a></td>
+<td>Fold <code>Group</code> into the spec as an ordinary library component</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-185">D-185</a></td>
+<td>Adopt the phased, two-form sample-time declaration</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-186">D-186</a></td>
+<td>Legalize absolute declarations in any scope via anchors</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-187">D-187</a></td>
+<td>Make the bound schedule a named artifact with exact grid diagnostics</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-188">D-188</a></td>
+<td>Construct <code>TrimProblem</code> by keyword everywhere</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-189">D-189</a></td>
+<td>Unify <code>report!</code> on a single <code>(address, diagnostic)</code> shape</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-190">D-190</a></td>
+<td>Reject a separate <code>derivative_type</code> declaration</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-191">D-191</a></td>
+<td>Defer, not consume, the edge on a blocked event</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-192">D-192</a></td>
+<td>Let the greedy claim empty the harness remainder</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-193">D-193</a></td>
+<td>Keep per-writer liveness on one timestamp plus task state</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-194">D-194</a></td>
+<td>Retire the <code>w</code> channel: intermediates are declared ports</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-195">D-195</a></td>
+<td>Give the discrete state its own letter <code>s</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-196">D-196</a></td>
+<td>Rename the phase-body sweeps to stage-numbered names</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-197">D-197</a></td>
+<td>Reject discrete stores in linearization's <code>x</code>-tap list</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-198">D-198</a></td>
+<td>Promote the shutdown join timeout to a deployment keyword</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-199">D-199</a></td>
+<td>The <code>reads</code> enumeration returns a labeled NamedTuple of selectors</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-151.html#d-200">D-200</a></td>
+<td>The harness writer has its own cell and is diagnostic only</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-201">D-201</a></td>
+<td>The terminal account closes at the final frame top</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-202">D-202</a></td>
+<td>Stage batches as values plus touched-mask, never union tuples</td>
+<td>superseded → <a class="cite" href="log-551.html#d-558">D-558</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-203">D-203</a></td>
+<td>The termination record carries typed sources and the tail residue</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-204">D-204</a></td>
+<td>Rename the condition algebra's symmetric combinator to <code>combine</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-205">D-205</a></td>
+<td>Boundary zero publishes every discrete output stage, due or not</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-206">D-206</a></td>
+<td>Rename root slots to root inputs</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-207">D-207</a></td>
+<td>Route every connection one level: faces are the only cross-boundary currency</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-208">D-208</a></td>
+<td>Root inputs are the root component's input faces, whatever its class</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-209">D-209</a></td>
+<td>Build <code>output_passthrough</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-210">D-210</a></td>
+<td>Tighten the input boundary: class-uniform face uniqueness and no empty routing</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-211">D-211</a></td>
+<td>Let a component declare one container name-transparent</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-212">D-212</a></td>
+<td>Refuse the transparent bare key that shadows a sibling container field</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-213">D-213</a></td>
+<td>Establish a service's frozen cells from the authored discrete state</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-214">D-214</a></td>
+<td>Split Appendix C's severity column into severity, raised and policy</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-215">D-215</a></td>
+<td>Extend Appendix C with the kinds the prototype raised</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-216">D-216</a></td>
+<td>Conform Appendix C to the prototype's diagnostic sites</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-217">D-217</a></td>
+<td>Conform the trace and replay sections to the prototype's record</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-218">D-218</a></td>
+<td>Make the replay/live distinction an explicit input mode</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-219">D-219</a></td>
+<td>Add a time-addressed replay halt and a manual door to live</td>
+<td>superseded → <a class="cite" href="log-551.html#d-561">D-561</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-220">D-220</a></td>
+<td>Rename the authoring family to words: stage, update, projection, event and workspace declarations</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-221">D-221</a></td>
+<td>Unwrap a single-diagnostic carrier at the runtime catch site into a <code>StepError</code> species</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-222">D-222</a></td>
+<td>Replace <code>BuildError</code> with the policy-parametric <code>DiagnosticError</code> carrier</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-223">D-223</a></td>
+<td>Host the runtime catch in boundary zero under the service's disposition</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-224">D-224</a></td>
+<td>Let a throw inside a trim commit propagate as the commit's <code>StepError</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-225">D-225</a></td>
+<td>Parametrize <code>StepError</code> on its cause's type</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-226">D-226</a></td>
+<td>Reach the public surface by qualified name until the export audit</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-227">D-227</a></td>
+<td>Select the stepper by type under the <code>algorithm</code> keyword</td>
+<td>superseded → <a class="cite" href="log-401.html#d-442">D-442</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-228">D-228</a></td>
+<td>Attribute runtime diagnostics by cell, never by payload</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-229">D-229</a></td>
+<td>Collect to the stratum barrier under a dependency rule</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-230">D-230</a></td>
+<td>Stamp the snapshot with the trajectory's boundary ordinal, not the wait counter</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-231">D-231</a></td>
+<td>Require isbits store values, checked at build</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-232">D-232</a></td>
+<td>Refuse the roster operations on an errored simulation</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-233">D-233</a></td>
+<td>Retire the termination record's absent-time arm</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-234">D-234</a></td>
+<td>Rename the deployment keyword <code>n</code> to <code>N_base</code></td>
+<td>superseded → <a class="cite" href="log-401.html#d-443">D-443</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-235">D-235</a></td>
+<td>Realize the always-on check at the generated write, against the cell type</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-236">D-236</a></td>
+<td>Type-check a wire by one relation with embedding, in Stratum A</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-237">D-237</a></td>
+<td>Classify a non-isbits immutable port type as one opaque leaf</td>
+<td>superseded → <a class="cite" href="log-501.html#d-518">D-518</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-238">D-238</a></td>
+<td>Decide embed-accept on the type: lift the arrival, compare exactly</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-239">D-239</a></td>
+<td>Report a typo'd return field alone, without the unproduced port</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-240">D-240</a></td>
+<td>Read the heartbeat at publication, beside the task state</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-241">D-241</a></td>
+<td>Keep the status a vector of records, one small allocation per publication</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-242">D-242</a></td>
+<td>Name the resolution cases wiring, service and inspection, and retire "register" and "load-bearing" as spec vocabulary</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-243">D-243</a></td>
+<td>Classify <code>Symbol</code> as an opaque port leaf</td>
+<td>superseded → <a class="cite" href="log-501.html#d-518">D-518</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-244">D-244</a></td>
+<td>Refuse the write primitives of a detached handle by name</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-245">D-245</a></td>
+<td>Classify a cycle cluster by a surviving traced cycle and carry each member's tracing mode</td>
+<td>superseded → <a class="cite" href="log-451.html#d-493">D-493</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-246">D-246</a></td>
+<td>Diagnose a foreign declaration binding as its own fail-fast kind</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-247">D-247</a></td>
+<td>Accept the <code>NamedTuple</code> as the only store declaration form</td>
+<td>superseded → <a class="cite" href="log-401.html#d-435">D-435</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-248">D-248</a></td>
+<td>Frame every user-authored method the build invokes, declarations included</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-249">D-249</a></td>
+<td>Settle three payload columns: contract arity, runtime time and face routes</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-201.html#d-250">D-250</a></td>
+<td>Warnings live where the artifact criterion puts them</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-251">D-251</a></td>
+<td>Make the passthrough selectors exclusive and warn on an empty selection</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-252">D-252</a></td>
+<td>Remove auto-publishing: two port classes, exposed state returned by stage 1</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-253">D-253</a></td>
+<td>Stratum products as artifacts: <code>Structure</code>, <code>Dataflow</code>, <code>Events</code>, one activation store</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-254">D-254</a></td>
+<td><code>Deployment</code> and <code>Schedule</code> as artifacts between the build and the simulation</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-255">D-255</a></td>
+<td><code>Run</code>, the trace split and <code>StopPolicy</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-256">D-256</a></td>
+<td>Regroup the <code>Simulation</code>'s fields by owner</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-257">D-257</a></td>
+<td>Each artifact renders itself</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-258">D-258</a></td>
+<td>"Schedule" is the tick timing and "execution order" the stage sequence</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-259">D-259</a></td>
+<td>Retire the strata: the build is three steps named by their products</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-260">D-260</a></td>
+<td>Trim the run to what lasts it and retire the trace register</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-261">D-261</a></td>
+<td>Three ownership rules for fields, with the placements they settle</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-262">D-262</a></td>
+<td>Post-commit checks on the trim problem</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-263">D-263</a></td>
+<td>One arity on both tiers: plain contracts, the <code>Pinned</code> marker and the mandatory store</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-264">D-264</a></td>
+<td>Admit a frozen opaque leaf at a tolerant entry</td>
+<td>superseded → <a class="cite" href="log-501.html#d-518">D-518</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-265">D-265</a></td>
+<td>Read the <code>Pinned</code> marker at the top of an entry alone</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-266">D-266</a></td>
+<td>Two doors for an AD-opaque implementation: the local rule and the <code>Freeze</code> block</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-267">D-267</a></td>
+<td>Name the leaf declarations by the bundle field they define</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-268">D-268</a></td>
+<td>Pause verbs on the simulation, and the interrupt's remaining windows</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-269">D-269</a></td>
+<td>Pacing's spellings and default, the wait's consultation and the pacer's home</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-270">D-270</a></td>
+<td>Fix the framework's half of the panel convention: port views, the peek, the orphan fact</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-271">D-271</a></td>
+<td>Admit the component index on <code>get_input</code> and <code>get_face</code></td>
+<td>superseded → <a class="cite" href="log-251.html#d-276">D-276</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-272">D-272</a></td>
+<td>Fix <code>linearize</code>'s surface: the tap set, the chunk width, the operating point and the return</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-273">D-273</a></td>
+<td>A condition is an initial condition: <code>capture</code> leaves the algebra</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-274">D-274</a></td>
+<td>Checkpoints: the executor's state as one value, restored without boundary zero</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-275">D-275</a></td>
+<td>Spell the exhaustive activation mode as the <code>activations</code> keyword alone</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-276">D-276</a></td>
+<td>Address a leaf inside a port value by a dotted leaf address</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-277">D-277</a></td>
+<td>Carry a read set's mount chain and rebase every selector to the root</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-278">D-278</a></td>
+<td>Refuse an empty <code>at</code> prefix at composition</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-279">D-279</a></td>
+<td>Name the assembly's boundary declarations by <code>u</code> and <code>y</code>, and shorten <code>x_derivative</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-280">D-280</a></td>
+<td>Build a <code>Dual</code> activation of every component in CI</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-281">D-281</a></td>
+<td>Guarantee torn-state-free lazy materialization</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-282">D-282</a></td>
+<td>Give every buffer set exactly one owner</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-283">D-283</a></td>
+<td>Bind <code>Δt_base</code> against anchor-relative rate triples</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-284">D-284</a></td>
+<td>Attribute grid refinement to every driver, against the actual pool</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-285">D-285</a></td>
+<td>Probe return checks, hand-down and placeholder sources, and totality's two homes</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-286">D-286</a></td>
+<td>Hold a pinned leaf to the exact check as the schema-visible freeze</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-287">D-287</a></td>
+<td>Handler-return keys, struct-valued port embedding and the branchless payload</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-288">D-288</a></td>
+<td>The executor's structure: phase bodies, views, construction, the gate and publication</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-289">D-289</a></td>
+<td>Compile cost: generated unrolls, chunks by reference, an unspecialized declaration layer</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-290">D-290</a></td>
+<td>Localization's exact detection, left-end discriminator, endpoint and <code>t*</code> boundary</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-291">D-291</a></td>
+<td>Rate compilation, the boundary gate, phases and the anchor doctrine</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-292">D-292</a></td>
+<td>Event iteration's registers, boundary-zero prior, visibility trade and budget exhaustion</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-293">D-293</a></td>
+<td>External readers observe the signal table only at boundaries</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-294">D-294</a></td>
+<td>The pacer's wait: unmask point, single knob, spin safepoint and the switch to <code>pace = Inf</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-295">D-295</a></td>
+<td>The walk clause's tier scope, the obligation's scope, seedability and the unmarked stores</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-296">D-296</a></td>
+<td>Abstract entries, the record-and-check doctrine, the tight root bound and the tap's pinning consumer</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-297">D-297</a></td>
+<td>Contracts by type, seeding not typing, one walk convention and declared publicity</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-298">D-298</a></td>
+<td>Container edges, the builder rejection, <code>Group</code>'s trade and the directional two-notation rule</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-299">D-299</a></td>
+<td>Rate scopes by type, the feed-list doctrine and the helper pair</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-251.html#d-300">D-300</a></td>
+<td>Give <code>Group</code> its own rate scope</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-301">D-301</a></td>
+<td>Name a declaration by what it returns</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-302">D-302</a></td>
+<td>Let a store be the home of any state letter</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-303">D-303</a></td>
+<td>Name the connection declarations for wires, and <code>Group</code>'s keywords for the declarations</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-304">D-304</a></td>
+<td>The flat declaration, the unchanged buffer, the store-field limits and authored genericity</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-305">D-305</a></td>
+<td>The zero-allocation invariant's scope, its grounds and its budgets</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-306">D-306</a></td>
+<td>The workspace outside conditions, plans valid from allocation, and double-buffering deferred</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-307">D-307</a></td>
+<td>Keep authored continuous math generic over the scalar</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-308">D-308</a></td>
+<td>Keep integers, enums and Bools in modes, and the workspace out of snapshots and replay</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-309">D-309</a></td>
+<td>Record no event firings, and leave an event-firing stream a guarded addition</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-310">D-310</a></td>
+<td>Park the built-in GUI, run every device spawned, and withdraw <code>gui = true</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-311">D-311</a></td>
+<td>Fold the summing junction and the Bool gates into one generic <code>Junction</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-312">D-312</a></td>
+<td>Settle the leaf blocks: <code>Constant</code> pins, <code>UnitDelay</code> holds its initial value, <code>Freeze</code> strips by broadcast</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-313">D-313</a></td>
+<td>Admit a library block by judgement against three guidelines</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-314">D-314</a></td>
+<td>Rename <code>inner_wires</code> to <code>local_wires</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-315">D-315</a></td>
+<td>Hold the declared wiring on <code>Structure</code> and resolve it by function</td>
+<td>superseded → <a class="cite" href="log-551.html#d-555">D-555</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-316">D-316</a></td>
+<td>Stop requests are structural: a <code>StopFlag</code> port ends the run unless the advance ignores it</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-317">D-317</a></td>
+<td>Split the <code>Model</code> from the <code>Simulation</code>, and run only the nominal one</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-318">D-318</a></td>
+<td>A <code>Simulation</code> claims its <code>Model</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-319">D-319</a></td>
+<td>Split the checkpoint into the <code>Model</code>'s state and the run's cursor, and put the services on the <code>Model</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-320">D-320</a></td>
+<td>Admit only a scalar into which <code>Float64</code> embeds exactly at the <code>Model</code> door</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-321">D-321</a></td>
+<td>The parallel-routes signal, the handle's pin chain and the input pin's failure at the wire</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-322">D-322</a></td>
+<td>No auto-bubbling of unconnected inputs, and the whole-tree checks decided at the root</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-323">D-323</a></td>
+<td>No framework aggregation mechanism, what explicit junctions buy, and no bundled contributions</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-324">D-324</a></td>
+<td>An unconnected input is a build error, with no input defaults</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-341">D-341</a></td>
+<td>The bundle law, the closed name sets and per-key return checks</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-342">D-342</a></td>
+<td>Pure output stages, the dependence-class names and supervisory resets</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-343">D-343</a></td>
+<td>The remedy ladder's content, the closed loop remedies and the trace's reach</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-344">D-344</a></td>
+<td>The signal requirement: immutable values and frozen references</td>
+<td>superseded → <a class="cite" href="log-501.html#d-518">D-518</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-345">D-345</a></td>
+<td>The rule of meaning, and mode changes during a run</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-346">D-346</a></td>
+<td>Write-side port granularity and field-addressed staging</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-347">D-347</a></td>
+<td>Evaluating the RHS runs the sweep</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-348">D-348</a></td>
+<td>The unit delay's tier caveat, and algebraic balances inside a component</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-349">D-349</a></td>
+<td>The feedthrough tracer's modes, reach and limits</td>
+<td>superseded → <a class="cite" href="log-451.html#d-493">D-493</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-301.html#d-350">D-350</a></td>
+<td>Output stages are discovered by method existence</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-361">D-361</a></td>
+<td>Time and state events, and the opposite crossing direction</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-362">D-362</a></td>
+<td>Reset maps, the continuous-only mode store and the rejected all-in-one component</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-363">D-363</a></td>
+<td>Cell freshness, closed port alternatives, write-side atomicity and bulk-data handles</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-364">D-364</a></td>
+<td>Hold a bulk-data rig environment in a constant source</td>
+<td>superseded → <a class="cite" href="log-501.html#d-518">D-518</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-365">D-365</a></td>
+<td>Narrow exact boundary detection to guards over modes, root inputs and held discrete outputs</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-366">D-366</a></td>
+<td>Make <code>loop</code> the device contract's one mandatory function</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-367">D-367</a></td>
+<td>Replace the start gate with spawning inside <code>run!</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-368">D-368</a></td>
+<td>Bound the snapshot log by count, with a finite default, a doubling stride and kept endpoints</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-369">D-369</a></td>
+<td>The diagnostic channel's rate limit, drain take, frozen status, presentation and quiet frame</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-370">D-370</a></td>
+<td>The greedy claim's corollaries for the empty remainder, front ends, the harness surface and liveness</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-371">D-371</a></td>
+<td>Check binding sides both ways at attach, and keep the empty enumeration a degenerate</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-372">D-372</a></td>
+<td>Make <code>shutdown!</code> tolerate a partially initialized device</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-373">D-373</a></td>
+<td>Dissolve <code>should_close</code>, and teach the device loop's two obligations</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-374">D-374</a></td>
+<td>Keep a dead device rostered, guard mid-run readers, and compile the drain against the roster</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-375">D-375</a></td>
+<td>Identify a device by its instance, and admit it on identity then claims</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-376">D-376</a></td>
+<td>Give the services ownership of root-input initial values</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-377">D-377</a></td>
+<td>Count the snapshot log's stride from the run's first snapshot</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-378">D-378</a></td>
+<td>Make a claim what a device may write, not what it will</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-379">D-379</a></td>
+<td>Make the frame's outcome a pure function of the drained batches</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-380">D-380</a></td>
+<td>Accept the raw stick levels as the trace's known loss</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-381">D-381</a></td>
+<td>Make <code>should_abort</code> an attachment fact, never a device property</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-382">D-382</a></td>
+<td>Keep binding side traits trivial and the mappings the loop's own</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-383">D-383</a></td>
+<td>Admit the LQR tracker, with a standby axis and a discrete saturation code on the controller blocks</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-384">D-384</a></td>
+<td>Publish the discrete controllers' saturation code as <code>saturated</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-385">D-385</a></td>
+<td>Two controller axes, the hold with two inputs and the tracking reference</td>
+<td>superseded → <a class="cite" href="log-551.html#d-554">D-554</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-386">D-386</a></td>
+<td>Run no framework task as a thread monopolist</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-387">D-387</a></td>
+<td>Reproduce an error by trace replay, never by resuming the simulation</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-388">D-388</a></td>
+<td><code>step!</code>'s contract, and the authored re-run</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-389">D-389</a></td>
+<td>Scope device observables to the run, and keep stepping deviceless</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-390">D-390</a></td>
+<td>The harness writer's read half, and <code>step!</code>'s duration spelling</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-391">D-391</a></td>
+<td>Replay re-records, keeps pacing and control, and validates up front</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-392">D-392</a></td>
+<td>Never re-check the thread budget per attach</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-393">D-393</a></td>
+<td>Let a recorded stop request reproduce its termination</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-394">D-394</a></td>
+<td>The operator interrupt's masking, escalation and scope</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-395">D-395</a></td>
+<td>Keep heartbeat staleness loose, the heartbeat advisory</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-396">D-396</a></td>
+<td>Dispose of a failed device <code>init!</code> as an ordinary crash, split on <code>should_abort</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-397">D-397</a></td>
+<td>Keep the run field never <code>nothing</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-398">D-398</a></td>
+<td>The interrupt's throw dispositions, and the stop word cleared per run</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-399">D-399</a></td>
+<td>Record boundary zero's firings in the header, and make a long run seekable</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-351.html#d-400">D-400</a></td>
+<td>Admit a <code>systemsleep</code> coarse phase as a guarded addition for dedicated-thread deployments</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-401">D-401</a></td>
+<td>Call the thread budget tight below the roster plus one</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-402">D-402</a></td>
+<td>Treat the raise <code>unblock!</code> provokes as shutdown, not a crash</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-403">D-403</a></td>
+<td>Read each device task's <code>last_seen</code> off the counter at spawn</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-404">D-404</a></td>
+<td>Attach the feed to the simulation as it stands under <code>replay!</code>'s <code>restore = false</code></td>
+<td>superseded → <a class="cite" href="log-551.html#d-561">D-561</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-405">D-405</a></td>
+<td>Spell the condition algebra's leaf constructor <code>set</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-406">D-406</a></td>
+<td>Resolve a binding's reads through the one read resolver</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-407">D-407</a></td>
+<td>Read the log through the read-selector family, as columns</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-408">D-408</a></td>
+<td>Discard a failed boundary and promote the previous snapshot to final</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-409">D-409</a></td>
+<td>Keep service observation on the contract and let inspection see everything</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-410">D-410</a></td>
+<td>Spell the component test rig's stub as a <code>Constant</code> holding the test handle</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-411">D-411</a></td>
+<td>Pin a library block whose output depends on neither state nor a walking input</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-412">D-412</a></td>
+<td>Let the reason string, never the framework, tell a stop request's two uses apart</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-413">D-413</a></td>
+<td>Check for an honoured request at an advance's entry, and bound <code>t_end</code> first</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-414">D-414</a></td>
+<td>Drop the past-generic refusal from the service walk</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-415">D-415</a></td>
+<td>Carry the operation, the current status and the legal statuses in <code>ServiceLifecycle</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-416">D-416</a></td>
+<td>Extend the caller-computable escape to environment queries</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-417">D-417</a></td>
+<td>Never let a trim problem author the environment</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-418">D-418</a></td>
+<td>Match a face selector's head against the level's face list</td>
+<td>superseded → <a class="cite" href="log-501.html#d-511">D-511</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-419">D-419</a></td>
+<td>Refuse two taps at one site, and name the tier of a tier-pinned root input</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-420">D-420</a></td>
+<td>Admit <code>t0</code> only beside <code>about</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-421">D-421</a></td>
+<td>Translate the tolerances into each backend family's stopping language</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-422">D-422</a></td>
+<td>Refuse an inverted box and a non-positive tolerance as <code>TrimProblemInvalid</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-423">D-423</a></td>
+<td>Raise a drifted condition shape as <code>ConditionShapeDrift</code></td>
+<td>superseded → <a class="cite" href="log-501.html#d-550">D-550</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-424">D-424</a></td>
+<td>Limit a seeded tap to one index step and a <code>Float64</code> leaf</td>
+<td>superseded → <a class="cite" href="log-501.html#d-510">D-510</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-425">D-425</a></td>
+<td>Admit <code>init!</code>, <code>trim!</code> and <code>linearize</code> under <code>about</code> on a <code>Model</code> at any status</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-426">D-426</a></td>
+<td>Record the tooling over declared non-participation unbuilt</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-427">D-427</a></td>
+<td>Refuse a condition entry naming an internally wired input at resolution, with its producer</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-428">D-428</a></td>
+<td>Refuse a root input whose type does not convert at <code>linearize</code>'s default operating point</td>
+<td>superseded → <a class="cite" href="log-501.html#d-507">D-507</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-429">D-429</a></td>
+<td>Write a condition onto a stopped run through <code>overlay!</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-430">D-430</a></td>
+<td>Default <code>linearize</code>'s <code>t0</code> beside <code>about</code> to <code>0.0</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-431">D-431</a></td>
+<td>Collect a stopping check over its own unit</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-432">D-432</a></td>
+<td>Render an artifact to data through <code>descriptor</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-433">D-433</a></td>
+<td>The descriptor writer's readings</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-434">D-434</a></td>
+<td>The failure descriptor and a diagnostic as data</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-435">D-435</a></td>
+<td>Admit a bare leaf as a store declaration, addressed by the component path</td>
+<td>superseded → <a class="cite" href="log-401.html#d-438">D-438</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-436">D-436</a></td>
+<td>Admit a bare contract, a port with no face, addressed by the component path</td>
+<td>superseded → <a class="cite" href="log-401.html#d-437">D-437</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-437">D-437</a></td>
+<td>Address a bare contract's port by the default face <code>u</code> or <code>y</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-438">D-438</a></td>
+<td>Name a bare store's leaf by the declaration's letter <code>x</code>, <code>s</code> or <code>m</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-439">D-439</a></td>
+<td>Open an inert <code>NamedTuple</code> field in the parameter summary</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-440">D-440</a></td>
+<td>Refuse a value read's unknown path as <code>PathResolution</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-441">D-441</a></td>
+<td>Write <code>:inconsistent</code> for any throw inside a frame and <code>:built</code> for any throw inside a door</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-442">D-442</a></td>
+<td>Select the integration method by an instance that carries its step</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-443">D-443</a></td>
+<td>Fix the frame period on the deployment, apart from the method's step</td>
+<td>superseded → <a class="cite" href="log-551.html#d-577">D-577</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-444">D-444</a></td>
+<td>Split a fixed step at a due instant inside it</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-445">D-445</a></td>
+<td>Advance the frame through boundaries on three lattices</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-446">D-446</a></td>
+<td>Localize inside the step against the frame period, under a per-frame budget</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-447">D-447</a></td>
+<td>Run a step's first stage over a fresh table as the flow alone</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-448">D-448</a></td>
+<td>Name the detection policy of a <code>Bool</code> guard non-localized</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-449">D-449</a></td>
+<td>Bound the step by <code>h_max</code> and take each span in equal steps</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-401.html#d-450">D-450</a></td>
+<td>Refuse a run whose clock cannot order its boundaries</td>
+<td>superseded → <a class="cite" href="log-551.html#d-572">D-572</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-451">D-451</a></td>
+<td>Discard a replaying advance's late staging at its halt</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-452">D-452</a></td>
+<td>Split each step between a proposing backend and a shaping Model</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-453">D-453</a></td>
+<td>Retire the term block for the library's components</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-454">D-454</a></td>
+<td>Hold the deployment's time quantities exact and compare them so</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-455">D-455</a></td>
+<td>Integrate every step by the float distance between its two clocks</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-456">D-456</a></td>
+<td>Write each clock the model knows exactly as the float nearest its instant</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-457">D-457</a></td>
+<td>Hold the origin exact</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-458">D-458</a></td>
+<td>Write each clock as the nearest float at every magnitude, boundary zero's included</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-459">D-459</a></td>
+<td>Keep time exact and refuse at its doors a value <code>Rational{Int}</code> cannot hold</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-460">D-460</a></td>
+<td>Shape a proposed step between the floor and the bound, and accept at the floor</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-461">D-461</a></td>
+<td>Ship Bogacki–Shampine 3(2) under proportional-integral control as the first adaptive backend</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-462">D-462</a></td>
+<td>Compare the algorithm as one value and name its differing fields</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-463">D-463</a></td>
+<td>Refuse a floor above half the step bound</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-464">D-464</a></td>
+<td>Write a discrete component's timing in four frames, and an anchor's period as <code>Δtₖ</code></td>
+<td>superseded → <a class="cite" href="log-451.html#d-478">D-478</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-465">D-465</a></td>
+<td>Refuse at the build a structure that no deployment binds</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-466">D-466</a></td>
+<td>Derive the grid report from the structure's anchors, and print it with the structure</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-467">D-467</a></td>
+<td>The descriptor carries what <code>show</code> prints, at version 1.0 until the first release</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-468">D-468</a></td>
+<td>Show and carry a root input's pin with the consumers that cause it</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-469">D-469</a></td>
+<td>Retire <code>Period</code> and <code>Hz</code> and give <code>Absolute</code> its period as a bare exact number</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-470">D-470</a></td>
+<td>Refuse a non-finite <code>localization_tol</code> at the <code>Deployment</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-471">D-471</a></td>
+<td>Print a deployment's schedule under the four frames' symbols, and chart it against the frame tops</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-472">D-472</a></td>
+<td>Write an assembly as a <code>Group</code> value unless domain code needs its type, with <code>Group</code> in the core</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-473">D-473</a></td>
+<td>Give <code>Group</code> a copy constructor, and wire keywords that take a function of the <code>Group</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-474">D-474</a></td>
+<td>Read a <code>Series</code> column as a property under its label</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-475">D-475</a></td>
+<td>Return plain arrays from <code>linearize</code>, and label them through a ComponentArrays extension</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-476">D-476</a></td>
+<td>Print a <code>Simulation</code>, a <code>Series</code>, a <code>TrimReport</code> and a <code>Linearization</code> in two forms</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-477">D-477</a></td>
+<td>Refuse a wire declaration that returns no collection of pairs</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-478">D-478</a></td>
+<td>Write a tick count as <code>D</code> or <code>Φ</code>, subscripted by the lattice it counts in</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-479">D-479</a></td>
+<td>Give each count, length and index of the timing passages its own letter</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-480">D-480</a></td>
+<td>Raise the default <code>margin</code> to 3 ms, calibrated at the sleep a paced frame makes</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-481">D-481</a></td>
+<td>Establish the frozen cells at <code>init!</code> on a model at a non-nominal scalar</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-482">D-482</a></td>
+<td>Host every stretch of model code under one catch on the <code>Model</code>, the services' included</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-483">D-483</a></td>
+<td>Bind the format's bump rules from the inspector's first release</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-484">D-484</a></td>
+<td>Require <code>Δt_base</code> under an unanchored component and derive it otherwise</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-485">D-485</a></td>
+<td>Retire the <code>GridUtilization</code> advisory</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-486">D-486</a></td>
+<td>Name <code>Δt_frame</code> in the lattices' refusal of a derived base tick</td>
+<td>superseded → <a class="cite" href="log-551.html#d-578">D-578</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-487">D-487</a></td>
+<td>Name the face selectors <code>get_input_face</code> and <code>get_output_face</code>, and the value read <code>signal</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-488">D-488</a></td>
+<td>Evaluate a selector on a source with <code>gather</code>, and leave the value reads without a leaf address</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-489">D-489</a></td>
+<td>Let a snapshot hold its <code>Build</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-490">D-490</a></td>
+<td>Add <code>get_mode</code> to the read-selector family</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-491">D-491</a></td>
+<td>Trace a cycle member under every value of its <code>Bool</code> and enum leaves</td>
+<td>superseded → <a class="cite" href="log-451.html#d-493">D-493</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-492">D-492</a></td>
+<td>The harness writer refuses at its caller a write no run of the build could apply</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-493">D-493</a></td>
+<td>Drop the cycle classification and the feedthrough tracer</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-494">D-494</a></td>
+<td>The harness writer judges a value against its root input's type whoever claims the face</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-495">D-495</a></td>
+<td>Rename <code>y_direct</code> to <code>y_feedthrough</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-496">D-496</a></td>
+<td>Print the deployment's schedule block as its heading alone where nothing ticks</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-497">D-497</a></td>
+<td>Print the latest published status on a <code>Simulation</code>'s display</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-498">D-498</a></td>
+<td>Exclude a harness <code>stage!</code> and a roster change under the roster's lock</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-499">D-499</a></td>
+<td>Clear the execution cursor's component as each pass over the entries returns</td>
+<td>superseded → <a class="cite" href="log-501.html#d-502">D-502</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-451.html#d-500">D-500</a></td>
+<td>Mark an input that no output stage reads with <code>NoFeedthrough{P}</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-501">D-501</a></td>
+<td>Mirror the leaf walk in <code>probe_value</code>'s chain and synthesize at the declared type</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-502">D-502</a></td>
+<td>Clear the execution cursor's component as each dispatch returns</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-503">D-503</a></td>
+<td>Consult the unparameterized name's zero-argument constructor in <code>probe_value</code>'s chain</td>
+<td>superseded → <a class="cite" href="log-501.html#d-507">D-507</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-504">D-504</a></td>
+<td>Name a junction's inputs and an unpack's outputs by a count or a tuple of names</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-505">D-505</a></td>
+<td>Pass over a vararg method as a zero-argument constructor in <code>probe_value</code>'s chain</td>
+<td>superseded → <a class="cite" href="log-501.html#d-507">D-507</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-506">D-506</a></td>
+<td>Refuse a port type the leaf walk can neither retype nor store</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-507">D-507</a></td>
+<td>Call no constructor of a struct the framework does not own, in the store or in <code>probe_value</code>'s chain</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-508">D-508</a></td>
+<td>Value a singleton type by its one instance in <code>probe_value</code>'s chain</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-509">D-509</a></td>
+<td>Convert at a condition's entry only what the store's write cannot lift</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-510">D-510</a></td>
+<td>Resolve a leaf address to a location, for a read and a seed alike</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-511">D-511</a></td>
+<td>Make every declared name a Julia identifier</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-512">D-512</a></td>
+<td>Give a tuple a kind marker of its own, carrying its length</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-513">D-513</a></td>
+<td>Classify an immutable <code>Real</code> that is not isbits as an opaque leaf</td>
+<td>superseded → <a class="cite" href="log-501.html#d-518">D-518</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-514">D-514</a></td>
+<td>Keep a <code>y</code> tap's read of a <code>Real</code> that is an opaque leaf</td>
+<td>superseded → <a class="cite" href="log-501.html#d-518">D-518</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-515">D-515</a></td>
+<td>Publish the discrete controllers' saturation code from stage 2, off the tick's own command</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-516">D-516</a></td>
+<td>Read the cell behind an input face, and refuse a fed face only where a tap seeds it</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-517">D-517</a></td>
+<td>Give every selector a path, and read a level's inputs and outputs with <code>get_input</code> and <code>get_output</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-518">D-518</a></td>
+<td>Require every leaf of a port value and a store value to be isbits</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-519">D-519</a></td>
+<td>Test input entries, store fields and recursive types by the port causes</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-520">D-520</a></td>
+<td>Report a refused port type by its cause, once per entry</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-521">D-521</a></td>
+<td>Refuse a recursive type at its repeat, or past 32 uses of its name</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-522">D-522</a></td>
+<td>Fix the roster for the life of a run</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-524">D-524</a></td>
+<td>Fix the trace's schemas at the door</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-525">D-525</a></td>
+<td>Drop a pending harness batch at a roster change</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-526">D-526</a></td>
+<td>Step only a <code>:consistent</code> model</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-527">D-527</a></td>
+<td>Mark a run opened at its door's last write, and make the model's status a Boolean</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-528">D-528</a></td>
+<td>Copy each kept boundary into storage the run owns</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-529">D-529</a></td>
+<td>Split the log into a signal log and a status log, each with its keyword and its reader</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-530">D-530</a></td>
+<td>Map the log outside the collector's count, reserve it at the door, let the collector unmap it</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-531">D-531</a></td>
+<td>Warn of a large log at the door, and refuse a reservation the system refuses</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-532">D-532</a></td>
+<td>Allow no two calls on one simulation to overlap</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-533">D-533</a></td>
+<td>Give a restore a phase of its own in the execution cursor</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-534">D-534</a></td>
+<td>Put the stepper on the <code>Model</code>, with both ends of its last attempt</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-535">D-535</a></td>
+<td>Yield every 10 ms of wall time in a loop without devices</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-536">D-536</a></td>
+<td>Derive a roster change whole, then install it in one step</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-537">D-537</a></td>
+<td>Carry the signal table's type from the <code>Model</code> to the periphery</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-538">D-538</a></td>
+<td>Let a <code>loop</code> narrow its handle on the binding's type alone</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-539">D-539</a></td>
+<td>Make every call on a device handle a garbage-collector safepoint</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-540">D-540</a></td>
+<td>Publish into pooled snapshots that hazard slots guard, and copy at every take</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-541">D-541</a></td>
+<td>Make the simulation's two polled reads garbage-collector safepoints</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-542">D-542</a></td>
+<td>Schedule no collection and never switch the collector off</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-543">D-543</a></td>
+<td>Keep the run's trace as bytes in mapped pages, and decode it at <code>trace</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-544">D-544</a></td>
+<td>Compile every writer's drain at the door</td>
+<td>superseded → <a class="cite" href="log-551.html#d-558">D-558</a></td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-545">D-545</a></td>
+<td>Hold a staged batch in its cell, under a word the loop only tries</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-546">D-546</a></td>
+<td>Stage exact types alone, at no allocation on either writer, and withdraw the peek</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-547">D-547</a></td>
+<td>Read the ignored stop requests off the policy's paths, with no mask</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-548">D-548</a></td>
+<td>Take the wake lock at publication with Julia's own <code>lock</code>, which may yield</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-501.html#d-550">D-550</a></td>
+<td>Apply every condition through one resolved plan, resolved again at each trim evaluation</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-551">D-551</a></td>
+<td>Evaluate trim and linearization at one public scalar, <code>ServiceDual</code>, of eight directions</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-552">D-552</a></td>
+<td>Take a trim problem's integers as <code>Float64</code>, and step its solver in the tolerances' units</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-553">D-553</a></td>
+<td>Hold selectors and read sets as plain data, and read a signal through their resolver</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-554">D-554</a></td>
+<td>Take a controller's <code>saturation</code>, <code>engaged</code> and <code>v</code> as ordinary parameters</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-555">D-555</a></td>
+<td>Resolve the wiring once, by an index of what feeds each face, and read each declaration once</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-556">D-556</a></td>
+<td>Compile every call to one kind of entry, in chunks that no type above them names</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-557">D-557</a></td>
+<td>Restore by comparing two builds, with no fingerprint in the state</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-558">D-558</a></td>
+<td>Stage into typed boxes, in two batches that a writer swaps, with every writer one record</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-559">D-559</a></td>
+<td>Place the log's retained boundaries on a ring of slots, by arithmetic</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-560">D-560</a></td>
+<td>Make a missing <code>init!</code> an arm of <code>ServiceLifecycle</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-561">D-561</a></td>
+<td>Advance to an instant with <code>t_to</code>, and let <code>replay!</code> only open a run</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-562">D-562</a></td>
+<td>Hold the roster's lock while a door opens a run</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-563">D-563</a></td>
+<td>Write a refusal's text where its check fails, and print a group, a model and a run's records compactly</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-564">D-564</a></td>
+<td>Leave the joins their time when an interrupt cuts an <code>unblock!</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-565">D-565</a></td>
+<td>Open a component that a primitive holds in the parameter summary</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-566">D-566</a></td>
+<td>Declare an event's detection policy, and hold its guard to it</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-567">D-567</a></td>
+<td>Report a device hook that fails, and log device failures as they happen</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-568">D-568</a></td>
+<td>Keep the first diagnostic of each kind past a full ring</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-569">D-569</a></td>
+<td>Require every attached device unless its attachment says otherwise</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-570">D-570</a></td>
+<td>Record the departure of a required device as a termination source of its own</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-571">D-571</a></td>
+<td>Leave out of a run a device that an earlier run's task still holds</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-572">D-572</a></td>
+<td>Let the clock alone limit a run, and refuse the step it cannot resolve</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-573">D-573</a></td>
+<td>Compute a paced run in bursts whose length <code>lead</code> sets</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-574">D-574</a></td>
+<td>Forgive pacer debt past 100 ms of wall time</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-575">D-575</a></td>
+<td>Yield every 1 ms of wall time with devices attached, and in every wait</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-576">D-576</a></td>
+<td>Raise the default <code>margin</code> to 4 ms, and make <code>lead</code> the setting to choose</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-577">D-577</a></td>
+<td>Run the loop by steps, and remove the frame</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-578">D-578</a></td>
+<td>Require <code>h_max</code>, and count a run on the base tick alone</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-579">D-579</a></td>
+<td>End a step at <code>t_end</code> and at the instants of <code>land_at</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-580">D-580</a></td>
+<td>Advance by <code>steps</code>, <code>t_plus</code> or <code>t_until</code>, and cut no step</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-581">D-581</a></td>
+<td>Take a checkpoint wherever a run rests, and store no position in it</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-582">D-582</a></td>
+<td>Localize to a fraction of the step or a width in seconds, under a budget per step</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-583">D-583</a></td>
+<td>Report a budget or a floor once per episode</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-584">D-584</a></td>
+<td>Key the trace by the time of the drain, and carry the last drain in a checkpoint</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-585">D-585</a></td>
+<td>Drop the frame from the printed deployment and from the descriptor</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-586">D-586</a></td>
+<td>Ask Windows for a timer of 1 ms while a run lasts</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-587">D-587</a></td>
+<td>Default the step floor to a millionth of the step bound</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-588">D-588</a></td>
+<td>Record the waits whose sleep ended past the deadline</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-589">D-589</a></td>
+<td>Ship Dormand–Prince 5(4) as the second adaptive backend, for offline studies of smooth models</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-590">D-590</a></td>
+<td>Estimate an adaptive run's first step from the model, and bound it by <code>h_max_start</code></td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-591">D-591</a></td>
+<td>Promise nothing past the start of the first step that an instant cuts</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-592">D-592</a></td>
+<td>Leave the task that calls a paced run to the caller, and advise the root task</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-593">D-593</a></td>
+<td>Count the loop's own thread in the thread budget</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-594">D-594</a></td>
+<td>Ship <code>Rodas5P</code>, a Rosenbrock method of order 5(4), as the implicit backend for stiff models</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-595">D-595</a></td>
+<td>Take an implicit method's Jacobian by the seeded pass, in a scratch executor of the stepper's</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-596">D-596</a></td>
+<td>Keep an implicit method's Jacobian across a rejection and never across steps</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-597">D-597</a></td>
+<td>Read a partial that is not finite as zero under an implicit method, and warn once per episode</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-598">D-598</a></td>
+<td>Step a model at a <code>Dual</code> under every method, with partials that are the derivative of its run</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-599">D-599</a></td>
+<td>Warn at the deployment of a pinned output that can hide a dependence from an implicit method</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-551.html#d-600">D-600</a></td>
+<td>Take an implicit method's derivative by the time from the same seeded passes, and let <code>Source</code> walk</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-601.html#d-601">D-601</a></td>
+<td>Gate a PID's integrator input, not its error, on the saturation code</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-601.html#d-602">D-602</a></td>
+<td>Leave the final snapshot's send to the device, whose <code>unblock!</code> never closes what it sends on</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-601.html#d-603">D-603</a></td>
+<td>Let a device on one connection end its own read, after its last send</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-601.html#d-604">D-604</a></td>
+<td>Hand a backend each substep's start once, and let every attempt go from it</td>
+<td>ratified</td>
+</tr>
+<tr>
+<td><a class="cite" href="log-601.html#d-605">D-605</a></td>
+<td>Leave a singular slope to <code>nansafe_mode</code> and to a smooth model, and repair no Jacobian</td>
+<td>ratified</td>
+</tr>
+</tbody>
+</table>
+</article>
+<nav class="steps" aria-label="Neighbouring pages"><span></span><a href="log-001.html"><small>Next</small>Log, D-001 to D-050</a></nav>
+</main>
+<div id="pop" role="dialog" aria-label="Definition" tabindex="-1" hidden></div>
+</body></html>

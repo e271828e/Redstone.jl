@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Log, D-601 to D-605 · Redstone.jl design</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="pages.css">
+<script src="popups.js" defer></script><script src="pages.js" defer></script>
+</head><body>
+<header>
+<button type="button" id="menu" aria-expanded="false" aria-controls="side">Menu</button>
+<nav aria-label="Sources"><a href="index.html">Design</a><a href="log.html" aria-current="true">Log</a><a href="../index.html">Docs</a></nav>
+<input type="search" id="query" placeholder="Search, or type 13.4 or D-577" aria-label="Search the design document and the log" autocomplete="off" spellcheck="false">
+</header>
+<div id="results" role="region" aria-label="Search results" hidden></div>
+<nav id="side" aria-label="Pages"><ul><li><a href="log.html">Index</a></li><li><a href="log-001.html">D-001 to D-050</a></li><li><a href="log-051.html">D-051 to D-100</a></li><li><a href="log-101.html">D-101 to D-150</a></li><li><a href="log-151.html">D-151 to D-200</a></li><li><a href="log-201.html">D-201 to D-250</a></li><li><a href="log-251.html">D-251 to D-300</a></li><li><a href="log-301.html">D-301 to D-350</a></li><li><a href="log-351.html">D-361 to D-400</a></li><li><a href="log-401.html">D-401 to D-450</a></li><li><a href="log-451.html">D-451 to D-500</a></li><li><a href="log-501.html">D-501 to D-550</a></li><li><a href="log-551.html">D-551 to D-600</a></li><li><a href="log-601.html" aria-current="page">D-601 to D-605</a><ul><li class="l3"><a href="#d-601">D-601 — Gate a PID's integrator input, not its error, on the saturation code</a></li><li class="l3"><a href="#d-602">D-602 — Leave the final snapshot's send to the device, whose <code>unblock!</code> never closes what it sends on</a></li><li class="l3"><a href="#d-603">D-603 — Let a device on one connection end its own read, after its last send</a></li><li class="l3"><a href="#d-604">D-604 — Hand a backend each substep's start once, and let every attempt go from it</a></li><li class="l3"><a href="#d-605">D-605 — Leave a singular slope to <code>nansafe_mode</code> and to a smooth model, and repair no Jacobian</a></li></ul></li></ul></nav>
+<main>
+<article>
+<h1>Log, D-601 to D-605</h1>
+<h2 id="d-601">D-601 — Gate a PID's integrator input, not its error, on the saturation code<a class="self" href="#d-601" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> In a limited channel <code>PID</code> and <code>DiscretePID</code> compare the code with the sign of <code>Ki (r - y)</code>, the integrator's input, as the trackers do with <code>K_int (z_ref - z)</code>. The code therefore blocks the same side of <code>u</code> under a gain of either sign. Amends <a class="cite" href="log-551.html#d-554">D-554</a>.</p>
+<p><strong>Sections.</strong> <a class="cite" href="13.html#s13-7">§13.7</a></p>
+<p><strong>Rationale.</strong> A code of <code>1</code> says that a larger <code>u</code> has no more effect, so the gate must stop what would raise the integral term. Under a negative <code>Ki</code> that is a negative error. The first form compared the code with the sign of the error, so it stopped the error that recovers and passed the one that winds up. The trackers never had the fault, since their gain is inside the gated term.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Superseded position — the gate on the error's sign, and a user who negates the code under a negative <code>Ki</code>:</em> the code then means one thing in a tracker and another in a PID, and a wire left as it is winds up without a sign.</li>
+</ul>
+<h2 id="d-602">D-602 — Leave the final snapshot's send to the device, whose <code>unblock!</code> never closes what it sends on<a class="self" href="#d-602" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> <code>unblock!</code> interrupts a device's own blocking read and never closes a resource its loop sends on. The bundled rulings:</p>
+<ul>
+<li>A device that only sends defines no <code>unblock!</code>, since the stop wakes its wait.</li>
+<li>A device that does both reads and sends on separate resources.</li>
+<li>The tail's order stands.</li>
+</ul>
+<p>Amends <a class="cite" href="log-001.html#d-030">D-030</a>.</p>
+<p><strong>Sections.</strong> <a class="cite" href="12.html#s12-4">§12.4</a>, <a class="cite" href="A.html#sA">Appendix A</a></p>
+<p><strong>Rationale.</strong> The tail wakes the devices and calls each <code>unblock!</code> at once. A sender that closed its socket there lost the final snapshot in 20 runs of 20, on one thread and on four, with a message of 8 bytes. It lost none with the default hook. The raise counts as shutdown under <a class="cite" href="log-401.html#d-402">D-402</a>, so nothing reported the loss. The spec said that publishing first guarantees the flush, which such a device broke. The framework cannot tell a loop that is sending from one blocked in a read, and the author can. A send that hangs is bounded by the join's cap.</p>
+<p>Annotation (2026-12-30): amended by <a class="cite" href="log-601.html#d-603">D-603</a>. A device on one connection needs no separate resource. Its loop closes the connection after its last send.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>A grace period between the wake and the <code>unblock!</code>s:</em> every run with a device blocked in a read pays the whole of it, and a send longer than it is still cut.</li>
+</ul>
+<h2 id="d-603">D-603 — Let a device on one connection end its own read, after its last send<a class="self" href="#d-603" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> A device that reads and sends on one connection defines no <code>unblock!</code>, and its loop ends the read after its last send. The bundled rulings:</p>
+<ul>
+<li>The loop closes the connection, which ends the blocked read, and waits for the reader.</li>
+<li>A read that times out and checks <code>running</code> serves as well, with no close.</li>
+<li>Separate resources stay the form in which <code>unblock!</code> ends the read.</li>
+</ul>
+<p>Amends <a class="cite" href="log-601.html#d-602">D-602</a>.</p>
+<p><strong>Sections.</strong> <a class="cite" href="11.html#s11-6">§11.6</a>, <a class="cite" href="A.html#sA">Appendix A</a></p>
+<p><strong>Rationale.</strong> <a class="cite" href="log-601.html#d-602">D-602</a> asked every device that reads and sends for separate resources. A WebSocket has one connection. Its loop blocks in <code>wait_next_snapshot</code>, which the stop wakes, so it needs no hook to send the final snapshot and can close the connection after it. Only the loop knows when that send is over. Each form was run 160 times, on one thread and on four, with messages of 8 bytes and of 5 MB, against a peer that talks and one that is silent. With an <code>unblock!</code> that closes the connection, every run lost the final snapshot, with no report. With the loop's own close, and with reads that time out, no run lost it and no reader was left. A raise that leaves the body is a crash there, since <a class="cite" href="log-401.html#d-402">D-402</a> covers only a device that defines <code>unblock!</code>. So the reader catches it.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>Superseded position — separate resources for every device that reads and sends:</em> a device on a WebSocket could not follow it, though it can keep the rule behind it.</li>
+<li><em>Reads that time out as the only form:</em> a read of a Julia socket takes no timeout, so the author would have to poll it.</li>
+<li><em>An <code>unblock!</code> that closes the reading half alone:</em> Julia's sockets can close the writing half and not the reading one.</li>
+</ul>
+<h2 id="d-604">D-604 — Hand a backend each substep's start once, and let every attempt go from it<a class="self" href="#d-604" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> The <code>Model</code> evaluates the start of each substep and hands it to the backend by a call of its own, <code>open_substep!(stepper, model)</code>, and the attempts go from it. The bundled rulings:</p>
+<ul>
+<li>The backend keeps the start's state and derivative from the executor's buffers. The call has no default.</li>
+<li><code>start!(stepper, model, reach, h_limit)</code> and <code>attempt!(stepper, model, h, n_attempts)</code> go from the start the backend kept. <code>attempt!</code> takes the count of the substep's attempts, its own included.</li>
+<li>A retry does not evaluate the start again, nor does the first attempt after a starting estimate.</li>
+<li>Whether the table is fresh is known to the step loop alone.</li>
+<li>The seam stays internal. In the three calls a backend uses the <code>Model</code> for the state and derivative buffers, the clock and its evaluation alone, and nothing checks it.</li>
+<li>A backend evaluates by <code>evaluate_jacobian!(jacobian, model)</code> in <code>open_substep!</code>, and by <code>evaluate!</code> in the other two.</li>
+<li>The framework reads as zero the partials that are not finite, in <code>evaluate_jacobian!</code>, and reports them.</li>
+</ul>
+<p>Amends <a class="cite" href="log-401.html#d-447">D-447</a>, <a class="cite" href="log-451.html#d-452">D-452</a>, <a class="cite" href="log-451.html#d-461">D-461</a>, <a class="cite" href="log-501.html#d-534">D-534</a>, <a class="cite" href="log-551.html#d-590">D-590</a>, <a class="cite" href="log-551.html#d-595">D-595</a>, <a class="cite" href="log-551.html#d-596">D-596</a> and <a class="cite" href="log-551.html#d-597">D-597</a>.</p>
+<p><strong>Sections.</strong> <a class="cite" href="9.html#s9-4">§9.4</a>, <a class="cite" href="10.html#s10-2">§10.2</a>, <a class="cite" href="10.html#s10-3">§10.3</a>, <a class="cite" href="13.html#s13-4">§13.4</a>, <a class="cite" href="B.html#sB">Appendix B</a>, <a class="cite" href="D.html#sD">Appendix D</a></p>
+<p><strong>Rationale.</strong> A substep has one start and several attempts, and the seam had a call for the attempt alone. So each attempt evaluated the start again, and <code>Rodas5P</code> read the ordinal in the cursor to tell the first attempt, which takes the Jacobian.</p>
+<p>Whether the table was fresh stood in a field of the <code>Model</code>, which the first evaluation used up. The permission held at the start alone. A backend whose first evaluation stood elsewhere would have read the signals of another state without an error. None did, and no rule said so. Now no backend evaluates the start, so nothing is left to misuse.</p>
+<p>The results are the old seam's to the bit under the five methods, on 48 runs of six models and on logged runs with drains, ticks, <code>land_at</code> cuts and <code>t*</code> boundaries (<code>design/increments/20261230_stepper_seam/</code>). The evaluations of the adaptive methods fall by 0 to 3.7%, one to a rejection and one at a run's first step. That is a consequence of the shape and not its reason.</p>
+<p><a class="cite" href="log-451.html#d-461">D-461</a> weighed the kept first stage and rejected it, and this entry reverses that. It gave four grounds. A backend could not tell a retry, and a stage left by a floor's acceptance could go stale. <code>open_substep!</code> answers both, since it writes the start at every substep. The seam would need one more call, which it now has for other reasons. The cursor would number a retry's stages differently, and it does not, since the <code>Model</code> sets it to stage 1 before each attempt. The saving is as small as it was.</p>
+<p>On a run's first step the Jacobian now comes before the estimate's probe. Where both would throw, the Jacobian's throw is the one reported. The warning of a partial read as zero outlives a throw at the probe, which it may explain.</p>
+<p>That warning is the framework's. The fault is the model's, and so are the cures it names. The policy is that of any implicit method (<a class="cite" href="log-551.html#d-597">D-597</a>), and the other warnings of a step that are told once per episode are the framework's too. A backend that filed it wrote the cursor and read the <code>Model</code>'s episodes, its step count and its diagnostic cell, and no backend had another use for them.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em><code>attempt!(stepper, model, h)</code>, with the start evaluated by the <code>Model</code> and no call to open the substep:</em> the ordinal still decides when the Jacobian is taken.</li>
+<li><em>The executor in place of the <code>Model</code> in the three calls:</em> it was built and measured. It keeps a backend from its owner's deployment and position, which matters only to a backend from outside, and the seam is internal. The partials read as zero could then not be reported in the call, so <code>open_substep!</code> returned them for the <code>Model</code> to report. The executor is an immutable struct of 272 bytes, copied at each call that is not inlined, which made a step of the smallest models about a tenth slower. A mutable struct with constant fields took that away and served nothing else.</li>
+<li><em>The <code>Model</code> takes the Jacobian before it opens the substep:</em> it ties the seam to one way of computing it, and takes one at a start whose derivative is not finite.</li>
+<li><em>Superseded position — the backend zeroes and reports the partials itself:</em> its contract then had to admit the <code>Model</code>'s diagnostics, and to ask for a phase of its own and for the report before the call returns.</li>
+<li><em>The freshness kept on the executor:</em> it would read as a standing property of the table, which it is not.</li>
+</ul>
+<h2 id="d-605">D-605 — Leave a singular slope to <code>nansafe_mode</code> and to a smooth model, and repair no Jacobian<a class="self" href="#d-605" aria-label="Address of this heading">#</a></h2>
+<p><strong>Status.</strong> ratified</p>
+<p><strong>Position.</strong> The framework adds no numerical treatment of a singular slope under an implicit method beyond reading as zero what is not finite. The bundled rulings:</p>
+<ul>
+<li>No second evaluation repairs a row that one partial spoils. ForwardDiff's preference <code>nansafe_mode</code> is the cure, and a smooth function is the other.</li>
+<li><code>NonfinitePartial</code>'s message names the preference only where it is off.</li>
+<li>Near a singular slope nothing guards the step. The docstring names the forces that suffer and the smooth forms that cure them.</li>
+</ul>
+<p>Amends <a class="cite" href="log-551.html#d-597">D-597</a>.</p>
+<p><strong>Sections.</strong> <a class="cite" href="10.html#s10-2">§10.2</a></p>
+<p><strong>Rationale.</strong> The two faults differ. At the point itself a spoiled row costs steps and no accuracy. Near it a step costs accuracy and no sign is given.</p>
+<p>At the point, <code>nansafe_mode</code> is exact and no heuristic. Since ForwardDiff 1.2.2 it keeps a partial of zero at zero, one partial at a time, and since 1.5.0 in <code>fma</code> and <code>muladd</code> too, which is the version the package asks for. A lag of <code>1e-4</code> s behind the airspeed of a parked body, kicked every 10 ms, took 1,379,587 evaluations of the flow at <code>1e-6</code>, 29,974 under the preference, and 89,506 with <code>BS3</code>. An angle of attack, an empty tank and the relative speed of two bodies both at 10 m/s gave the same counts. It costs 31% of a Jacobian on a dense model of 13 states and 3 to 4% on a small one and on a chain of 40. A whole run of <code>Rodas5P</code> took 1 to 5% longer on these three models, all of them cheap to evaluate. <code>linearize</code> and <code>BS3</code> showed no cost (<code>design/increments/20261228_implicit_fable/studies/singular_slopes/cost.txt</code>).</p>
+<p>Julia reads the preference only in a project that names ForwardDiff, and says nothing where it ignores it. A user who named Redstone alone would have followed the old message in vain. The docstring therefore gives the lines that work.</p>
+<p>Near the point the fault is wider than <a class="cite" href="log-551.html#d-597">D-597</a> states. A braked body was released and pushed by a tick with a speed between <code>1e-4</code> and <code>1e-16</code>. Under a force of <code>-0.1·atan(w, u)</code>, 20 of 25 such runs passed 10 tolerances at <code>1e-3</code>, from <code>3e-7</code> down, and 14 at <code>1e-6</code>. The error reached <code>7e-3</code> at both. A tyre's side force and Coulomb friction fail too, by up to <code>7e-5</code> and <code>3e-3</code>. <code>BS3</code> held every one of these within a tolerance. Forces that vanish with the speed never failed, in three models at a start and two in mid-run. Smoothing at <code>1e-3</code> m/s cured the tyre and the friction. A reading of the cause, seen in one step measured: the Jacobian ties <code>w</code> to <code>u</code>, along which the angle is constant, so every stage agrees with it and the two solutions of the error test share the fault.</p>
+<p>The probes are in <code>design/increments/20261228_implicit_fable/studies/singular_slopes/</code>. A cure for the second fault is open in <code>pending.md</code>.</p>
+<p><strong>Rejected.</strong></p>
+<ul>
+<li><em>A second seeded pass a tiny distance away:</em> it needs a cutoff and unequal shifts, and it throws from <code>sqrt(-x)</code> at rest. It cannot part two equal states that are not zero. Under the preference nothing is left for it to cure.</li>
+<li><em>The rule put on the framework's own tag, by methods of ForwardDiff's internals:</em> two methods cured <code>atan</code>, <code>sqrt</code> and <code>acos</code>, and missed the norm of a static vector and a power. The rest would take more methods on internals.</li>
+<li><em>The rule turned on for every <code>Dual</code>, by a method of the same internals:</em> it changes ForwardDiff for all other code in the session.</li>
+<li><em>A notice when a <code>Model</code> is constructed under <code>Rodas5P</code> without the preference:</em> most models never meet such a point, and the warning comes where one does.</li>
+<li><em>A warning where the Jacobian collapses over a step:</em> with thresholds set beforehand it caught all 30 faulty runs and flagged 22 good ones, at an orifice and at a vane with a lag.</li>
+</ul>
+</article>
+<nav class="steps" aria-label="Neighbouring pages"><a href="log-551.html"><small>Previous</small>Log, D-551 to D-600</a><span></span></nav>
+</main>
+<div id="pop" role="dialog" aria-label="Definition" tabindex="-1" hidden></div>
+</body></html>

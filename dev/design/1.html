@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1. Introduction · Redstone.jl design</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="pages.css">
+<script src="popups.js" defer></script><script src="pages.js" defer></script>
+</head><body>
+<header>
+<button type="button" id="menu" aria-expanded="false" aria-controls="side">Menu</button>
+<nav aria-label="Sources"><a href="index.html" aria-current="true">Design</a><a href="log.html">Log</a><a href="../index.html">Docs</a></nav>
+<input type="search" id="query" placeholder="Search, or type 13.4 or D-577" aria-label="Search the design document and the log" autocomplete="off" spellcheck="false">
+</header>
+<div id="results" role="region" aria-label="Search results" hidden></div>
+<nav id="side" aria-label="Pages"><ul><li><a href="index.html">Contents</a></li><li class="part"><a href="index.html#part-i--foundations">Part I — Foundations</a></li><li><a href="1.html" aria-current="page">1. Introduction</a><ul><li class="l4"><a href="#purpose">Purpose</a></li><li class="l4"><a href="#capabilities">Capabilities</a></li><li class="l4"><a href="#design-criteria">Design criteria</a></li><li class="l4"><a href="#origins">Origins</a></li><li class="l4"><a href="#scope-of-this-document">Scope of this document</a></li></ul></li><li><a href="2.html">2. Formalism</a></li><li><a href="3.html">3. Component taxonomy</a></li><li><a href="4.html">4. Ports and signals</a></li><li><a href="5.html">5. Evaluation order and feedthrough</a></li><li><a href="6.html">6. Composition: connections, aggregation and hierarchy</a></li><li><a href="7.html">7. State and data representation</a></li><li class="part"><a href="index.html#part-ii--authoring-and-build">Part II — Authoring and build</a></li><li><a href="8.html">8. The declaration layer: components and assemblies</a></li><li><a href="9.html">9. The build pipeline</a></li><li class="part"><a href="index.html#part-iii--execution">Part III — Execution</a></li><li><a href="10.html">10. Time and execution</a></li><li><a href="11.html">11. Runtime periphery: the data plane</a></li><li><a href="12.html">12. Runtime periphery: lifecycle and orchestration</a></li><li class="part"><a href="index.html#part-iv--failure-and-services">Part IV — Failure and services</a></li><li><a href="13.html">13. Error discipline</a></li><li><a href="14.html">14. Stopped-sim services</a></li><li class="part"><a href="index.html#appendices">Appendices</a></li><li><a href="A.html">Appendix A. Taught contracts: the author-facing index</a></li><li><a href="B.html">Appendix B. API synopsis: the entry points</a></li><li><a href="C.html">Appendix C. The diagnostic kind set</a></li><li><a href="D.html">Appendix D. Glossary</a></li></ul></nav>
+<main>
+<article>
+<h1 id="s1">1. Introduction<a class="self" href="#s1" aria-label="Address of this heading">#</a></h1>
+<h3 id="purpose">Purpose<a class="self" href="#purpose" aria-label="Address of this heading">#</a></h3>
+<p>Redstone is a framework for modeling and simulating hierarchical <a class="term" href="D.html#g-hybrid-causal-system">hybrid causal systems</a> (models that mix continuous dynamics, periodic discrete dynamics and events, exchanging values through directed ports). Its home domain is aircraft guidance, navigation and control: vehicle dynamics, sensors and avionics, simulated offline or interactively in real time. The formalism itself is domain-neutral.</p>
+<h3 id="capabilities">Capabilities<a class="self" href="#capabilities" aria-label="Address of this heading">#</a></h3>
+<p>An author writes a tree of <a class="term" href="D.html#g-component">components</a> (the units of modeling) in plain Julia. The build checks the tree. A simulation runs a <a class="term" href="D.html#g-model"><code>Model</code></a> (the tree compiled at one scalar type, ready to step) (<a class="cite" href="9.html#s9">§9</a>). The framework provides these capabilities.</p>
+<ul>
+<li>Continuous dynamics with algebraic outputs, integrated by a fixed-step or an adaptive method, an implicit one for stiff models among them, with events either located by root-finding or checked at step boundaries (<a class="cite" href="2.html#s2">§2</a>, <a class="cite" href="10.html#s10">§10</a>).</li>
+<li>Multi-rate periodic discrete dynamics at declared sample times, held zero-order between ticks (<a class="cite" href="3.html#s3-2">§3.2</a>, <a class="cite" href="6.html#s6-3">§6.3</a>).</li>
+<li>A build that derives the execution order from declared feedthrough and rejects algebraic loops by naming the cycle (<a class="cite" href="5.html#s5">§5</a>, <a class="cite" href="9.html#s9">§9</a>).</li>
+<li>A runtime <a class="term" href="D.html#g-periphery">periphery</a> (the devices, GUI and scripts that exchange data with a running simulation) that writes by staging and reads by snapshot (<a class="cite" href="11.html#s11">§11</a>, <a class="cite" href="12.html#s12">§12</a>).</li>
+<li>An input trace that replays any run bit-identically (<a class="cite" href="11.html#s11-5">§11.5</a>).</li>
+<li><a class="term" href="D.html#g-stopped-sim">Stopped-sim</a> services for initialization, trim and linearization, with exact automatic-differentiation Jacobians (<a class="cite" href="14.html#s14">§14</a>).</li>
+</ul>
+<h3 id="design-criteria">Design criteria<a class="self" href="#design-criteria" aria-label="Address of this heading">#</a></h3>
+<p>The design answers to five criteria. It weighs each <a class="term" href="D.html#g-guarded-addition">guarded addition</a> (a capability it admits but does not build) against them.</p>
+<ul>
+<li>Zero-allocation stepping and type stability. The continuous hot path allocates nothing, and CI asserts it (<a class="cite" href="9.html#s9-8">§9.8</a>, <a class="cite" href="9.html#s9-7">§9.7</a>).</li>
+<li>Real-time interactive operation. A simulation runs paced against the wall clock, with devices and a GUI attached (<a class="cite" href="10.html#s10-7">§10.7</a>, <a class="cite" href="11.html#s11">§11</a>).</li>
+<li>Live introspection. Every published <a class="term" href="D.html#g-signal">signal</a> (the value a cell holds) can be inspected by path, during a run and after it (<a class="cite" href="11.html#s11-2">§11.2</a>).</li>
+<li>Compositional flexibility. Components compose hierarchically, and a component substitutes for another behind the same declared contract (<a class="cite" href="6.html#s6">§6</a>, <a class="cite" href="8.html#s8">§8</a>).</li>
+<li>Rigor and error locality. Structure is declared and checked at build time, so a mistake fails where it was made, with a diagnostic naming it (<a class="cite" href="8.html#s8-4">§8.4</a>, <a class="cite" href="13.html#s13">§13</a>). Components are plain Julia with no macro DSL (domain-specific language), so debugging, tooling and comprehension work on the language's own terms (<a class="cite" href="8.html#s8-1">§8.1</a>).</li>
+</ul>
+<h3 id="origins">Origins<a class="self" href="#origins" aria-label="Address of this heading">#</a></h3>
+<p>Redstone began as a replacement for <code>FlightCore</code>, the simulation core of the Flight.jl package. Flight.jl also holds <code>FlightPhysics</code>, its physics library, and <code>FlightApps</code>, its applications. The early design read those two packages as its requirements. Every capability they demonstrated had to survive, and none of their interfaces had to. Older entries in the decision log (<code>log.md</code>) reason against <code>FlightCore</code> and cite that code. The case studies that tested the design against that code live in <code>companions/flight_case_studies.md</code>. Redstone itself does not depend on Flight.jl.</p>
+<h3 id="scope-of-this-document">Scope of this document<a class="self" href="#scope-of-this-document" aria-label="Address of this heading">#</a></h3>
+<p>This document explains the design of the framework to a human reader, in the present tense. It covers the concepts, what the framework promises, and above all the mechanisms that no single place in the code shows. Signatures, lists of fields and the exact conditions of a refusal stay with the code, in docstrings and comments. Part I gives the formalism and the component model. Part II covers authoring and the build, Part III execution and the runtime periphery, and Part IV failure handling and the stopped-sim services. The appendices index the author-facing contracts, the API, the diagnostic kinds and the vocabulary.</p>
+<p>A bold sentence that cites a <code>D-nnn</code> is a <a class="term" href="D.html#g-ruling">ruling</a>, a decision that the code must honour. <code>log.md</code> is the home of the rulings, with the alternatives considered and the reasons they were rejected. This document states the rulings that its explanations need. Everything else in it is explanation, and follows the code. Entry numbers are stable and never reused, so a citation here always names the same entry there.</p>
+<p><code>pending.md</code> records where the code does not yet honour a ruling, the work ahead and the questions left open. The explainers in <code>companions/</code> go deeper into single topics. Where one of them disagrees with this document, this document is right.</p>
+<hr />
+</article>
+<nav class="steps" aria-label="Neighbouring pages"><a href="index.html"><small>Previous</small>Redstone.jl: Design Description</a><a href="2.html"><small>Next</small>2. Formalism</a></nav>
+</main>
+<div id="pop" role="dialog" aria-label="Definition" tabindex="-1" hidden></div>
+</body></html>
