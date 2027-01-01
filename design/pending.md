@@ -11,6 +11,12 @@ The bullets stand in working order, the first one next. The first release is an 
 and the items after it are ordered too. Where an item changes a ruling or what the design document
 explains, those edits are part of the item.
 
+- **The design document, rewritten for a human reader.** The spec became the
+  design document on 2027-01-01, and its sections are rewritten one at a time,
+  each with a list of what went where. Stage reached: §13.4 is rewritten, and
+  the web version is live and replaces the published PDF. §13.5 is next. The
+  state, the rulings and the steps left are in
+  `design/increments/20270101_design_document/notes_design_document.md`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
@@ -107,11 +113,6 @@ for. Nothing else prevents any of them before the first release, but each
 is low priority, additive, and lands without breaking user code, and each
 may benefit from user feedback first.
 
-- **The design document, rewritten for a human reader.** The spec became the design document on
-  2027-01-01, and §13.4 is the first section rewritten. The web version is live and
-  replaces the published PDF. Next are the other sections one at a time. The user has not placed it in
-  the work order. The state, the rulings and the steps left are in
-  `design/increments/20270101_design_document/notes_design_document.md`.
 - **Diagnostic records allocate** (§11.8, D-317). A report copies its
   writer's ring, so a diagnostic reported at every step allocates a record a
   step. The budgets and the floor no longer do so, since they report once per
