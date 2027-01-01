@@ -1,0 +1,106 @@
+# The design document: from spec to explanation
+
+The spec became the design document on 2027-01-01, by the user's rulings below. This file is the
+handover of the session that did it, and it holds what is left. The rules themselves are in
+`design/rules/design_rules.md`, and this file does not repeat them.
+
+## Read first, in this order
+
+1. `AGENTS.md`, then `design/rules/design_rules.md`, whole.
+2. §13.4 of `design/design.md`, the one section rewritten so far and the model for the rest.
+3. `what_went_where_13_4.md` beside this file, the list that a rewrite comes with.
+4. The two pages that the user read, private to them:
+   the draft of §13.4 with its definitions in pop-ups,
+   <https://claude.ai/artifact/UrMNzJFWmtEiRbgnZbF19W>, and the proposal that they approved,
+   <https://claude.ai/artifact/9RnrQaxyAg52KnwrX5DTRk>.
+
+## What landed
+
+In this repository, pushed on 2027-01-01 after the gate passed in its three runs on `4fb51159`. CI passed
+on it too, in all eight jobs, with the docs site and the PDF:
+
+- `8fb6d6cc`, the rename;
+- `67fd8fdd`, the role and the rules;
+- `4fb51159`, the new §13.4, its glossary entries, the check of source links in `check_refs.jl`, the
+  source links of the PDF, and the annotation on D-502.
+
+In `RedstoneInspector.jl`, `c33b10b`, the same rename and role. It is committed on master and not
+pushed. A push would also publish `53fb889` and `202a0e6`, which are another session's.
+
+## What the user ruled
+
+- The main reader of the document is a human. The user turns to it for "a human-readable explanation
+  of a feature or mechanism that cannot easily be checked by looking at a single location in the code".
+- The rule for disagreements between ruling, document, log and code (`design_rules.md`, "Authority").
+- Of the trial on §13.4: "The experiment has been a success", the new text "much more readable and
+  helpful than the old version".
+- Glosses go, and links to the glossary take their place. Of the pop-ups: "awesome".
+- The web version replaces the PDF as the hosted form, and the README links to it. The user wants
+  "to keep the possibility of generating the standalone PDFs as today, even if it's only on demand,
+  not as a commit hook".
+- The names, the log's Sections field and the same change in the inspector, as recommended.
+
+They rejected nothing. The name first agreed, `description.md`, fell to the clash with *descriptor*.
+
+## What is left, in order
+
+1. **The web version.** Agreed in outline, and its details are still to be proposed to the user before
+   anything is built. The outline agreed is our own pages, made by pandoc and served from the docs
+   site, so that one deployment carries both. It needs:
+   - one page per chapter, and the log in groups of entries, since the two sources are about 3 MB;
+   - the glossary's definitions in pop-ups, as on the user's page, and source links to GitHub;
+   - a search over all the pages, for which a static index such as Pagefind was in mind, untested;
+   - one command that builds the same pages locally;
+   - `design/log.md` in the triggers of `Documenter.yml`, which only name `design/design.md` today,
+     and pandoc on that runner.
+   `page/build.py` is the generator of the user's page, a starting point and not a design. Its script
+   holds the pop-ups, which were tested at two widths in Chrome and never on a phone.
+2. **Once the pages are live**, the README points to them, and `DesignPDF.yml` and the `design-pdf`
+   release go. The Makefile stays. Deleting the release is a step outside the repository, so the user
+   is asked first. Until then CI publishes the PDF under its old name, `spec-log.pdf`, on purpose,
+   because the README links to that address. An on-demand build can break unseen, so the user was
+   told that it would be run before each release. No rule says so yet.
+3. **The other sections, one at a time**, each with its list. The user reads each one. The suggestion
+   made to them, and not ruled, was to go on with the rest of §13 and Appendix C. Parts II to IV are
+   about 131,000 words, and Part I about 21,000, which already suits its reader.
+4. **The mechanism companions.** Whether walkthroughs such as `step_walkthrough.md` move into the
+   document was raised and left for after the trial. The user has not ruled.
+5. **The inspector** gets the same web version, if the user wants it, once this one works.
+
+## Decisions taken without the user
+
+- 16 glossary entries took a new first sentence with §13.4, under the rule on glossary entries.
+- `descriptor.json` still says "spec §13.9", since the inspector holds a copy. It changes with the next
+  change of format.
+- `roadmap_variable_step.md` and `roadmap_frame_removal.md` keep the old name, as finished records.
+- `design/tools/gloss_table.md` stays, with a note that only unrewritten sections still need it. It can
+  go with the last gloss.
+- The word "normative" stays in a few sections where it marks a promise, until each is rewritten.
+
+## Traps
+
+- `linkify.jl` rewrites files. Run it in a worktree while another session edits `design/`.
+- A script that replaces "the spec" across lines must keep the line break. The first one did not.
+- An old log entry or annotation may say that a section states something which its rewrite removes, as
+  D-502 did of §13.4. Grep the log for the section's number before a rewrite lands.
+- The Positions of D-223, D-441 and D-561 are out of date, and only their annotations say so.
+- A screenshot by headless Chrome of a page scrolled by script comes out blank.
+
+## Not tested
+
+- The inspector's whole gate. Its docs check, type check, unit tests, build and the browser tests of
+  the help page passed. The package's suite, the other browser tests and the live check did not run.
+- The pop-ups on a real phone, and the PDFs beyond that they build and that their source links lead to
+  GitHub.
+
+## Around this work
+
+- The user approved the removal of this repository's post-commit hook, and it is gone. The inspector has
+  the same hook, left in place since it was not discussed. It now runs on a commit to the log alone. The
+  user was told and has not said what to do with it.
+- The user was asked nothing else that is still open.
+- Sessions that were open during the rename may have read the old rules. Nothing was promised to them.
+- This file and its bullet in `pending.md` are committed after the push and not pushed. The user's
+  clearance covered the three commits above.
+- No agent, process, branch or worktree of this work is left. `tutorial_baseline` under
+  `../Redstone.jl-worktrees/` is the tutorial's.
