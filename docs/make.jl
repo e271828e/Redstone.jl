@@ -9,7 +9,7 @@ cp(joinpath(@__DIR__, "..", "src", "descriptor.json"), joinpath(@__DIR__, "src",
    force = true)
 
 # The glossary page is generated from the design document's Appendix D.
-include("glossary.jl")
+include("design.jl")
 write_glossary(joinpath(@__DIR__, "..", "design", "design.md"),
                joinpath(@__DIR__, "src", "glossary.md"))
 
@@ -63,5 +63,8 @@ makedocs(;
         size_threshold_ignore = ["api.md", "glossary.md"],
     ),
 )
+
+# The design document and the log are served beside the site's own pages.
+whole_site && write_design(joinpath(@__DIR__, "build", "design"))
 
 whole_site && deploydocs(; repo = "github.com/e271828e/Redstone.jl.git")

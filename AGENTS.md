@@ -80,6 +80,11 @@ never a restatement.
   prototype takes the light path of `design/rules/increment_rules.md`.
 - Reports and the increments' records stay untouched until the first
   release, except for path sweeps.
+- `docs/design.jl` generates the web pages of the design document and the log,
+  which the docs site serves under `design/`. On every push that touches
+  either, CI builds them with the site. `julia --project=docs docs/design.jl`
+  builds them alone, and they open from disk. The build fails on a link with no
+  target and on a page that does not carry the text of its source.
 - `make -C design/tools/pdf` builds the PDFs on demand. On every push that
   touches the design document or the log, CI builds the combined one and
   publishes it as `spec-log.pdf` to the `design-pdf` release

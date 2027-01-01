@@ -7,10 +7,12 @@ LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 Redstone = "653472ee-a41b-4fb0-9ffa-a5db0d34d125"
 RedstoneExamples = "28cf5f55-110a-4578-bc3c-cf560fa74dd0"
 StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
+pandoc_jll = "c5432543-76ad-5c9d-82bf-db097047a5e2"
 
 [compat]
 CairoMakie = "0.15"
 ControlSystemsBase = "1"
 Documenter = "1"
 StaticArrays = "1"
+pandoc_jll = "3.15"
 julia = "1.13"

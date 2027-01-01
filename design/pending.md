@@ -104,8 +104,8 @@ is low priority, additive, and lands without breaking user code, and each
 may benefit from user feedback first.
 
 - **The design document, rewritten for a human reader.** The spec became the design document on
-  2027-01-01, and §13.4 is the first section rewritten. Next are the web version, whose details are to be
-  proposed to the user first, and then the other sections one at a time. The user has not placed it in
+  2027-01-01, and §13.4 is the first section rewritten. The web version is built and not yet live. Next
+  are the README's links to it, the end of the published PDF, and then the other sections one at a time. The user has not placed it in
   the work order. The state, the rulings and the steps left are in
   `design/increments/20270101_design_document/notes_design_document.md`.
 - **Diagnostic records allocate** (§11.8, D-317). A report copies its

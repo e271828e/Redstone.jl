@@ -44,17 +44,20 @@ They rejected nothing. The name first agreed, `description.md`, fell to the clas
 
 ## What is left, in order
 
-1. **The web version.** Agreed in outline, and its details are still to be proposed to the user before
-   anything is built. The outline agreed is our own pages, made by pandoc and served from the docs
-   site, so that one deployment carries both. It needs:
-   - one page per chapter, and the log in groups of entries, since the two sources are about 3 MB;
-   - the glossary's definitions in pop-ups, as on the user's page, and source links to GitHub;
-   - a search over all the pages, for which a static index such as Pagefind was in mind, untested;
-   - one command that builds the same pages locally;
-   - `design/log.md` in the triggers of `Documenter.yml`, which only name `design/design.md` today,
-     and pandoc on that runner.
-   `page/build.py` is the generator of the user's page, a starting point and not a design. Its script
-   holds the pop-ups, which were tested at two widths in Chrome and never on a phone.
+1. **The web version.** The user approved its details on 2027-01-01, and it is built. `docs/design.jl`
+   generates it, with its style and its script in `docs/design/`, and `docs/make.jl` deploys it under
+   `design/`. What was settled:
+   - a page per chapter and appendix and a page per 50 log entries, with the Parts' introductions on
+     the contents page, and short addresses built from the numbers, as in `13.html#s13-4`;
+   - a search of our own in place of Pagefind. Pagefind ranks whole pages, and a search for §13.4 did
+     not show it among the first results. Over one record per heading, entry and term it does, but it
+     seems to ignore the `!` of `step!`, and it needs Node and a web server. Ours finds letters, not
+     word forms, and loads 900 kB at the first search;
+   - a citation shows a title alone, and "superseded" where that applies. It does not show the
+     Position, since some are out of date and only their annotations say so.
+
+   The user tried the pages on their phone, packed in one file, and found that all of it works. Left: the
+   run of CI after the push.
 2. **Once the pages are live**, the README points to them, and `DesignPDF.yml` and the `design-pdf`
    release go. The Makefile stays. Deleting the release is a step outside the repository, so the user
    is asked first. Until then CI publishes the PDF under its old name, `spec-log.pdf`, on purpose,
@@ -90,8 +93,7 @@ They rejected nothing. The name first agreed, `description.md`, fell to the clas
 
 - The inspector's whole gate. Its docs check, type check, unit tests, build and the browser tests of
   the help page passed. The package's suite, the other browser tests and the live check did not run.
-- The pop-ups on a real phone, and the PDFs beyond that they build and that their source links lead to
-  GitHub.
+- The PDFs beyond that they build and that their source links lead to GitHub.
 
 ## Around this work
 
