@@ -402,3 +402,157 @@ The pitch hold has positive gains, and `to_elevator` negates its command, as in
 the cascade, by the user's ruling. The loop built by hand takes the elevator's
 column with its sign changed. The page introduces `Fn`, and chapter 5 refers to
 it. The hosted `pitch_hold_deployment` lags as the cascade does.
+
+### Chapters 4 and 5, the critical reading, 2027-01-01
+
+The session `chapter-4-opus` read both chapters at the user's request,
+discussed them with the user and then with the session `chapter-4-fable`,
+and handed over before any edit. Nothing under `docs/`, `examples/` or the
+companions has changed. This subsection is the handover.
+
+#### The rulings
+
+The user answered "Yes" to the first four and to starting with the examples
+package. Each replaces an earlier ruling, which its own record still states.
+
+1. **The cascade's pitch-rate row is retuned**, `Kp`, `Ki` from 0.2, 0.4 to
+   0.4, 1.2. The other rows stay. It replaces B2 of
+   `../20261127_tutorial_rates/notes_tutorial_rates.md`. Chapter 5 and the
+   companion say that each loop is several times slower than the one inside
+   it, and with the old gains that is false. Rejected: dropping the claim
+   and explaining the wobble, which moves no pin; attitude gains of 2.5,
+   0.5, by the trap below; and 0.3, 0.8, whose slow mode is damped 0.35.
+2. **Chapter 4 passes `Δt_base = 1//50` and declares no `sample_times`.** It
+   amends R25, which kept `pitch_hold`'s `Absolute(1//50)`, and row 4 of the
+   arc. Two entries of one period are the pattern R25 itself rejects. The
+   refusal for a missing base tick moves from chapter 5 to chapter 4.
+   `Absolute` then leaves the tutorial. The quick start still uses it, and
+   the user guide takes an item on it.
+3. **The inspector's hosted `pitch_hold_deployment` becomes the continuous
+   loop**, `Deployment(build(pitch_hold()); h_max = 1//200)`. It is that
+   repository's change, `scripts/fixtures.jl`, with a pin bump and a release.
+4. **C6, C26 and C27 of
+   `../20261130_tutorial_chapters/notes_tutorial_chapters.md` go**: the Padé
+   check, the wording of the step's end, and `yf` in `cruise`.
+
+The user asked for these three themselves, on chapter 4:
+
+5. The pitch damper is the first loop, and chapter 5 preserves it "so the
+   tutorial's sense of progression is not broken". The two sessions propose
+   the pair, `q_ctl` inside and `θ_ctl` around it, and not the damper alone.
+   Its closed `A` is singular, since the controller integrates `q` as `θ`
+   does, and a held rate reference settles nowhere.
+6. The closed loop assembled by hand moves to "The closed loop's modes" and
+   comes from the general formulas of Stevens, Lewis and Johnson, §3.9. They
+   are (3.9-2) to chain two systems and (3.9-7) to close the loop, on the
+   book's pages 215 and 216. `probe7.jl` has both as functions. `chain` is
+   the name, since `series` is Redstone's and `cascade` chapter 5's.
+7. Where the gains are given, the page says that they usually come from
+   chapter 3's linear model by a design technique, and points to
+   ControlSystems.jl.
+
+#### The plan the user was shown
+
+It stood in the report the user said yes to, and the user raised nothing
+against it. No item was ruled one by one.
+
+Chapter 4:
+
+- The page builds `Deployment(model; h_max = 1//200)`, shows the `inspect`
+  call and the diagram right after the first `Group`, then
+  `Simulation(deployment)`, as chapter 1 does.
+- The margins use what `chain` returns, one cut per loop.
+- In place of the Padé block, one model flown at base ticks of 20, 50 and
+  100 ms. The figure stays the one comparison at 50 Hz. The gap grows with
+  the period, a little faster than in proportion. The page does not lay it
+  to the hold's delay alone, since the forward Euler integral term adds more.
+- The chapter is not split. A second page would rebuild the trim, the group
+  and the condition.
+- The falling airspeed under a fixed throttle closes the chapter and leads
+  to chapter 5's airspeed loop.
+
+Chapter 5:
+
+- It opens with the root diagram, hosted as `img/hero.png`, as a map. The
+  call and the cascade's image go after the deployment's print.
+- `Deployment(autopilot(solution); …)` with no `build`, which R43 left to
+  this chapter.
+- The text that introduces the inspector and the deployment as new goes.
+- "Every gain is positive, so" has cause and effect reversed. The saturation
+  paragraph runs hazard, code, keyword. Distinct seeds make the noises
+  independent, and fixed seeds make the runs repeat.
+- Chapter 4 says that a discrete component does not respond within an
+  instant, and chapter 5 that one does, at a tick. One of them changes.
+
+Small points, both chapters: `Fn{Float64}(-)` takes a clause on its type;
+the slowest real eigenvalue reads better as a time constant of 19 s;
+`get_output("to_elevator")` leaves out the name `y` before chapter 5 explains
+it; and "boundary", for a group's faces, is another glossary term.
+
+#### The figures
+
+The linear ones are of continuous loops at the trim. The cascade's hold the
+actuators' lags and the airspeed loop, and the pitch hold's neither.
+
+| | 0.2, 0.4 | 0.4, 1.2 |
+|---|---|---|
+| cascade's crossovers, rate, attitude, altitude (rad/s) | 1.1, 1.1, 0.61 | 10.1, 1.5, 0.54 |
+| damping of the cascade's slow mode, period 6.7 s, then 6.5 s | 0.19 | 0.45 |
+| climb: altitude lost after a rise | 2.41 m | 0.08 m |
+| climb: airspeed excursion, last time off by 1 m | 3.92 m/s, 24.33 s | 3.44 m/s, 25.77 s |
+| largest late step of the elevator command | 0.0031 rad | 0.0063 rad |
+| ticks the rate limiter clips, of 9001 | 0 | 5 |
+| chapter 6: elevator's jump at the engage | 0.00063 rad | 0.00126 rad |
+| pitch hold: short period's damping, bare, rate closed, both | 0.57, 0.78, 0.71 | 0.57, 0.91, 0.82 |
+| pitch hold: crossovers and phase margins, rate, attitude | 1.07, 1.12 rad/s | 11.1 at 98°, 1.5 at 65° |
+| pitch hold: step's overshoot | 26% | 16% |
+| pitch hold: gap at 20, 50, 100 ms (rad) | 0.00033, 0.00083, 0.0017 | 0.00047, 0.0012, 0.0027 |
+
+With both loops the step is still 1.2% of itself above the reference at 9 s,
+and the airspeed is at 46.5 m/s. What was told the user, that the pitch angle
+ends below its reference, is true of today's loop alone. The sentence is
+written from the new figure.
+
+The probes are `probes_chapters_4_5/`, kept as run: `probe.jl` for today's
+step and the climb, `probe4.jl` for the crossovers, `probe5.jl` for the pitch
+hold, `probe7.jl` for the formulas, `probe8.jl` and `probe9.jl` for the
+climbs, the limiter, the periods and the trap. The last two need the copy
+that `make_ex_param.sh` makes, outside the repository.
+
+#### Not done, and not known
+
+- Eighteen of the 358 examples' checks move under the retune, in chapters 5
+  to 9. No one has read what the prose of chapters 5 to 9, the testsets'
+  names and the companion's section 4 must then say. Chapter 6's opening
+  quotes the engage's jump.
+- The docs site was not built with any change.
+- The chapters were not run as pages with the new `pitch_hold`.
+
+#### The next step
+
+1. The examples package: the retune, `pitch_hold` as the pair, `yf` out of
+   `cruise`, their docstrings and tests. With it, in the same commit or the
+   next, the companion, `examples_inventory.md` and the numbers the retune
+   moves in the pages, since each page states what its build prints. The
+   examples' tests and the whole site's build are the checks. Chapter 4's
+   page breaks with its function, so it is rewritten next.
+2. The roadmap: the arc's rulings above appended, with R25, row 4 and row 5.
+   R28 still rejects the `map` that `9eff5f36` gave the sensing's entries.
+3. Chapter 4, then chapter 5, each shown to the user before it closes. The
+   user reads each closely and runs every block. The baseline and the watcher
+   are section 1's. Neither server runs now.
+4. The friction list takes one item: a `RateLimiter` and a `FirstOrderLag`
+   take their initial state as a parameter, a controller through a condition.
+
+#### The traps
+
+- **An attitude gain of 2.5.** The 50 m step then puts the attitude loop on
+  its limit. In the standby cascade the altitude PID follows `v`, the
+  measured pitch, while the code is nonzero. The same climb strays 2.82 m/s
+  in chapter 5 and 1.47 in chapter 9, and one handover jumps 0.012 rad. Any
+  gain that limits the attitude loop on that step does this.
+- The rate loop closed on this plant has repeated eigenvalues at zero, so
+  frequency responses go by a direct solve, never by an eigendecomposition.
+- `v0.1.11` of the inspector redrew `hero.png` and `cascade.png` with
+  `to_elevator`, so the remark above that they lag is out of date. Only
+  `pitch_hold` lags.
