@@ -11023,9 +11023,9 @@ other value past the capacity is not stored, and its kind's suppressed count
 increments. The first occurrences of a kind are the ones with diagnostic content,
 and the hundredth is noise the count already reports. A flood of malformed
 datagrams therefore cannot hide the one report that a device's `shutdown!` failed.
-Rate-limiting "wherever its source can repeat" ([§13.2][s13-2]) is therefore not a policy
+Rate limiting is therefore not a policy
 layered over the stream but a structural property of the channel that carries
-it. A
+it ([§13.2][s13-2]). A
 peer flooding malformed datagrams costs at most sixteen retained values of its
 kind and one integer increment per kind per step, whatever its source does. No
 writer can starve another, because the diagnostic cells are disjoint.
@@ -12978,344 +12978,221 @@ every stop takes) with two entries; [§13.7][s13-7] the tooling and component li
 follow; [§13.8][s13-8] the diagnosis of a rejected cycle; and [§13.9][s13-9] the
 descriptor, the artifacts rendered to data for a client outside the
 process. Two disciplines ground this chapter. Diagnostics carry paths and
-names, never component types, because parameterized component types make
-rendered output unreadable ([§13.2][s13-2]). A model ends its own run
+names, never components or their full types, because a parameterized component
+type makes rendered output unreadable ([§13.2][s13-2]). A model ends its own run
 through declared state, never by throwing ([§13.5][s13-5]).
 
 ### 13.1 Reporting policy: collect the checks, fail the evaluations fast
 
-The build's failure sites split into two populations. That split settles the
-choice between fail-fast and compiler-style reporting. Each population takes
-the policy that fits it. This section covers, in order, the two populations
-and their policies, the step barrier, the dependency rule that decides which
-passes run past a failure, and the absence of cascade suppression.
+A newly written model seldom has a single mistake. The example is a tank of water. A pump fills it, and a
+controller sets the pump's speed from the level. The tank also has a drain that can be opened, and the
+water leaves at a rate that grows with the square root of the level. One wire has a typo, and nobody has
+wired the drain.
 
-**Declarative checks over collected structure collect, and user-code
-evaluation fails fast** ([D-057][d-057]).
+```julia
+parts = (; ctrl = Controller(), pump = Pump(), tank = Tank())
+wires = (
+    "ctrl/speed" => "pump/sped",      # the input is called `speed`
+    "pump/flow" => "tank/inflow",
+    "tank/level" => "ctrl/level",
+)
+world = Group(parts; local_wires = wires)
+build(world)
+```
 
-- The collecting checks are those for unconnected inputs, two producers, wire
-  typos and type mismatches, [face](#g-face)-name uniqueness,
-  `y_types`/state-field consistency and `sample_times` validation. Each is a
-  pass over a list. The whole-tree obligation check literally computes *the
-  set of* inputs whose obligation chain never terminates. Reporting every
-  violation is the natural output of such a pass, and truncating to the first
-  would be extra work. These failures also cluster in practice. A freshly
-  written [assembly](#g-assembly) (a component built from children, with no
-  dynamics of its own) has five unwired inputs, and a renamed [port](#g-port) breaks three
-  wires. Each of these passes returns its full violation list.
-- User code runs in the build's first three steps ([§9.1][s9-1]). The structure step
-  reads the declaration bodies, interface-connection bodies among them. The
-  nominal evaluation runs every user function once, through the stage-1 [probes](#g-probe)
-  (the build's evaluations of a user function with real values) and the probe
-  chain. The activation at the scalar type `T` runs the continuous tier's
-  functions. When user code throws, there is no meaningful rest of the
-  collection to report. A failed `input_wires` leaves the parent's face derivation
-  undefined. A failed stage-2 probe starves every downstream probe of its wired
-  inputs, because [probe values](#g-probe-value) (the fabricated values a build-time probe runs
-  on) flow topologically ([§9.3][s9-3]). The first user-code exception aborts the phase
-  ([D-057][d-057]).
+The build refuses the model and lists what it found.
 
-The build's steps are barriers ([D-259][d-259]). A step that produced any
-error-severity diagnostic, from either population, throws before the next step
-begins. Probing against unresolved wiring would be meaningless.
+```text
+DiagnosticError: 3 diagnostics
+  UnknownPort: … `pump/sped` names no `sped` on `pump` — its faces are speed, flow
+  UnconnectedInput: `pump/speed` declared Float64 is fed by nothing — every input is fed exactly once, …
+  UnconnectedInput: `tank/drain_open` declared Bool is fed by nothing — every input is fed exactly once, …
+```
 
-**Collection reaches the step barrier, under a dependency rule**
-([D-229][d-229]). A declarative pass runs when the results it reads are clean.
-It records every violation it finds and returns a total result. Every pass
-that ran merges into the barrier's one throw.
+Each line is a diagnostic, and [§13.2][s13-2] explains what one holds. This section explains what is reported
+together, what stops at the first failure, and which checks still run after another has failed. It ends with
+the four ways in which a diagnostic is reported.
 
-Whether a pass can run past a failure follows from what it reads. The structure
-step's walk yields two results, the component list and the wiring. A wire that
-fails to resolve is recorded and claims nothing, so the obligation check reports
-its input as unfed. Tier and event checking read only the component list, so
-they run and merge. A structural failure leaves the subtree behind it unknown.
-An unreadable or mixed [class](#g-class) (a component's primitive-vs-assembly status) or a
-malformed container is such a failure, and so is a wire declaration whose
-value is no collection of pairs ([D-477][d-477]). No pass can read past it, so it throws
-at once, and no other pass merges into the throw. In the two evaluating steps
-the probe chain consumes each check's subject as it goes. A check that reads a
-failed probe does not run, so the chain's fail-fast follows from the same rule.
+**The build collects what its checks find, and stops at the first exception from user code** ([D-057][d-057]). A check
+goes over a list, such as the wires or the inputs of the model. It can finish the list whatever it finds, and
+mistakes of this kind come in groups, since one renamed [port](#g-port) breaks every wire that names it.
 
-**A check that stops the step still reports every violation in its own unit**
-([D-431][d-431]). It collects over the unit and throws the list at once, so the
-carrier is the collection type ([§13.2][s13-2]). The unit is one component's
-child-naming pass, one assembly's three wire declarations, one probe stage's
-port check, one handler's return, or one
-probe pass over the component list. Three mixed containers on one component
-then cost one build cycle, not three. A user-code exception still aborts the
-phase alone, and so does a stage's or handler's return that is not a NamedTuple.
-An unreadable or mixed class also throws alone, since nothing is left to read.
+User code is the code that the model's author writes. The build runs it too. It reads the declarations, and it
+[probes](#g-probe) each function, calling it once to see what it returns ([§9.3][s9-3]). What one function returns is the input of the next. When one
+throws, the functions after it have nothing to run on, so there is no list to finish.
 
-Outside the build the unit is the call.
-Deployment validation ([§9.2][s9-2]) runs every check whose premise holds and throws
-once. The only partial results ever carried past a failure are violation lists
-and a claim table with the failed wires absent. None of the three steps
-therefore needs machinery for carrying partial internal results across a
-failure. That machinery was the cost that kept this decision open, and it never
-materializes.
+Say that both mistakes are corrected, and that the tank now starts by mistake at a level of -0.2. The build
+then reports one error and nothing else.
 
-**There is no cascade suppression within a step** ([D-057][d-057]). This is a
-deliberate simplification. A wire typo'd as `:throtle` produces two errors.
-One is a [did-you-mean](#g-did-you-mean) error (the offending name plus the
-list-in-hand it should have matched). The other is an unconnected-input error
-for the intended `throttle`. Both are reported in the one throw, and the
-did-you-mean names the input the other error says is unfed, so the pairing
+```text
+DiagnosticError: UserCodeFraming: `tank`: `x_deriv` threw during the build's probe —
+  bundle {x, u, y, t}, inputs (inflow = 0.24, drain_open = false) (§13.2)
+  cause: DomainError with -0.2:
+sqrt was called with a negative real argument …
+```
+
+The first build could not have shown this error beside the typo. The build has three steps ([§9.1][s9-1]). The first
+reads the declarations, and the other two run the model's functions. **Each step is a barrier** ([D-259][d-259]). A step that found an
+error throws before the next one begins, so no function of the model runs on wiring that is known to be wrong.
+
+Within a step the checks run in passes. **A pass runs if the results it reads are clean, and the passes that
+ran throw together** ([D-229][d-229]). The check for inputs that nothing feeds can run although a wire leads nowhere, and so it
+found the other two errors above. The check that compares the types at the two ends of a wire cannot. It needs
+every wire to lead somewhere. A `Float64` wired into `drain_open`, which is a `Bool`, is therefore reported
+only once the typo is gone. Correcting everything on the list can bring up a new list.
+
+After some failures there is nothing left to read. An [assembly](#g-assembly) whose `local_wires` returns no
+collection of pairs has no known wires ([D-477][d-477]), and a [component](#g-component) that declares itself neither an assembly nor a
+primitive has no known children. Such a failure stops the step at once, and what the other passes had found
+is not shown. **The check that failed still reports every violation in its own unit** ([D-431][d-431]). For the wires
+that unit is one assembly, so two malformed wire declarations of the same assembly are reported together.
+
+**No error is held back because another one may have caused it** ([D-057][d-057]). The typo above gives two errors, one
+for the wire that leads nowhere and one for the input that it should have fed. The first lists the
+[faces](#g-face) of the pump, `speed` among them, and the second says that `speed` is fed by nothing. The pair
 explains itself.
+
+Outside the build, the unit is one call. A `Deployment` runs every check that it can and throws once ([D-229][d-229]), and
+`init!` reports every bad entry of its [condition](#g-condition) together ([§14.1][s14-1]). A call with a single bad argument, such
+as a `step!` to a time in the past, has nothing to collect and throws at once.
+
+A warning is not thrown at all. **Every diagnostic is therefore reported under one of four policies** ([D-214][d-214]).
+
+| Policy | What is reported this way | What happens |
+|---|---|---|
+| *collected* | what the checks of a build, a deployment or a list of entries find | all of it is thrown together |
+| *fail-fast* | an exception from user code, a single bad argument, a check that fails during a [step](#g-step) | the first one is thrown alone |
+| *logged* | a warning from a call that returns its result as a value, such as `build` | the call completes, and logs the warning as it returns |
+| *rate-limited* | a warning from a run, or from attaching a [device](#g-device) | it is kept in the run's status, up to a bound per step ([§11.8][s11-8]) |
+
+The policy belongs to the occasion, and one kind can meet two of them. `ArgumentInvalid` is
+thrown alone by `step!`, and `stage!` collects one for each bad entry that it is given.
 
 ### 13.2 Diagnostics: structured values, one carrier exception
 
-Both reporting policies move the same thing. What a collecting pass returns and
-what a fail-fast site produces is in either case a *diagnostic*. The shape of
-that value decides what an acceptance test can assert and what a user reads.
+The errors of [§13.1][s13-1] are text on a screen. A test that checks for one of them should not break when somebody
+improves the wording, and a tool that draws the model should not have to parse a sentence to find the wire at
+fault. What the framework reports is therefore data, and the text is made from it. This section explains
+what a diagnostic holds and how it travels, what its message owes the reader, what becomes of an exception from
+user code, and where a warning is kept.
 
 #### The diagnostic and its carrier
 
-**A diagnostic is a plain value from a small closed set of [kinds](#g-kind)** ([D-058][d-058]).
-[Appendix C][sC] enumerates that set normatively. For each kind it records the kind
-name, the [payload](#g-payload) fields (the structured data a diagnostic carries beside its
-kind), the owning section, the severity, where the kind is raised and under
-which policy ([D-214][d-214]). That index is the reference the [§8.4][s8-4] walkthroughs, run as
-acceptance tests, and the error-message work are written against. Tests match on
-kind plus payload fields, never on message text, so messages are pure
-presentation ([D-058][d-058]).
-
-Each kind carries its own structured payload. The payload holds endpoint paths,
-[face](#g-face) names, expected and observed types, and the *list-in-hand* a [did-you-mean](#g-did-you-mean)
-needs. A did-you-mean is the offending name plus the list-in-hand it should have
-matched. A kind *is* a Julia type.
-
-**Severity is a property of the kind, not of the occurrence** ([D-214][d-214]). It is `error`
-or `warning`, and it says whether an occurrence ever throws. It is read as
-`severity(d)` and never stored per occurrence. A warning's kind is a subtype of
-`Warning`, and `severity(d)` follows from that. The severity field of [Appendix C][sC] is
-derived from it. Where an occurrence surfaces (build, service or runtime) and
-how it is reported (collected, fail-fast, logged or rate-limited) are the *raised*
-and *policy* fields of [Appendix C][sC]. Those two fields describe the occurrence, not
-the kind. `BundleFieldError`, for example, is raised at the [probe](#g-probe) and, at runtime,
-as a [species](#g-species) of the runtime carrier `StepError` ([§13.4][s13-4]). A species is a `StepError`
-whose `cause` is a diagnostic.
-
-Checking passes return diagnostics. The step barrier (each of the build's three
-steps throws before the next begins) throws a single `DiagnosticError` wrapping
-the collection. A fail-fast site throws the same [carrier exception](#g-carrier-exception) (the single
-exception diagnostics travel in when thrown) holding one diagnostic. **The
-carrier's type parameter spells the policy** ([D-222][d-222]). It is the diagnostic's kind
-for a fail-fast throw and `Vector{Diagnostic}` for a collected one. A test
-therefore asserts policy and kind at once with
-`@test_throws DiagnosticError{Kind}`. `StepError{C}` takes a parameter of its own,
-the type of its `cause` ([§13.4][s13-4], [D-225][d-225]). `showerror` renders a collection
-compiler-style, grouped by kind and sorted by path. It renders a single
-diagnostic as its own line.
+The error from the tank of [§13.1][s13-1] can be caught and taken apart.
 
 ```julia
-# a diagnostic value: its kind is its identity, its payload is plain data
-abstract type Diagnostic end
-struct WireTypeMismatch <: Diagnostic   # one kind of the closed Appendix C set
-    …                                   # payload fields per Appendix C: paths and
-                                        # names, port types as types
-end
-
-# the carrier: one exception, its parameter the policy — a kind for a
-# fail-fast throw, the collection type for a barrier's throw
-struct DiagnosticError{P <: Union{Diagnostic, Vector{Diagnostic}}} <: Exception
-    carried::P
-    warnings::Vector{Diagnostic}   # the build's warnings so far, rendered with the throw
-    structure::Any                 # the complete `Structure`, or `nothing` (§13.9)
-end
+err = try build(world) catch e; e end
+d = diagnostics(err)[1]      # the first of three, an `UnknownPort`
+d.spelling                   # "pump/sped"
+d.port                       # :sped
+d.candidates                 # [:speed, :flow]
+severity(d)                  # :error
 ```
 
-The carrier's `structure` field holds the complete `Structure` when a throw
-leaves the build's door past the structure step, and `nothing` on every
-other throw; the door fills it where it rewraps the carrier with the build's
-warnings, and the failure descriptor consumes it ([§13.9][s13-9],
-[D-432][d-432], [D-434][d-434]).
+**A diagnostic is a plain value from a closed set of [kinds](#g-kind)** ([D-058][d-058]). The kind is the value's Julia type, and
+its fields are the [payload](#g-payload). The set is closed because the framework defines all of it, each as a subtype of
+[`Diagnostic`](../src/diagnostics.jl), and a model or a device adds none. [Appendix C][sC] lists the kinds. **A test matches on the kind and
+the payload, never on the message** ([D-058][d-058]), and so the messages can be reworded freely.
 
-Two rendering rules are doctrine, not style ([D-058][d-058]).
+**Severity belongs to the kind** ([D-214][d-214]). An error is always thrown, and a warning never is. The kinds that are warnings are the
+subtypes of [`Warning`](../src/diagnostics.jl).
 
-- The first rule is *paths and names, never instances*. Diagnostics carry paths and names,
-  never [component](#g-component) instances and never component types. A
-  parameterized component type renders unreadably long and buries the message.
-  Expected and observed *[port](#g-port)* types are
-  the one payload exception, and they are small. Examples are a `Float64` against
-  a `Bool`, and a NamedTuple field diff.
-- The second rule is that the didactic style is policy. Every diagnostic states
-  the fix or the lists-in-hand, not just the violation. Examples are "return
-  `zero(x.ω)`, not `0`" for an angular-rate state `ω`, or the child's face
-  list shown alongside the unknown name given to `except`. A misspelled face
-  on `eng`, a child holding the engine primitive `Engine` of [§8.2][s8-2],
-  reads "`eng/throtle` names no `throtle` on `eng` — its faces are throttle,
-  starter, fuel_available, M_load, M_shaft, P, ω".
+Diagnostics are thrown in a [carrier exception](#g-carrier-exception), [`DiagnosticError`](../src/diagnostics.jl). **Its type parameter tells whether
+it was collected or fail-fast** ([D-222][d-222]). A fail-fast throw has the kind there. A collected one has
+`Vector{Diagnostic}`, whatever its length, and `kinds` lists what is in it.
 
-A message is composed from the kind and its payload. **A kind that many checks
-raise carries its message as a `text`, written at the check that fails** ([D-563][d-563]).
-There are six, `ArgumentInvalid`, `BindingContractMismatch`,
-`DeviceContractMismatch`, `ReadSetMisuse`, `ConditionNodeMisuse` and
-`DeploymentInvalid`. The text is built when the check fails, not when the error is
-shown. So a user's value whose own `show` throws replaces the refusal with its own
-error. The rest of the payload stays the test's.
+```julia
+@test_throws DiagnosticError{UserCodeFraming} build(dry_world)      # thrown alone
+@test err isa DiagnosticError{Vector{Diagnostic}}                   # collected
+@test kinds(err) == [UnknownPort, UnconnectedInput]
+```
 
-A user-code exception is wrapped in a framing diagnostic, `UserCodeFraming`, with
-the original exception as `cause`. The framing carries the component path, the
-function that threw, and the probe context, which is the [bundle](#g-bundle)'s field names
-(the bundle is the NamedTuple of zero-copy views a component function receives)
-and the synthesized inputs as a spelling, never as values ([D-248][d-248]). The didactic
-framing therefore renders first and the raw throw second. **The framed set is
-every user-authored method the build invokes** ([D-248][d-248]). The declarations of [§8.2][s8-2]
-and the probed functions of [§9.3][s9-3] are framed alike, each reached through one
-framing accessor rather than a bare call. A declaration takes no bundle, so only
-the plain framing applies to it. A root input's `probe_value` method is framed
-too, and so is the `zero` the framework's own method calls on a number. That
-frame carries the face and the type under the root's path. Where a
-component's own code calls `probe_value`, the frame carries that component's
-path and no face ([§9.3][s9-3], [D-501][d-501]). A conversion that a condition's
-entry runs is framed as well, at resolution.
-That frame carries the leaf the value entered and the type converted to
-([§14.3][s14-3], [D-509][d-509]). Three exceptions pass through the framing
-unwrapped, because none of them is user code failing. They are a `DiagnosticError`
-carrier a check inside the call threw, an `InternalInvariant` (the exception a
-framework self-check raises, outside the kind set) ([D-215][d-215]), and an
-`InterruptException`. At runtime the same throw reaches the one runtime catch site
-([§13.4][s13-4]) instead. There a `FieldError` matched as below becomes a `BundleFieldError`
-species, and any other exception rides as the `StepError`'s `cause`.
+A failed build still knows something about the model. The carrier keeps the warnings raised so far, and the message
+ends with them. If the first step had completed, it keeps the component tree with its wires too, so that
+the inspector can draw the model that failed ([§13.9][s13-9], [D-434][d-434]). A check that fails during a run uses the same
+carrier, and [§13.4][s13-4] explains how it becomes a `StepError`.
 
-**One exception type, the `FieldError`, is recognized rather than merely
-framed** ([D-341][d-341]). A `FieldError` carries its type and field as data
-(Julia ≥ 1.12). At the probe the framework matches them against the bundle's
-own NamedTuple type, which the accessor holds. At the runtime catch site it
-matches them against the bundle's field names, because the bundle's type
-there is the activation's and is not in hand ([D-248][d-248]). A tuple the
-author builds with the bundle's own names is indistinguishable from the
-bundle at either site, and the diagnosis stays true of it. The result is the
-bundle-law did-you-mean ([§5.2][s5-2]). It carries the legal field set and
-classifies the miss as an undeclared store, a wrong [tier](#g-tier) (the
-continuous or discrete side of the hybrid formalism), or a field illegal for
-this function. Nothing is recovered by reading message text.
+#### What a message owes its reader
 
-**A read of a marked input in `y_feedthrough` is a `BundleFieldError` with
-the reason `:no_feedthrough`** ([§8.2][s8-2], [D-500][d-500]). A marked
-input is a [no-feedthrough input](#g-no-feedthrough-input), one its component
-declares that no output stage reads. The stage's
-`u` lacks the face, so the `FieldError` carries the type of the bundle's `u`
-and the face read. The framework matches the pair as it matches the bundle's
-own, by type at the probe and by names at the runtime catch site. The result
-carries the faces the stage receives. When every input is marked the bundle
-has no `u`, and a read of `u` there takes the same reason with the bundle's
-field names.
+**A diagnostic names a component by its path, and never holds the component or its full type** ([D-058][d-058]). The type of
+an assembly has the types of its children among its parameters, so printing it can take many lines and bury
+the message. Where a type helps, its bare name appears, as in `Controller`. The types of ports are the
+exception. They are small, and "declared Bool, fed from `pump/flow`::Float64" is the whole point of the
+message.
 
-The probe raises the result as `BundleFieldError` ([Appendix C][sC],
-[D-248][d-248]). An example message is "`systems/plant`: `x_deriv`
-destructures `m`, but `systems/plant` declares no `m_init`". The message names
-the component by its path. One law covers tier facts, stage legality and
-declarations alike. The wrong-tier miss covers the state letters too
-([D-195][d-195]). `x` and `m` are continuous-only, and `s` and `Δt` are
-discrete-only, so destructuring any of the four on the wrong tier is a
-wrong-tier fact. The bundle stays a bare NamedTuple ([D-074][d-074],
-[D-341][d-341]). A getproperty-wrapper spelling is the recorded fallback,
-should type-matched interception prove insufficient ([D-341][d-341]).
+**Every message says how to correct the mistake, or lists the names that would have been right** ([D-058][d-058]). The
+second form is called a [did-you-mean](#g-did-you-mean), as in "its faces are speed, flow" above. The list is in the payload
+too, which is where `candidates` came from.
+
+Most messages are made from the kind and its payload when the error is shown. **A kind that many checks raise
+carries its message as a text, written by the check that failed** ([D-563][d-563]), since only that check knows what was
+expected. `ArgumentInvalid` is one of these. The text is for the reader, and a test leaves it alone.
+
+#### Exceptions from user code
+
+An exception thrown by a function of the model says what went wrong inside that function. It does not say which component
+of the tree was being built. **The build wraps an exception from any method of the author's that it calls** ([D-248][d-248]).
+The result is a `UserCodeFraming`, as in the tank that starts at -0.2. It adds the path of the component, the function, and for a probe the
+names in its [bundle](#g-bundle) and the inputs it was given. The original exception stays in it as `cause`.
+
+This covers the declarations as well as the functions that compute. It also covers the methods that the
+framework reaches on the author's types, a `probe_value` or `zero` during a probe ([§9.3][s9-3], [D-501][d-501]) and a `convert`
+in a condition ([§14.3][s14-3], [D-509][d-509]). During a run there is no such wrapping, since the `StepError` says where it was
+([§13.4][s13-4]).
+
+Three exceptions pass through unchanged, because none of them is a fault of the function that was running. One is a
+`DiagnosticError`, from a check of the framework that the function called. Another is an interrupt. The third is
+`InternalInvariant`, which reports a bug in the framework. It is no diagnostic, since the user has nothing to correct ([D-215][d-215]).
+
+One mistake gets a better message than the wrapped exception. Say that the tank's `x_deriv` reads the drain from a
+mode, `m.drain_open`, and that the tank declares no modes. The bundle then has no `m`, and Julia throws a
+`FieldError`. **The framework recognizes a read of a field that the bundle lacks and reports it as
+`BundleFieldError`** ([D-341][d-341]).
+
+```text
+DiagnosticError: BundleFieldError: `tank`: `x_deriv` destructures `m`, but `tank`
+  declares no `m_init` — the bundle carries {x, u, y, t} (§5.2)
+```
+
+It tells three mistakes apart. The component may not declare the field, as here. The field may belong to the
+other [tier](#g-tier), such as the `s` of a discrete component read in a continuous one ([D-195][d-195]). Or this function never receives it, whatever the component declares ([§5.2][s5-2]).
+**An input marked `NoFeedthrough` and read in `y_feedthrough` is reported in the same way** ([D-500][d-500]), with a reason of
+its own ([§8.2][s8-2]). A branch that the probe did not take can hold the same mistake. It then
+shows during a run, as a `StepError` with the `BundleFieldError` as its cause.
 
 #### Where warnings live
 
-**A warning raised while producing an [artifact](#g-artifact) lives on that
-artifact** ([D-250][d-250]). A warning raised while mutating
-[state](#g-state-single-owner) lives in that state's status. Logging is
-presentation and never a home. An artifact is an immutable pure function of
-its inputs. State is single-owner and mutated in place. That one criterion
-places every warning that has an artifact or a status to live in. Two have
-neither, and are only logged. One is raised by a build helper called outside any
-build ([§9.2][s9-2]). The other is a device's failure after the run's last take
-([§11.8][s11-8], [D-567][d-567]).
+A warning interrupts nothing, so it is easy to miss. A line in the log is seen by whoever sits at the terminal,
+and a test or a later session never reads it. Each warning is therefore kept in a place where a program can
+find it, and the log line comes in addition. The place depends on what the call was doing.
 
-The build produces artifacts, so its warnings live on them. [§9.2][s9-2] states which
-artifacts carry them, how `warnings(x)` reads the list, and how a step that throws
-or completes presents them. The build's warning set holds `EmptyFaceSelection`
-([§8.8][s8-8], [D-251][d-251]). The warning set of the [`Deployment`](#g-deployment) (the scalar-free artifact the
-grid parameters fix) holds `FrozenOutput`, raised under an implicit method alone
-([§10.2][s10-2], [D-599][d-599]). The unconnected-output
-warning stays rejected ([§6.1][s6-1], [D-084][d-084]), so the *collected*-warning category stays
-open and empty. A warnings-as-errors switch is rejected, since a warning is a
-fact about the model, not a defect ([D-250][d-250]).
+**A warning raised while making an [artifact](#g-artifact) lives on that artifact** ([D-250][d-250]). `build` and `Deployment` each
+return one, and `warnings(x)` reads its list ([§9.2][s9-2]). If the build throws, its warnings are shown below the errors.
 
-A [stopped-sim](#g-stopped-sim) service returns an artifact, so the facts its warnings report
-live on it. `trim!` returns a `TrimReport`, which holds the fired events and
-both residual sets, and logs `TrimCommitEvents`, `TrimCommitResiduals` and
-`TrimCommitChecks` beside it ([§14.8][s14-8]). The line the call prints at
-return is presentation. `attach!` is the other side of the criterion. It mutates
-the [roster](#g-roster) (the list of attached device entries). `EmptyGreedyClaim` therefore
-lands in the roster entry's [diagnostic cell](#g-diagnostic-cell) (the per-writer cell for runtime
-diagnostics and liveness) ([§11.6][s11-6], [D-250][d-250]).
+```text
+DiagnosticError: 2 diagnostics, 1 warning
+  UnconnectedInput: `t/inflow` declared Float64 is fed by nothing …
+  UnconnectedInput: `t/drain_open` declared Bool is fed by nothing …
+  EmptyFaceSelection: `input_passthrough` at `t`: `except` names `inflow`, `drain_open`, every input
+  face of the child, so nothing passes through (§8.8)
+```
 
-The runtime mutates state, so its warnings live in that state's status. These
-warnings form a per-occurrence stream. The per-writer diagnostic cells carry it
-([§11.8][s11-8], [D-136][d-136]). The rate limit lives in the diagnostic cells, as a structural
-bound rather than a policy layered over the stream. The bound is a bounded ring
-plus per-kind suppressed counts, drained at each step's start. So "rate-limited
-wherever its source can repeat" holds of every kind below without any kind
-arranging it. The stream surfaces through the published [framework status](#g-framework-status) (the
-frozen value each snapshot carries beside the signal table) ([§11.2][s11-2], [D-369][d-369]). The
-liveness [heartbeat](#g-heartbeat) ([§12.2][s12-2]) rides in the same diagnostic cells, and the pacer's
-record ([§10.7][s10-7]) sits beside the writers' records in the status. The stream is
-never collected, since there is no collection to join. Nothing in the argument
-of [D-084][d-084] applies to it. That decision is about what the *build* warns on.
+Here an assembly meant to hand the tank's inputs up to its own boundary, and its `except` left all of them out. The
+warning explains the two errors.
 
-The committed runtime warnings, in one place, are these.
+**A warning raised while changing [state](#g-state-single-owner) lives in the status of that state** ([D-250][d-250]). A run is such a
+state. Its warnings report, for example, that an event fires too often, that a device has crashed, or that the run has no end.
+Each goes into the [diagnostic cell](#g-diagnostic-cell) of whoever raised it, and every [snapshot](#g-snapshot) publishes the cells in its
+[framework status](#g-framework-status). [§11.8][s11-8] says who raises which, and how the cells keep a flood of warnings bounded. Those that
+come after the final snapshot are in the [termination record](#g-termination-record) ([§13.5][s13-5]). `attach!` changes the list of
+devices, so its one warning goes into the cell of the new device.
 
-- `ChatteringBudget`, for [chattering](#g-chattering) or localization-budget exhaustion ([§10.4][s10-4]). A
-  [localized](#g-localized) event's crossing instant is bracketed by root-finding. The
-  [step](#g-step)'s localization budget runs out. The event's
-  further crossings in that step fire at the [boundary](#g-boundary) (a published consistency
-  point) that ends it. This kind and the three below come once per episode, an
-  unbroken run of steps with the fault ([§11.8][s11-8], [D-583][d-583]).
-- `FiringBudget`, firing-budget exhaustion ([§10.6][s10-6]). An event has
-  spent its `firing_budget` at a boundary, and its further edges there are
-  dropped.
-- `StepFloor`, a substep taken at the [floor](#g-floor) (the shortest one
-  the shaping rule allows) ([§10.2][s10-2], [D-460][d-460]). A proposing
-  method's substep is accepted at the floor `h_min` although its error test
-  failed, or taken there once it has spent its `attempt_budget`.
-- `NonfinitePartial`, a partial that is not finite in the Jacobian of an implicit
-  method ([§10.2][s10-2], [D-597][d-597]). It is read as zero, and the steps may shorten. An
-  episode is kept per scalar of the state.
-- `DebtReanchor`, a forgiven-debt re-anchor ([§10.7][s10-7]). The pacer
-  abandons its accumulated debt and re-anchors its schedule.
-- The write-surface and batch-entry violations ([§11.3][s11-3], [§11.4][s11-4]), all raised at
-  staging. The [drain](#g-drain) (the act that opens a step and applies staged writes) checks
-  nothing. `OutOfClaimEntry` ([§11.3][s11-3]) is a
-  device's name with no position in its writer's schema. `ClaimedFaceEntry` ([§11.3][s11-3],
-  [§11.4][s11-4]) is a harness write to a face claimed in the run's frozen partition, and
-  it names the incumbent. `EntryTypeMismatch` ([§11.4][s11-4]) is a device's pair
-  that does not name the declared type of its [root input](#g-root-input) (the root component's own
-  input face), rejected at staging. The harness writer refuses its own two
-  such faults at its caller as `ArgumentInvalid`, an error and no warning
-  ([§11.4][s11-4], [D-492][d-492]).
-- `MalformedDatum`, a tolerated datum failure on the side of a [device](#g-device) (any
-  attached participant in the periphery) ([§11.6][s11-6], [§13.4][s13-4]). It is emitted by the
-  author's loop via `report!(handle, …)` into the device's own diagnostic cell
-  ([§11.8][s11-8], [D-105][d-105]).
-- `ReplayDiscardedStaging`, staging discarded during [replay](#g-replay) (the ordinary loop
-  re-driven from a recorded trace) ([§12.7][s12-7]). It reports a live batch found staged
-  while the [trace](#g-trace) (the primary record of a session) feeds the drain.
-- `ThreadBudget`, thread-budget tightness ([§12.2][s12-2], [D-401][d-401]). It
-  is raised once per run, at `run!`, against the frozen roster.
-- `LogMemory`, a large log ([§11.2][s11-2], [D-531][d-531]). A door's
-  reservation for a log under a finite `log_max` passes half the machine's
-  memory. It is raised once per run, at the door, into the loop's cell.
-- `DeviceJoinTimeout`, a device join timeout ([§12.4][s12-4]). A device task exceeds the
-  shutdown join timeout and is abandoned by name rather than hanging `run!`. It
-  arises after the terminal snapshot. It is therefore collected into the
-  [termination record](#g-termination-record) (the stopped-sim value naming how the run ended) and
-  presented through the logging backend, never carried into a status ([D-201][d-201],
-  [D-203][d-203]).
-- `DeviceCrash`, a device crash ([§12.4][s12-4], [§13.4][s13-4]). The framework wrapper catches a
-  device task's failure, and the run stops if the device is
-  [`required`](#g-required) (the per-attachment failure policy, an `attach!`
-  keyword, `true` by default) ([§11.6][s11-6]).
-- `DeviceHookFailure`, a device's `shutdown!` or `unblock!` that failed
-  ([§12.4][s12-4], [D-567][d-567]). The device's resources may leak, or its loop may
-  stay blocked until the join timeout.
-- `DeviceUnavailable`, a device that a run leaves out ([§12.4][s12-4], [D-571][d-571]). A
-  task that an earlier run abandoned still holds it.
-- `UnboundedRun`, an unbounded run ([§13.5][s13-5]). It lands in the loop's own diagnostic
-  cell, because `run!` mutates state ([D-255][d-255]).
+Three cases do not fit. `trim!` returns a report that holds the facts themselves, so its warnings are only
+logged ([§14.8][s14-8]). So is a warning from a helper that is called outside any build, where there is no
+artifact yet. And a device that fails after the run has closed its account has no status left to report to ([§11.8][s11-8], [D-567][d-567]).
+
+No setting turns warnings into errors ([D-250][d-250]). A warning states a fact about the model that is worth knowing,
+and not a defect.
 
 ### 13.3 Build primitives: `resolve` and the face-list accessors
 
@@ -19231,9 +19108,10 @@ mandatory `loop`, and optional `init!`, `shutdown!` and `unblock!` hooks) and
 one handle. Input-only and output-only are degenerate uses, and an interactive
 front end is an ordinary device ([§11.6][s11-6]).
 
-<a id="g-diagnostic-cell"></a>**diagnostic cell** — the per-writer cell each
-rostered [device](#g-device), the [harness writer](#g-harness-writer), the loop itself and the `Model` own for
-runtime diagnostics and liveness. It holds a bounded ring (capacity 16, then the
+<a id="g-diagnostic-cell"></a>**diagnostic cell** — the place where one part of a running simulation leaves its warnings
+for the loop to collect. Each
+rostered [device](#g-device), the [harness writer](#g-harness-writer), the loop itself and the `Model` own one,
+and a device's sign of life is in it too. It holds a bounded ring (capacity 16, then the
 first of each kind it lacks) of diagnostic values, per-[kind](#g-kind) suppressed counts and an atomic
 [heartbeat](#g-heartbeat) timestamp. The loop takes it at the [drain](#g-drain) and freezes it into the published [framework
 status](#g-framework-status) ([§11.8][s11-8]).
@@ -19249,8 +19127,8 @@ the [roster](#g-roster) freeze it performs no checks at all ([§11.1][s11-1],
 [§11.4][s11-4]). The [diagnostic cells](#g-diagnostic-cell) are taken at the same point
 ([§11.8][s11-8]).
 
-<a id="g-framework-status"></a>**framework status** — the concrete frozen value each [snapshot](#g-snapshot) carries
-beside the [signal table](#g-signal-table). It holds the pacer diagnostics ([§10.7][s10-7])
+<a id="g-framework-status"></a>**framework status** — the part of a [snapshot](#g-snapshot) that says how the run itself is doing,
+beside the model's values in the [signal table](#g-signal-table). It never changes once published. It holds the pacer diagnostics ([§10.7][s10-7])
 plus, per writer, the diagnostics the last [drain](#g-drain) took (`recent`), the counts
 the ring refused (`suppressed`), the loop's cumulative per-writer × per-[kind](#g-kind)
 counters copied in (`totals`) and the liveness timestamp ([§11.8][s11-8],
@@ -19612,17 +19490,15 @@ now. `state` pairs with `get_state`, `signal` with `get_input` and
 
 ### D.9 Error discipline and diagnostics
 
-<a id="g-carrier-exception"></a>**carrier exception** — the single exception diagnostics travel in when
-thrown. `DiagnosticError` holds one diagnostic at a fail-fast site or the
-collection at a step barrier, and its type parameter tells which.
+<a id="g-carrier-exception"></a>**carrier exception** — the exception that diagnostics are thrown in, since a
+diagnostic is a plain value. `DiagnosticError` holds one diagnostic where the first
+failure stops the work, or a collection of them, and its type parameter tells which.
 `StepError` at the runtime catch site takes a single diagnostic over as its
-`cause` and carries the cause's type as its parameter. Diagnostics
-themselves are plain values ([§13.2][s13-2], [§13.4][s13-4]).
+`cause` and carries the cause's type as its parameter ([§13.2][s13-2], [§13.4][s13-4]).
 
 <a id="g-collect-the-checks-fail-the-evaluations-fast"></a>**collect the checks,
-fail the evaluations fast** — the reporting policy. Declarative passes over
-collected structure return their full violation list, while the first user-code
-exception aborts the phase. The [build's](#g-build) steps are barriers, and a diagnostic
+fail the evaluations fast** — the rule on how much a failed build reports. Its checks
+report every violation they find, while the first exception from user code ends the build. The [build's](#g-build) steps are barriers, and a diagnostic
 [kind's](#g-kind) policy field spells the collecting case `collected` ([§13.1][s13-1],
 [Appendix C][sC]).
 
@@ -19632,9 +19508,9 @@ client outside the process. `descriptor` renders it as plain data beside `show`'
 to text. The artifact stays the truth, and a descriptor is one consumer's
 reading of it ([§13.9][s13-9], [D-432][d-432]).
 
-<a id="g-did-you-mean"></a>**did-you-mean** — the required shape of any name-shaped failure: the
-offending name plus the list-in-hand it should have matched, carried as
-[payload](#g-payload) rather than baked into message text ([§13.2][s13-2]).
+<a id="g-did-you-mean"></a>**did-you-mean** — an error about an unknown name that lists the names which
+would have been right. Every failure of this kind has that shape. The wrong name and the list are
+[payload](#g-payload), so a test reads them without the message text ([§13.2][s13-2]).
 
 <a id="g-error-locality"></a>**error locality** — the property the declaration
 layer buys. A mistake fails at the site of the mistake, not later and inside
@@ -19650,9 +19526,9 @@ an implicit method's Jacobian. It costs one cheap store per dispatch, so a
 runtime failure gets its cursor frame without exception handlers in the hot path
 ([§13.4][s13-4]).
 
-<a id="g-kind"></a>**kind** — a diagnostic's identity in a closed, normatively
-enumerated set, with [payload](#g-payload) fields, owning section, severity, where it is
-raised and under which policy ([Appendix C][sC]). Tests match on kind plus
+<a id="g-kind"></a>**kind** — which failure or warning a diagnostic reports, such as `UnknownPort`.
+Each kind is a Julia type, its fields are the [payload](#g-payload), and the set of kinds is
+closed ([Appendix C][sC]). Tests match on kind plus
 payload, never on message text ([§13.2][s13-2]). Not a [component](#g-component)
 [class](#g-class) or a [function family](#g-function-family).
 
@@ -19662,9 +19538,9 @@ type is: boolean, enum, integer, float, number, vector, tuple, struct,
 abstract or refused, each with the fields it needs ([§13.9][s13-9]). Not a diagnostic's
 [kind](#g-kind).
 
-<a id="g-payload"></a>**payload** — the structured data a diagnostic carries beside its [kind](#g-kind):
-paths and names (never instances or [component](#g-component) types),
-expected/observed [port](#g-port) types, the list-in-hand ([§13.2][s13-2],
+<a id="g-payload"></a>**payload** — the facts of one occurrence, which a diagnostic holds in its fields beside
+its [kind](#g-kind). They are paths and names (never a [component](#g-component) or its full type),
+expected and observed [port](#g-port) types, and the list of a [did-you-mean](#g-did-you-mean) ([§13.2][s13-2],
 [Appendix C][sC]). Severity is the kind's, not the payload's.
 
 <a id="g-requester-roster"></a>**requester roster** — the [build's](#g-build) list of [stop
@@ -19736,8 +19612,8 @@ the backend seam ([§14.8][s14-8]), the [measurement seam](#g-measurement-seam) 
 phase-body seams of the compiled [executor](#g-executor) ([§9.7][s9-7]), the generic seams of an
 [assembly](#g-assembly) tree ([§8.8][s8-8]).
 
-<a id="g-state-single-owner"></a>**state** — the criterion's other word: a value with a single owner, mutated
-in place. The [executor's](#g-executor) buffers, the [roster](#g-roster), the [diagnostic cells](#g-diagnostic-cell), the live
+<a id="g-state-single-owner"></a>**state** — a value with a single owner that changes in place, as opposed to an
+artifact, which never changes. The [executor's](#g-executor) buffers, the [roster](#g-roster), the [diagnostic cells](#g-diagnostic-cell), the live
 [log](#g-log) and [trace](#g-trace) and the `Run` are state. A warning raised mutating one lives in
 that state's status ([§13.2][s13-2], [D-250][d-250]).
 

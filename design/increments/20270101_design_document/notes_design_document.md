@@ -1,17 +1,17 @@
 # The design document: from spec to explanation
 
 The spec became the design document on 2027-01-01, by the user's rulings below. This file is the
-handover of the work, now with its second session done, and it holds what is left. The next step is the
-rewrite of §13.1 and §13.2. The rules themselves are in
+handover of the work, now with its third session under way, and it holds what is left. The next step is
+Appendix C, whose plan below the user has not ruled on. The rules themselves are in
 `design/rules/design_rules.md`, and this file does not repeat them.
 
 ## Read first, in this order
 
 1. `AGENTS.md`, then `design/rules/design_rules.md`, whole.
-2. §13.4 to §13.6 of `design/design.md`, the sections rewritten so far. §13.4 is the model for the rest.
-3. `what_went_where_13_4.md` and `what_went_where_13_5_13_6.md` beside this file, the lists that a
-   rewrite comes with.
-4. "How a section is rewritten" and "§13.1 and §13.2" below.
+2. §13.1, §13.2 and §13.4 to §13.6 of `design/design.md`, the sections rewritten so far. §13.4 is the model
+   for the rest.
+3. The three `what_went_where` files beside this one, the lists that a rewrite comes with.
+4. "How a section is rewritten" and the plan for Appendix C below.
 
 ## What landed
 
@@ -28,9 +28,10 @@ Pushed later, each after the gate passed in its three runs on the tip:
 - `22594610`, the web pages, with CI green and the live pages compared with the local build;
 - `a05e52e4`, the README's links and the end of the published PDF, with CI green. The release
   `design-pdf` and its tag are deleted on GitHub. The clone on this Mac still has the tag;
-- `f3bbda7a`, §13.5 and §13.6, with the rulings on Appendices B and C before it. Its CI was running at
-  the handover, as runs 53202914402, 53202914227, 53202914252 and 53202914237. Nobody has looked at the
-  live pages since. Check both first.
+- `f3bbda7a`, §13.5 and §13.6, with the rulings on Appendices B and C before it, with CI green and the live
+  pages checked.
+
+On master and not pushed: this file's handover of the second session, and §13.1 with §13.2.
 
 In `RedstoneInspector.jl`, `c33b10b`, the same rename and role. It is committed on master and not
 pushed. A push would also publish `53fb889` and `202a0e6`, which are another session's.
@@ -53,7 +54,9 @@ pushed. A push would also publish `53fb889` and `202a0e6`, which are another ses
 - On the draft of §13.5 and §13.6 they were asked whether the style of §13.4 works for a section of
   several topics, and whether the behaviour of a fault in the shutdown sequence is what they want. "Yes
   to both."
-- This handover, since the context of the second session had grown large.
+- Of the draft of §13.1 and §13.2, that the text works, and that the two messages it found at fault are
+  corrected.
+- The handover of the second session, since its context had grown large.
 
 They rejected nothing. The name first agreed, `description.md`, fell to the clash with *descriptor*.
 
@@ -76,13 +79,14 @@ They rejected nothing. The name first agreed, `description.md`, fell to the clas
 2. **The published PDF.** Done. The README links to the pages, `DesignPDF.yml` is gone and the user
    approved the deletion of the `design-pdf` release. The Makefile stays, and `AGENTS.md` has it run
    before each release.
-3. **The other sections, one at a time, and §13.1 with §13.2 next**, each with its list. The user reads
+3. **The other sections, one at a time, and Appendix C next**, each with its list. The user reads
    each one. The suggestion made to them, and not ruled, was to go on with the rest of §13 and Appendix C. Parts II to IV are
    about 131,000 words, and Part I about 21,000, which already suits its reader.
 
    §13.5 and §13.6 are done, with their list in `what_went_where_13_5_13_6.md`. The user
-   agreed that the style of §13.4 works for a section with several topics too. The order proposed
-   for the rest is §13.1 with §13.2, Appendix C, then §13.3 and §13.7 to §13.9. The user put the rewrite
+   agreed that the style of §13.4 works for a section with several topics too. §13.1 and §13.2 are done, with
+   theirs in `what_went_where_13_1_13_2.md`. The order proposed
+   for the rest is Appendix C, then §13.3 and §13.7 to §13.9. The user put the rewrite
    first in the work order on 2027-01-01.
 
    *Appendix B, ruled on 2027-01-01.* The API page defines what is public. "A name is public if the API
@@ -94,7 +98,7 @@ They rejected nothing. The name first agreed, `description.md`, fell to the clas
 
    *Appendix C, proposed and not ruled.* C keeps its heading, that the set is closed, that tests match on
    kind and payload, and a link to a new docs page of the kinds, generated from their docstrings. All 87
-   kinds have one. What the policies mean goes to §13.1 and §13.2, so C comes after them. Where a kind is
+   kinds have one. What the policies mean is in §13.1 now, and that the set is closed in §13.2. Where a kind is
    raised and under which policy goes to its docstring, which is a change in `src/`, proposed first.
 
    *Their retirement, ruled on 2027-01-01.* Both appendices go once every section that links to them is
@@ -113,7 +117,7 @@ They rejected nothing. The name first agreed, `description.md`, fell to the clas
 
 ## How a section is rewritten
 
-These steps served for §13.5 and §13.6.
+These steps served for §13.1, §13.2, §13.5 and §13.6.
 
 1. Read the section, every log entry that it cites, annotations included, and the code it describes.
    Doubt each sentence. Both sections so far had errors, and a run of a small model settled them.
@@ -134,25 +138,11 @@ These steps served for §13.5 and §13.6.
    and the bullet in `pending.md`. Ask before a push. `page/check_pages.mjs` checks the pages in Chrome,
    the live ones too.
 
-## §13.1 and §13.2
-
-Nothing is drafted. They have 779 and 2,418 words. §13.1 says which errors are collected and which one
-stops everything, and §13.2 what a diagnostic is.
-
-- They take over the meaning of Appendix C's four policies, *collected*, *fail-fast*, *logged* and
-  *rate-limited*. §13.2 takes over that the set of kinds is closed, and that tests match on kind and
-  payload and never on message text. Appendix C itself stays as it is for now. Its rewrite is the next
-  unit, and the user has not ruled on its plan.
-- D-057 is cited in §13.1 alone, and D-214 and D-222 in §13.2 alone, so `check_rows.jl` fails if they go.
-- The code is `src/diagnostics.jl`, and the channel of the runtime warnings is in `src/dataplane.jl`.
-- "Where warnings live" in §13.2 lists the runtime warnings. That is an inventory in the sense of the
-  rules.
-
 ## Decisions taken without the user
 
 - `check_refs.jl` accepts a source link to a name that `@enum` defines, and the row baseline no longer has
   D-547.
-- Five glossary entries took a new first sentence with §13.5 and §13.6.
+- Five glossary entries took a new first sentence with §13.5 and §13.6, and eight with §13.1 and §13.2.
 - `pandoc_jll` is a dependency of the docs, held to 3.15, the one version that was tried.
 
 - 16 glossary entries took a new first sentence with §13.4, under the rule on glossary entries.
@@ -187,7 +177,6 @@ stops everything, and §13.2 what a diagnostic is.
   the same hook, left in place since it was not discussed. It now runs on a commit to the log alone. The
   user was told and has not said what to do with it.
 - The user was asked nothing else that is still open. Items 4 and 5 and Appendix A wait for them.
-- This handover is committed after the push of `f3bbda7a` and is not pushed.
 - No process, branch or worktree of this work is left. `tutorial_baseline` under
   `../Redstone.jl-worktrees/` is the tutorial's. The session `chapter-4-opus-2` works on the tutorial in the main
   checkout. Nothing was promised to any session.
