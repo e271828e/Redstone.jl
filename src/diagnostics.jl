@@ -158,7 +158,7 @@ end
 
 function Base.showerror(io::IO, carrier::DiagnosticError{Vector{Diagnostic}})
     diags, warning_list = carrier.carried, carrier.warnings
-    print(io, "DiagnosticError: ", length(diags), " diagnostics")
+    print(io, "DiagnosticError: ", length(diags), length(diags) == 1 ? " diagnostic" : " diagnostics")
     isempty(warning_list) ||
         print(io, ", ", length(warning_list),
               length(warning_list) == 1 ? " warning" : " warnings")
@@ -443,7 +443,11 @@ message(d::WireTypeMismatch) =
     "$(_at_port(d.path, d.face)) declared $(d.declared), fed from " *
     (isempty(d.producer_path) ? "root input `$(d.producer_port)`" :
      _at_port(d.producer_path, d.producer_port)) *
-    "::$(d.observed)"
+    "::$(d.observed)" *
+    (isempty(d.producer_path) ?
+     " — a root input takes its type from the inputs it feeds that declare a concrete one, so " *
+     "declare this input to take that type, or feed it from another root input" :
+     " — wire it to an output whose type fits the declaration, or declare the input to take this one")
 
 # Design: §6.1, §8.2, D-506.
 """

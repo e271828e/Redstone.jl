@@ -940,6 +940,9 @@ function diagnostics_kind_set()
         @test startswith(lines[4], "  IllegalName: ") && occursin("`r/s`", lines[4])
         @test startswith(lines[5], "  IllegalName: ") && occursin("`p/q`", lines[5])
 
+        single = DiagnosticError(Diagnostic[UnconnectedInput(path = "a", face = :v, declared = Float64)])
+        @test first(split(sprint(showerror, single), '\n')) == "DiagnosticError: 1 diagnostic"
+
         # The build's warnings so far ride the throw (§9.1, D-250): the count line
         # names them beside the diagnostics, singular at one, and each renders as
         # its own line after the collection. They join no collection, so `kinds`
@@ -1190,7 +1193,13 @@ function diagnostics_kind_set()
                          "`plant/integrator/u` declared Float64 is fed by nothing — ")
         @test message(WireTypeMismatch(path = "a/s", face = :u, declared = Float64,
                                        producer_path = "a/r", producer_port = :y, observed = Bool)) ==
-              "`a/s/u` declared Float64, fed from `a/r/y`::Bool"
+              "`a/s/u` declared Float64, fed from `a/r/y`::Bool — wire it to an output whose type " *
+              "fits the declaration, or declare the input to take this one"
+        @test message(WireTypeMismatch(path = "a/s", face = :u, declared = AbstractVector{Float64},
+                                       producer_path = "", producer_port = :cmd, observed = Float64)) ==
+              "`a/s/u` declared AbstractVector{Float64}, fed from root input `cmd`::Float64 — a root " *
+              "input takes its type from the inputs it feeds that declare a concrete one, so " *
+              "declare this input to take that type, or feed it from another root input"
         @test message(TapResolution(label = :r, selector = "get_input(\"\")", mount = "p/f", tap = :u,
                                     reason = :internally_wired, field = :u, producer = ("p/g", :y))) ==
               "the read labeled `r` is get_input(\"\"), mounted at `p/f` (tap `u`), and `u` is fed " *

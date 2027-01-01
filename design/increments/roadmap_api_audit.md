@@ -157,9 +157,6 @@ Diagnostics and messages:
 
 - **F28.** Messages cite the design document's sections and the log's entries.
   The messages pass takes it. Source 2.2.
-- **F29.** `DiagnosticError` opens with "1 diagnostics" when it carries
-  one. Chapters 3, 4 and 5 show it. The messages pass takes it.
-  Sources 2.3, P.
 - **F30.** A `StepError` reads "replay!(sim2, trc; to_boundary = 3) then
   step!(sim2) reproduces it", with names the user never bound, and "the
   frame from boundary 3 (t = 4.0)" reads as if boundary 3 sat at 4 s.
@@ -259,6 +256,9 @@ its own notes rule it out.
   so an inner group's face reads as
   `get_output("sensing/air_data", :h_meas)` beside any other read.
   Sources 3.2, 3.10.
+- F29, `DiagnosticError` opened with "1 diagnostics" when it carried one:
+  the user approved the fix on 2027-01-01, ahead of the messages pass.
+  Sources 2.3, P.
 - F45, `Deployment` took a `Build` alone, where `Model` and `Simulation`
   take a root too: `b180d421` gave it the root's form, which calls `build`
   first, by R43 of `roadmap_tutorial.md`. Source P.
@@ -284,7 +284,7 @@ its own notes rule it out.
 ### The messages pass
 
 The friction items on the texts of diagnostic messages are fixed together,
-in one pass over every message, kind by kind. It takes F28, F29, F31 and
+in one pass over every message, kind by kind. It takes F28, F31 and
 F44. F30 and F32 are message texts too, and the review rules whether
 they go with it. F48 and F49 are matters of reasons and payload names, and the
 review rules whether they are evened out there.
