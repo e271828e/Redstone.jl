@@ -4,10 +4,13 @@
 -- it, each document renders alone and the link points at the sibling PDF
 -- (which viewers such as Preview cannot follow, hence the combined default).
 -- Raw HTML anchors <a id="x"></a>, which Typst would drop, become labels.
+-- Source links: `../src/x.jl` points at the file on GitHub.
 
 local combined = false
+local SOURCE = "https://github.com/e271828e/Redstone.jl/blob/master/"
 
 local function link(el)
+  el.target = el.target:gsub("^%.%./(.+%.jl)$", SOURCE .. "%1")
   if combined then
     el.target = el.target:gsub("^log%.md#", "#"):gsub("^design%.md#", "#")
   else

@@ -13409,330 +13409,200 @@ the service walk.
 
 ### 13.4 Runtime failures: one catch site, an execution cursor
 
-A runtime failure of model code is a throw inside a [step](#g-step) (one pass of the
-loop), inside [boundary zero](#g-boundary-zero), inside the settling `overlay!` runs, inside a
-restore, or inside an evaluation a service runs.
-Boundary zero is the initialization [boundary](#g-boundary) (a
-published consistency point), and it runs the ordinary [boundary macro-sequence](#g-boundary-sequence)
-with an empty integrate. The framework catches the failure at one site, records
-where execution stood, and names how to reproduce it. This section covers, in
-order, where a failure is caught, the runtime carrier, the interrupt, the
-disposition, reproduction, boundary zero, the nonfinite check and device-side
-failures.
+Model code can pass every check of the build and still throw during a run. A
+square root meets a negative number, or a lookup leaves its table. Julia's own
+error gives the line that threw. It does not say which [component](#g-component) of the tree was
+running, at what simulation time, or how to get back there. The framework adds
+those three facts. This section follows one failure from the throw to its
+reproduction. It then covers what a failure leaves behind, failures outside a
+[step](#g-step), interrupts, divergence and devices.
 
-#### Where a failure is caught
+The example is a tank whose outflow is the square root of its level. The run
+takes steps of 0.1 s, and at 0.3 s a [staged write](#g-staging-cell) makes the inflow strongly
+negative. The level crosses zero during a later step, and the run ends with this
+error.
 
-The [`Model`](#g-model) is a deployment materialized at one scalar. **The `Model`'s `step!`
-wraps each whole step, every boundary it settles included, in a single `try`**, and
-its `init!` wraps boundary zero the same way ([D-317][d-317]). Inside that `try`, `step!`
-calls the hook functions `step_start!` before the step touches any state and
-`settled!` at every boundary it settles ([D-317][d-317]). The code inside the `Model`'s
-`try` is the guarded sequence. A boundary's macro-sequence runs integrate →
-project → event iteration → [ticks](#g-tick) → publication. Ticks are the instants at which
-discrete primitives run their stages and update. A boundary at which no component is
-due runs no ticks block ([§10.5][s10-5], [D-445][d-445]). **`step!` never wraps per stage or
-per [component](#g-component)** (the unit of modeling, a primitive or an assembly of components)
-([D-059][d-059]). The loop runs its steps in a `try` of its own, which decides the
-failure's disposition (below) and builds no carrier ([D-317][d-317]).
-
-**The step, the doors and the services run model code only inside a hosted
-stretch** ([D-482][d-482]). A stretch is a run of calls into model code that one
-catch on the `Model` wraps. The stretches are the step, boundary zero, the
-settling `overlay!` runs, the restore, the nominal half of `init!` at a
-non-nominal scalar ([§9.3][s9-3]), and the evaluations `trim!` and `linearize` run
-([§14.8][s14-8], [§14.10][s14-10]). A primitive a caller runs bare, such as `evaluate!` or
-`boundary!`, hosts nothing ([D-317][d-317]). The catch reads the cursor of the
-model that ran the stretch and marks that model not consistent. Who made the
-model has no bearing. A service's [scratch](#g-scratch) model (one whose
-contents are never authoritative) is a `Model` like any other there.
-Stretches do not nest. A service's stretch holds the calls that run model
-code and no others. A service applies its condition, makes its reads and
-calls the problem's own functions outside every stretch, as `init!` applies
-its condition before boundary zero.
-
-Where execution stood does not need to be *caught* into existence. The [executor](#g-executor)
-(the compiled form of the stage [execution order](#g-execution-order)) maintains an [execution cursor](#g-execution-cursor),
-a plain mutable field of the executor recording where execution stands in the
-compiled order ([D-059][d-059]). The cursor records three facts. The first is the
-component, by its index in the structure's component list, the index the
-execution order lists ([D-261][d-261]). That order is the one [`Outputs`](#g-outputs) (the nominal
-evaluation's product, the output port names each stage produces and the
-execution order) carries. The second is which function is running, one of
-`y_state`, `y_feedthrough`, `x_deriv`, `s_update`, a [guard](#g-guard) (the declared function defining an
-event's predicate), a handler, or `x_projection`. The third is the boundary phase,
-one of the drain, the [starting estimate](#g-starting-estimate) (the length proposed
-for a run's first step, from two evaluations of the model), integration stage *k*, the
-Jacobian of an implicit method, the arrival [sweep](#g-sweep) (one pass
-through the execution order), the θ = 0 validation, a localization trial,
-projection, event round *r*, or the ticks. A service's evaluation outside any
-boundary stands at a phase of its own, evaluation *n*, where *n* counts the
-evaluations on the stretch's model ([D-482][d-482]). **A restore stands at a phase of
-its own too** ([D-533][d-533]), since it runs no component and enters no other
-phase. **The starting estimate has a phase of its own** ([§10.2][s10-2], [D-590][d-590]), which the
-`Model` enters before it evaluates the start of a run's first step. A throw at the
-probe reads "starting estimate, evaluation 2", and not as a stage of the first
-attempt. Elsewhere the start is stage 1 of the first attempt, and a retry counts on
-from stage 2. **The Jacobian
-has a phase of its own too** ([§10.2][s10-2], [D-595][d-595]), which counts its evaluations and keeps
-the attempt. Its evaluations at a `Dual` run in the stepper's scratch executor, and
-that executor shares the model's cursor. A throw there therefore names its component,
-as in "Jacobian, evaluation 2". **Inside integration the cursor also records the [attempt](#g-attempt) (one try at a
-substep, which the backend accepts or rejects), by its ordinal in the substep**
-([§10.2][s10-2], [D-452][d-452]). A rendered frame names the attempt past the first alone, so a
-substep accepted at once prints no ordinal. Maintaining the cursor costs one
-cheap store per dispatch on a single-tasked executor, with no allocation and no
-exception handlers. It covers every user-code surface uniformly, including the
-forgettable ones. Those are the evaluations of the [RHS](#g-flow) (the continuous
-derivative function) at interior RK stage points and the guard evaluations at
-the trial points of ITP or Brent root-finding ([§10.4][s10-4]).
-
-**The cursor names no component outside a dispatch** ([D-502][d-502]). A dispatch is
-one entry's turn in a walk over the executor's entries. It gathers the stage's
-bundle, calls the stage and handles its return. Each dispatch writes the
-component and the function as it starts and clears both as it returns. A throw
-inside a stage skips the clear, so its frame names that stage. A throw of the
-framework's own code between two dispatches reaches the catch with no
-component, as does an interrupt that lands there, and the rendered frame
-gives the phase alone. A stage's span is its dispatch, which holds the
-framework's check of the stage's return ([§9.5][s9-5]). The clear seldom costs a
-store. The cursor holds the component and the function as plain values and no
-reference, and one cursor reaches every dispatch of a walk as an argument. The
-compiler then merges a dispatch's clear into the next dispatch's store, and
-it drops both stores around a stage that cannot throw. An interrupt forced
-into such a stage may therefore find no component, or an earlier stage of the
-same walk that has returned. The compiler drops no store that a throw could
-read, so an exception a stage throws always finds that stage. The phase stays
-the last one entered. A throw after a boundary's last dispatch, in publication
-for one, still reads as that phase's.
-
-```julia
-# the cursor: one mutable field of the executor, overwritten per dispatch
-mutable struct ExecutionCursor
-    …    # what it records, per the prose above: component path
-         # (component-list index), which function, the boundary phase,
-         # and the attempt inside integration and the Jacobian
-end
+```text
+StepError: in `tank` x_deriv, integration stage 4 of the step from t = 0.4 (t = 0.5):
+  replay!(sim2, trc); step!(sim2; t_until = 0.4); step!(sim2) reproduces it
+  cause: DomainError with -0.12186595953026391:
+sqrt was called with a negative real argument …
 ```
 
-#### The runtime carrier
+The first line says where the run stood, the second how to return there, and the
+third what went wrong.
 
-The catch site wraps the original exception in `StepError`, the runtime
-counterpart of the `DiagnosticError` [carrier](#g-carrier-exception) (the single exception diagnostics
-travel in when thrown). A `StepError` carries five things. They are the cursor
-frame (the cursor's copy at the catch), the time, the time the stretch started
-from, the host of the catch, and the original exception as `cause`. The time is
-the clock at the failure, a boundary time in a boundary phase, the stage or
-trial time inside integration. **The start of the failing step, `t_entry`, is
-the [replay](#g-replay) pointer** ([D-561][d-561], [D-577][d-577]). Replay is the ordinary loop re-driven from
-a recorded [trace](#g-trace). The trace is the primary record of a session. A step starts at
-the end of the one before it, at boundary zero, or at a `t*` where a run ended.
-A `t*` inside the failing step never moves the pointer. A replay can always halt
-there ([§12.7][s12-7]). The host names the call whose stretch took the throw. It is
-`:loop` for a throw inside a step, `:boundary_zero` for a throw inside the
-boundary zero that `init!` runs, and `:overlay` for a throw inside the settling
-that `overlay!` runs ([§12.6][s12-6], [D-429][d-429]), and `:restore` for a throw inside the copy
-or the settling that `restore!` runs ([D-441][d-441]). **A throw inside an evaluation
-that `trim!` or `linearize` runs carries the host `:trim` or `:linearize`**
-([D-482][d-482]). The host is thus the call that reproduces the failure, and the nominal
-half of `init!` reports `:boundary_zero`. A service's stretch has no step, so
-its pointer is the time its model stands at. A `StepError` renders under the
-doctrine of [§13.2][s13-2]. The cursor frame and the reproduction come first, the cause
-second, and it carries paths and names, never instances.
+#### How the failure is located
 
-Conformance failure ([§9.5][s9-5]) needs no separate path. At the table-write
-point it throws as every fail-fast site does, a `DiagnosticError` holding the
-one diagnostic, and it arrives at the same catch site ([D-235][d-235]).
-**The catch site unwraps a single-diagnostic `DiagnosticError` thrown inside
-the guarded sequence**, and the `StepError`'s `cause` is that diagnostic
-([D-221][d-221]). That unwrapping is the species rule. A
-[species](#g-species) of `StepError` is one whose `cause` is a diagnostic. The
-conformance failure's species carries the field-diff [payload](#g-payload)
-(the structured data a diagnostic carries beside its kind). The rule keeps the
-catch site the only `StepError` constructor. A `StepError` arriving at the
-catch site is therefore an invariant failure, while a runtime check stays a
-plain thrower of its kind ([D-221][d-221]). A collected carrier has no single
-kind and rides as `cause` unchanged. No runtime check throws one.
+**The [`Model`](#g-model) wraps each whole step in a single `try`**, every [boundary](#g-boundary) it
+settles included ([D-317][d-317]). **It never wraps a single [stage](#g-stage-function) or component**
+([D-059][d-059]), since that would put an exception handler around every call of the hot
+path. The catch alone therefore knows that a step failed, and not where.
 
-**The cause's type is the carrier's parameter** ([D-225][d-225]). `StepError{C}` takes the type
-of its `cause`, bounded to a diagnostic or an exception. A species is therefore
-`StepError{Kind}`, and a raw throw is `StepError{ArgumentError}` and the like.
-`isa StepError` matches both ([D-225][d-225]). A test asserts a species as
-`@test_throws StepError{ConformanceFailure}`, the runtime spelling of the build
-carrier's idiom ([§13.2][s13-2]). A collected carrier riding as `cause` is an exception and
-falls under that arm. A bare value thrown deliberately by model code is neither,
-and the constructor refuses it with a `MethodError` inside the catch. That
-`MethodError` propagates in the value's place, unframed. The framework does
-not handle that throw ([D-225][d-225]). The cursor frame and the pointer
-are then lost. The model is marked before the carrier is built, so the
-lifecycle moves as for any throw ([D-441][d-441]).
+The [execution cursor](#g-execution-cursor) supplies the rest. It is a small record that the [executor](#g-executor)
+keeps up to date as it runs. As it calls a function of a component, it writes
+down the component and the function. When the function returns, it clears both.
+It also writes down the phase, which is what the step is doing at the time, such
+as applying the staged writes, integrating, or iterating the events. A phase
+that repeats has a count, as in "integration stage 4". The cost is a cheap store
+per call. The record covers the calls that are easy to forget too, such as a
+[guard](#g-guard) evaluated between two boundaries to locate an event.
+
+**The cursor names a component only during that component's turn** ([D-502][d-502]). The
+turn includes the framework's check of what the function returned, so a wrong
+return is blamed on the function that made it. A throw in the framework's own
+code, between two turns, is reported with its phase alone. The check for
+divergence below is the one exception, since it names the component whose state
+diverged.
+
+**The [estimate of a run's first step](#g-starting-estimate), an implicit method's Jacobian and a
+restore each have a phase of their own** ([D-533][d-533], [D-590][d-590], [D-595][d-595]). A throw there is
+never mistaken for one of an ordinary integration stage. An adaptive method can
+also try a substep several times ([§10.2][s10-2]). **The cursor counts those [attempts](#g-attempt)**
+([D-452][d-452]), and the message names the attempt from the second on.
+
+#### What the error carries
+
+The catch wraps the original exception in a [`StepError`](../src/diagnostics.jl), which keeps it as
+`cause`. It adds what the exception cannot know. That is a copy of the cursor,
+the call that was running (`host`), and two times. The first, `t`, is the clock
+at the throw, 0.5 in the example because the fourth stage is evaluated at the
+step's end. **The second, `t_entry`, is the start of the failing step, and it is
+where a [replay](#g-replay) halts** ([D-577][d-577]). It stays at the step's start even where a
+[located event](#g-localized) has divided the step.
+
+The framework's own checks fail through the same catch. They throw a
+`DiagnosticError` that holds one diagnostic ([§13.2][s13-2]). **The catch takes that
+diagnostic out and makes it the `cause`** ([D-221][d-221]). A `StepError` whose cause is
+a diagnostic is called a [species](#g-species). **The type of the cause is a parameter of
+`StepError`** ([D-225][d-225]), so a test can ask for the exact failure.
 
 ```julia
-# the runtime carrier: its parameter the cause's type — a diagnostic's kind
-# for a species, the exception model code threw otherwise
-struct StepError{C <: Union{Diagnostic, Exception}} <: Exception
-    cursor            # the cursor frame: the cursor's copy at the catch
-    t::Float64        # the clock at the failure
-    t_entry::Float64  # the start of the failing step, where a replay halts
-    host::Symbol      # :boundary_zero under init!, :overlay under overlay!,
-                      # :restore under restore!, :trim under trim!,
-                      # :linearize under linearize, :loop inside a step
-    cause::C
-end
+@test_throws StepError{DomainError} step!(sim)           # model code threw
+@test_throws StepError{ConformanceFailure} step!(sim)    # a check of the framework failed
 ```
 
-#### The interrupt
+#### Reproducing the failure
 
-**The catch site wraps an `InterruptException` like any throw** ([D-441][d-441]).
-Inside the guarded sequence it is not the operator's stop. It is a cut step
-with the stores possibly mid-boundary, and the model's flag says so. The interrupt
-means a stop at the unmask points ([§12.4][s12-4]), which the catch site never
-sees. The type then carries the disposition to the loop. A bare
-`InterruptException` reaching a loop arm is a deferred raise at an unmask
-point, a stop. A `StepError` is a cut step, a failure. With the boundary
-masking in force ([§12.4][s12-4]) a single interrupt never raises inside the
-guarded sequence ([D-294][d-294]). Only Julia's forced throw after repeated
-interrupts does, and that step ends the run `errored` ([§12.4][s12-4]).
-Nothing reproduces an interrupt, so the rendered line names the door that resumes
-from the pointer or runs the cut sequence again.
-
-#### The disposition
-
-The `Simulation` ends in a terminal status, `stopped` or `errored`, with the exception
-retrievable ([D-059][d-059]). A synchronous [unattended run](#g-unattended-run) (a run with empty staging and
-no snapshot readers) rethrows after the shutdown [tail](#g-tail) completes, so CI fails
-honestly. An interactive session logs the rendered error. **`run!`
-discriminates the two by the [roster](#g-roster)** (the list of attached device entries)
-([D-268][d-268]). With no [device](#g-device) (any attached participant in the periphery) rostered the
-run is unattended and rethrows. With one or more it logs the rendered error
-through the logging backend and returns, with `termination(sim)` retaining the
-cause. The lifecycle reads `errored` after a throw inside the step and
-`stopped` after a fault outside it ([§13.5][s13-5]). `step!` is deviceless by
-construction ([§12.6][s12-6], [D-389][d-389]) and always rethrows.
-
-#### Reproduction
-
-Reproducibility holds by construction. A step drains its staged inputs and
-records them in the trace before it integrates. So the failing step's inputs are
-already in the trace when it fails. The error names the time `t_entry` to replay
-to. On a fresh simulation `replay!` opens the recording, and `step!(sim2;
-t_until = t_entry)` halts at the start of the failing step, since a step ended
-there ([D-561][d-561], [D-580][d-580]). It halts in `:replay`, the [input mode](#g-input-mode) that keeps the
-recording attached, so the failing step's record is still ahead of the
-simulation ([§12.7][s12-7], [D-218][d-218]). One more `step!` then applies that record and
-re-executes the failing step under instrumentation, [localized](#g-localized) boundaries
-included. The rendered error spells the three calls.
+A step records its inputs before it uses them. It opens by taking the staged
+writes and entering them in the [trace](#g-trace), and only then integrates. When a step
+fails, its inputs are already in the trace. Three calls on a fresh simulation of
+the same model lead back to it.
 
 ```julia
+trc = trace(sim)                    # from the simulation that failed
 replay!(sim2, trc)                  # open a run on the recording
-step!(sim2; t_until = err.t_entry)  # halt at the step's start, still :replay
-step!(sim2)                         # re-execute the failing step, instrumented
+step!(sim2; t_until = err.t_entry)  # halt where the failing step starts
+step!(sim2)                         # run the failing step again
 ```
 
-The recipe needs steps longer than 4 ulps of the clock ([§10.5][s10-5]). Below that the
-halt can fall short of `t_entry`, and the last call then re-executes an earlier
-step than the failing one.
+After the third line the simulation still reads its inputs from the recording,
+and the failing step's record is the next one ([D-218][d-218], [D-580][d-580]). This is the moment
+to inspect the state or to set a breakpoint. The last call then applies that
+record and fails as the original did. In the example the halt comes after four
+steps, and the fifth throws from the same stage at the same time.
 
-#### Boundary zero
+The halt can fall short where steps are about as short as the clock can resolve,
+such as steps of a microsecond on a clock that holds a Unix time ([§10.5][s10-5]).
 
-**Boundary zero is caught too, under the service's disposition** ([D-223][d-223]).
-Boundary zero runs inside `init!`, a [stopped-sim](#g-stopped-sim) service, not inside the loop.
-The simulation's `init!` calls `init!` on its `Model`, which runs boundary zero.
-Its macro-sequence executes the same user-code surfaces the step's does, with
-the cursor maintained through them, so the `Model`'s `init!` hosts the same
-catch ([D-317][d-317]). A throw inside boundary zero arrives as a `StepError` from the
-one constructor. Its cursor frame comes from the cursor, its time and its
-pointer are both `t₀`, and the species rule applies. **Any throw inside a [door](#g-door)
-(the entry point that builds a run) after its first write returns the simulation
-to `built`** ([D-527][d-527]). The door's first write installs its run unopened, and its
-last marks the run opened, so a throw anywhere between leaves the run unopened
-([§12.6][s12-6]). A refusal before the first write leaves the simulation as it was.
-**Every hosted stretch that fails marks its model not consistent, whatever its
-host** ([D-527][d-527]). Boundary zero, the settling `overlay!` runs and the copy
-`restore!` runs do so as a step does. An `InterruptException` inside a door is
-not model code failing, and it has no stop path to take in a service. The door's
-catch wraps it like the step's, and the carrier names where it landed.
+#### What a failure leaves behind
 
-The model marked is the one the stretch runs on ([D-482][d-482]). A
-service's stretch on a scratch model marks the scratch, so a throw
-there leaves the simulation as it was. The nominal half of `init!` at a
-non-nominal scalar is such a stretch too, run before boundary zero's. A
-throw there is boundary zero's `StepError`, framed from the scratch's
-cursor, and the model is not consistent, since `init!` marks it so first.
+**A failure marks its `Model` not consistent** ([D-527][d-527]), because the state may
+hold the middle of a step. The model then refuses to step or to give a
+[checkpoint](#g-checkpoint). What the run published stays good, since a boundary is published
+only once it is complete. In the example `latest(sim)` still returns the
+boundary at 0.4 s. The simulation ends `errored`. It keeps its state for
+inspection and cannot be resumed ([§13.6][s13-6]).
 
-A throw inside boundary zero leaves no trace and no [checkpoint](#g-checkpoint) (the `Model`'s
-state at a boundary where a run rests, as one value). The run `init!` installed
-stays behind unopened, empty and with no trace header, and the run before it is
-gone. Nothing can use it, since `trace(sim)` and the advances refuse a `built`
-simulation. `init!` takes the trace header only after boundary zero publishes
-([§11.5][s11-5]). **The reproduction of a boundary-zero failure is `init!` under the same
-[condition](#g-condition)** (the path-addressed sparse overlay that sets a build's state)
-([D-274][d-274]). The first step starts at boundary zero, so a failure in that step
-carries the same pointer. The carrier's `host` tells the two apart, and the
-rendered recipe reads it. A first-step failure has a trace, and the
-halt-then-`step!` recipe above holds for it at `t₀`. `replay!` restores the
-header, the halt takes no step, and `step!` re-executes the first step from the
-record. A throw inside the settling `overlay!` runs takes boundary zero's
-disposition. The simulation returns to `built`, the run the door installed stays
-behind unopened with no header, and the reproduction is `overlay!` under the
-same condition on the same stopped state ([§12.6][s12-6], [D-429][d-429]). A throw under
-`restore!` reproduces under `restore!` of the same checkpoint.
+**Who hears of the failure depends on whether a device is attached** ([D-268][d-268]).
+Without one, `run!` finishes its shutdown and then rethrows, so a script or a CI
+job fails. With one, the session is taken to be interactive. `run!` then logs
+the error and returns, and `termination(sim)` keeps the cause. `step!` runs no
+devices and always rethrows ([D-389][d-389]).
 
-Boundary zero's disposition differs from the loop's as well. Nothing was
-published and no advance was under way, so there is no tail to take and no
-snapshot to promote. The simulation returns to `built`. `run!` and `step!` refuse it
-and name `init!` ([§12.6][s12-6]), while `init!`, `restore!` and `replay!` remain legal. The
-remedy for a condition that fails at `t₀` is a corrected condition, and `init!`
-re-establishes every [store](#g-store) (the framework-owned home of one of a component's
-state letters) before it applies one ([§14.1][s14-1]). No [termination record](#g-termination-record) (the
-stopped-sim value naming how the run ended) is written. The stores may hold the
-half-transitioned `t₀` state until the next `init!`, `restore!` or `replay!` resets
-them. They are retained for inspection, as an errored simulation's are ([§13.6][s13-6]).
-`trim!`'s commit is an `init!` ([§14.8][s14-8]) and inherits the rule ([D-223][d-223]).
+#### Failures outside a step
 
-#### The nonfinite check
+Steps are not the only place where model code runs. `init!` evaluates the whole
+model at the start time, which is called [boundary zero](#g-boundary-zero), and `trim!` and
+`linearize` evaluate it many times. **The step, the doors and the services run
+model code only under this one catch** ([D-482][d-482]). A [door](#g-door) is one of the four calls
+that open a run, `init!`, `overlay!`, `restore!` and `replay!`. The error reads
+the same everywhere. What differs is the `host`, what the failure leaves, and
+the way to reproduce it.
 
-Divergence is not termination. Dynamics that blow up (ground penetration, an
-unstable gain) produce NaNs that defeat guards. NaN comparisons are false, so no
-declared guard will catch them. An `isfinite` pass over the flat state [buffer](#g-buffer) (the
-contiguous vector backing all continuous state), run by the model after every
-accepted attempt, fails fast as `NonfiniteState`, a `StepError`
-species naming the component, the state leaf, its value and the time the substep
-ended at. It catches diverging models generally, not just post-terminal ones.
+| Model code threw in | `host` | The simulation is then | Reproduce it with |
+|---|---|---|---|
+| a step | `:loop` | `errored` | the replay above |
+| boundary zero, under `init!` | `:boundary_zero` | `built` | `init!` under the same [condition](#g-condition) |
+| the settling of `overlay!` | `:overlay` | `built` | `overlay!` under the same condition, on the same stopped state |
+| the copy or the settling of `restore!` | `:restore` | `built` | `restore!` of the same checkpoint |
+| an evaluation of `trim!` | `:trim` | as it was before the evaluation | `trim!` with the same arguments |
+| an evaluation of `linearize` | `:linearize` | as it was | `linearize` at the same operating point |
 
-**The pass is the boundary's first act** ([D-157][d-157]), and that placement is the whole of
-its value. The pass runs immediately after integrate returns, before
-`x_projection` and before the boundary sweep. **It reads the trial an
-accepted attempt wrote, before the `Model` commits it** ([§10.2][s10-2],
-[D-452][d-452]). A rejected trial is discarded unread. Run there, `NonfiniteState` names the
-component whose own block diverged. Run later, the NaN has already propagated.
-It reaches an innocent downstream component through the ordinary signal path and
-surfaces as that component's lookup-table `DomainError`, or as an `InexactError` in
-its conversion. That is the inversion of [error locality](#g-error-locality) (the property that a
-mistake fails at the site of the mistake) ([§8.4][s8-4]), designed out of the build and
-quietly reintroduced at runtime. One `isfinite` pass over a flat buffer is cheap
-enough that placement, not cost, decides.
+**Boundary zero has the same catch as a step, but not the same outcome**
+([D-223][d-223]). No run was under way and nothing was published, so nothing needs
+shutting down. Where the initial condition is at fault, the remedy is to call
+`init!` with a better one. **So a throw in a door, once it has begun to write,
+returns the simulation to `built`** ([D-527][d-527]), where `init!` is legal and `run!`
+is not. A door that refuses its arguments before that leaves the simulation as
+it was.
 
-**`ẋ` does not participate in the check** ([D-157][d-157]). A nonfinite
-derivative contaminates its own state block's result within that very
-substep. The `x` check at the next boundary is therefore the same detection with
-identical component attribution. And `ẋ` buffers are integrator scratch. They
-are written per stage, meaningful only inside a substep, and not
-boundary-consistent in the sense the check is stated over.
+There is no trace of a run that never opened. **A failure in boundary zero is
+therefore reproduced by `init!` under the same condition** ([D-274][d-274]), and not by a
+replay. A failure in the first step has the same `t_entry`, the start time. The
+`host` tells the two apart, and the message gives the right recipe for each.
 
-#### Device-side failures
+**The evaluations of `trim!` and `linearize` carry a host of their own**
+([D-482][d-482]). They run on a [scratch](#g-scratch) model, so only the scratch is marked. The commit
+that ends a successful `trim!` is an `init!`, and it fails as one ([§14.8][s14-8]). The
+functions of the trim problem itself, such as its residuals, run outside the
+catch, and what they throw arrives as it is.
 
-Under domain separation, device-side user code fails in the
-device's own domain, because loop bodies and mappings run on the device task
-([§11.4][s11-4], [§11.6][s11-6]). It fails in two classes ([D-105][d-105]).
-A genuine bug takes the per-device crash path. The wrapper reports
-`DeviceCrash`, and the run stops if the device is [`required`](#g-required) (the
-per-attachment failure policy, an `attach!` keyword, `true` by default)
-([§11.6][s11-6]). A `shutdown!` or an `unblock!` that throws is
-reported as `DeviceHookFailure` ([§12.4][s12-4]). The liveness [heartbeat](#g-heartbeat) is how a hang
-shows instead ([§12.2][s12-2]). An unmappable datum is not a failure at all.
-The loop body tolerates and reports it as `MalformedDatum` ([§11.6][s11-6]).
-Device code shares no mutable state with the model ([D-022][d-022]), so the
-two failure domains never mix.
+#### Interrupts
+
+In a simulation a single Ctrl-C never cuts a step. The loop holds it back until
+the step is complete and then stops in the ordinary way ([§12.4][s12-4], [D-294][d-294]). Julia
+forces the interrupt through after repeated presses, and it can then land inside
+a step. **The catch wraps that `InterruptException` like any other throw**
+([D-441][d-441]), and the run ends `errored`, since the state may be half written. To the
+loop, a `StepError` therefore means a step that was cut, and a bare
+`InterruptException` means a clean stop.
+
+Doors do not hold Ctrl-C back, so a single press can cut an `init!`. Nothing
+reproduces an interrupt. The message says so, and names the call that resumes
+from the last good point or starts again.
+
+#### Divergence
+
+A model that blows up does not throw by itself. An unstable gain drives a state
+to infinity and then to `NaN`, and every comparison with `NaN` is false, so no
+guard catches it. The framework therefore checks that the continuous state is
+finite after every substep it accepts. A bad value fails as [`NonfiniteState`](../src/diagnostics.jl), a
+species that names the component, the leaf of its state, the value and the time.
+
+**The check comes first at a boundary, before any [projection](#g-projection) or output**
+([D-157][d-157]). The component named is then the one that diverged. A later check would
+let the `NaN` travel through the signals and surface somewhere innocent, for
+example as a `DomainError` in another component's lookup table. **It reads the
+substep's result before the `Model` commits it** ([D-452][d-452]). A result that an
+adaptive method rejects is never checked, since rejecting it is how the method
+copes.
+
+**The derivative is not checked** ([D-157][d-157]). A derivative that is not finite
+spoils its own component's state within the same substep, so the check on the
+state finds it there, and names the same component.
+
+#### Failures in devices
+
+A [device](#g-device), such as a joystick or a GUI, runs its own code on its own task and
+shares no mutable state with the model ([D-022][d-022]). Its failures never become a
+`StepError`. They fall in two classes ([D-105][d-105]). An exception that escapes the
+device's loop is a bug. It is reported as `DeviceCrash`, and it stops the run
+only if the device was attached as [`required`](#g-required), the default ([§11.6][s11-6]). A bad piece
+of incoming data, such as a truncated packet, is no failure. The device reports
+it as `MalformedDatum` and carries on. Two other cases have their own signs. A
+throw in a device's `shutdown!` or `unblock!` is reported as `DeviceHookFailure`
+([§12.4][s12-4]), and a device that hangs shows by its stale [heartbeat](#g-heartbeat) ([§12.2][s12-2]).
 
 ### 13.5 Termination is a state, not an exception
 
@@ -18820,12 +18690,13 @@ evaluation only *checks* conformance against them, never the reverse. Types
 come by declaration, values by execution, conformance by comparison
 ([§8.1][s8-1]).
 
-<a id="g-stage-function"></a>**stage function / two-stage outputs** — every [primitive](#g-primitive) has at most two
-output stages, `y_state` (no `u` in the [bundle](#g-bundle), hence structurally no
-[feedthrough](#g-feedthrough)) and `y_feedthrough`, and defines the ones it needs. One pair of names serves both [tiers](#g-tier), and
-each name's legal bundle set is tier-dependent ([D-220][d-220]). Feedthrough
-is thereby declared by signature. The one dependency annotation is the mark
-on a [no-feedthrough input](#g-no-feedthrough-input) ([§5.2][s5-2]).
+<a id="g-stage-function"></a>**stage function / two-stage outputs** — one of the functions in which a
+[primitive](#g-primitive) computes its outputs. There are at most two, `y_state` (no `u` in the
+[bundle](#g-bundle), hence structurally no [feedthrough](#g-feedthrough)) and `y_feedthrough`, and a primitive
+defines the ones it needs. One pair of names serves both [tiers](#g-tier), and each name's
+legal bundle set is tier-dependent ([D-220][d-220]). Feedthrough is thereby declared by
+signature. The one dependency annotation is the mark on a [no-feedthrough input](#g-no-feedthrough-input)
+([§5.2][s5-2]).
 
 <a id="g-state-declaration"></a>**state declaration** — a [primitive's](#g-primitive) `x_init` or `s_init`, declaring its
 continuous or discrete state by initial value. Every primitive makes exactly
@@ -18946,12 +18817,13 @@ behind it. A wired input carries a signal and is none itself.
 consistency is a [boundary](#g-boundary) property, and within a step it is transiently
 integrator [scratch](#g-scratch) ([§10.3][s10-3]).
 
-<a id="g-staging-cell"></a>**staging cell** — the per-[device](#g-device) atomic holding place where a device's
-pending write [batch](#g-batch) waits between [drains](#g-drain). It holds two batches of typed
-boxes, the one stagers fill and the one the loop took last, and the loop exchanges
-them under a state word that reads empty, pending or busy. It is mutated [step](#g-step) by step,
-hence outside the table's publish-once discipline ([§11.4][s11-4]). Not a
-table [cell](#g-cell) ([§4.1][s4-1]).
+<a id="g-staging-cell"></a>**staging cell** — the place where a writer's input writes wait until the next
+step takes them in, at its [drain](#g-drain). It is atomic, and each [device](#g-device) has one for its
+pending write [batch](#g-batch). `stage!` writes to one of its own, the [harness cell](#g-harness-cell). A
+staging cell holds two batches of typed boxes, the one stagers fill and the one
+the loop took last, and the loop exchanges them under a state word that reads
+empty, pending or busy. It is mutated [step](#g-step) by step, hence outside the table's
+publish-once discipline ([§11.4][s11-4]). Not a table [cell](#g-cell) ([§4.1][s4-1]).
 
 <a id="g-store"></a>**store** — the framework-owned home of one of a [component's](#g-component)
 state letters, `x`, `s` or `m`. An `x` store is a range of the
@@ -19016,10 +18888,12 @@ from the [face](#g-face) one wire enters to the [port](#g-port) the next wire le
 member's stage-2 function routes that face to that port, and is dead otherwise.
 A loop is artificial iff every cycle crosses a dead hop ([§5.4][s5-4]).
 
-<a id="g-projection"></a>**projection** — the optional per-component hook `x ← x_projection(x)`.
-It runs in the only two positions in the [boundary sequence](#g-boundary-sequence) between a state write
-and its decode: after integration, and after a handler's `x`-reset ([§5.3][s5-3]).
-It is the cheap end of geometric integration's projection methods ([§2][s2]).
+<a id="g-projection"></a>**projection** — an optional function that puts a component's state back where
+it must lie, such as a quaternion back to unit length. It is the hook
+`x ← x_projection(x)`. It runs in the only two positions in the
+[boundary sequence](#g-boundary-sequence) between a state write and its decode: after integration, and
+after a handler's `x`-reset ([§5.3][s5-3]). It is the cheap end of geometric
+integration's projection methods ([§2][s2]).
 
 <a id="g-sweep"></a>**sweep** — one pass through the [execution order](#g-execution-order), in one of
 two variants compiled from one list. The **interior sweep**, which RK stages and
@@ -19049,11 +18923,11 @@ shaped by equal division over the distance to the
 substep the shaping rule allows, the `Model` commits it. A cursor frame names the attempt by its
 ordinal in the substep ([§10.2][s10-2], [§13.4][s13-4]).
 
-<a id="g-boundary"></a>**boundary** — a published consistency point, where the
-boundary's [macro-sequence](#g-boundary-sequence) completes and a [snapshot](#g-snapshot) goes out ([§10.6][s10-6]).
-Every [step's](#g-step) end is a boundary. A localized event time `t*` and [boundary
-zero](#g-boundary-zero) ([§14.5][s14-5]) are boundaries that end no step
-([§2.1][s2-1], [§10.1][s10-1]). The structural sense, a component's boundary and its boundary
+<a id="g-boundary"></a>**boundary** — an instant at which all of the model's values agree with each
+other and are published. The boundary's [macro-sequence](#g-boundary-sequence) completes there and a
+[snapshot](#g-snapshot) goes out ([§10.6][s10-6]). Every [step's](#g-step) end is a boundary. A localized event
+time `t*` and [boundary zero](#g-boundary-zero) ([§14.5][s14-5]) are boundaries that end no step ([§2.1][s2-1],
+[§10.1][s10-1]). The structural sense, a component's boundary and its boundary
 declarations, is ordinary English, never linked here ([§8.6][s8-6]).
 
 <a id="g-boundary-sequence"></a>**boundary sequence / macro-sequence** — what
@@ -19144,11 +19018,11 @@ no artifact. `show(::Structure)` prints it, the
 the [descriptor](#g-descriptor) carries it as data ([§9.2][s9-2],
 [§13.9][s13-9], [D-187][d-187], [D-466][d-466]).
 
-<a id="g-guard"></a>**guard** — the declared function that defines an event's
-[predicate](#g-predicate). It pairs with a handler in the ordered, named `state_events`
-collection ([§8.2][s8-2]). Its event's detection policy fixes its return type. The
-guard of a [non-localized](#g-non-localized) event returns a `Bool`, and that of a
-[localized](#g-localized) event the [nominal](#g-nominal) scalar ([§10.4][s10-4]).
+<a id="g-guard"></a>**guard** — the function that tells whether an event's condition holds. It is
+declared, it defines the event's [predicate](#g-predicate), and it pairs with a handler in the
+ordered, named `state_events` collection ([§8.2][s8-2]). Its event's detection policy
+fixes its return type. The guard of a [non-localized](#g-non-localized) event returns a `Bool`, and
+that of a [localized](#g-localized) event the [nominal](#g-nominal) scalar ([§10.4][s10-4]).
 
 <a id="g-h_max"></a>**`h_max`** — the longest [step](#g-step), in seconds, a
 required [deployment](#g-deployment) keyword under every method. It is exact and
@@ -19178,13 +19052,14 @@ the last completed [substep](#g-step), the cubic Hermite, or a method's own for 
 is built only after the θ = 0 validation confirms a crossing inside it, and
 invalidated at `t*`, where the handlers have made it a lie ([§10.4][s10-4]).
 
-<a id="g-localized"></a>**localized** — the detection policy an event declares by `localized = true`. The
-crossing instant is bracketed by derivative-free root-finding over trial
-[sweeps](#g-sweep) of interpolated states, to a bracket narrower than a fraction of the
-[step's](#g-step) length, `localization_reltol`, `1e-6` by default, or than a width in seconds,
-`localization_abstol`. Its
-[guard](#g-guard) is in the sign form, since the `Bool` form offers no root to bracket. It
-runs identically paced or unpaced ([§10.7][s10-7], [§10.4][s10-4]).
+<a id="g-localized"></a>**localized** — said of an event whose crossing is located inside a
+step, to within a tolerance, and not only noticed at the step's end. It is the detection policy an
+event declares by `localized = true`. The crossing instant is bracketed by
+derivative-free root-finding over trial [sweeps](#g-sweep) of interpolated states, to a
+bracket narrower than a fraction of the [step's](#g-step) length, `localization_reltol`,
+`1e-6` by default, or than a width in seconds, `localization_abstol`. Its [guard](#g-guard)
+is in the sign form, since the `Bool` form offers no root to bracket. It runs
+identically paced or unpaced ([§10.7][s10-7], [§10.4][s10-4]).
 
 <a id="g-non-localized"></a>**non-localized** — the detection policy an
 event declares by `localized = false`, with a `Bool`-returning [guard](#g-guard). Both it and the [localized](#g-localized) policy detect at
@@ -19351,11 +19226,11 @@ exactly what it probes. A `Dual` activation sees only the continuous output
 stages, `x_deriv` and `x_projection`, never the discrete stages, `s_update`,
 [guards](#g-guard) or handlers ([§9.4][s9-4]).
 
-<a id="g-executor"></a>**executor** — the compiled form of the stage [execution order](#g-execution-order):
-chunks of concretely typed entries over statically typed [cell](#g-cell) storage, each
-chunk traversed by a
-compile-time-unrolled walk, with code-selecting facts in type parameters and
-plain data in fields ([§9.7][s9-7]).
+<a id="g-executor"></a>**executor** — the part of a [`Model`](#g-model) that calls the components' functions in the
+right order. It is the compiled form of the stage [execution order](#g-execution-order): chunks of
+concretely typed entries over statically typed [cell](#g-cell) storage, each chunk
+traversed by a compile-time-unrolled walk, with code-selecting facts in type
+parameters and plain data in fields ([§9.7][s9-7]).
 
 <a id="g-leaf-walk"></a>**leaf walk** — the framework's derivation of
 per-[activation](#g-activation) types from a declared [nominal](#g-nominal) type. `Float64` leaves and
@@ -19372,13 +19247,14 @@ over the simulation's own [buffers](#g-buffer). They are `rhs`, `sweep_1`, `swee
 Its one promise is identity with what the loop runs, which is what makes the
 allocation assertions ([§9.8][s9-8]) honest ([§9.7][s9-7]).
 
-<a id="g-model"></a>**`Model`** — a [deployment](#g-deployment) materialized at
-one scalar type. It holds the deployment, its [executor](#g-executor), its
-stepper, its `consistent` flag and its [diagnostic cell](#g-diagnostic-cell) ([§12.6][s12-6]). The flag is true while
-its [stores](#g-store) hold a settled [boundary](#g-boundary) ([D-527][d-527]). A `Simulation` runs only a
-`Model{Float64}`, and claims it at construction ([§9.2][s9-2], [D-317][d-317],
-[D-318][d-318]). A service's [scratch](#g-scratch) is a `Model` with no stepper ([§14.8][s14-8]). Its entry
-points are listed under "Deployment and the model" ([Appendix B][sB]).
+<a id="g-model"></a>**`Model`** — a component tree made ready to run, built, given its time steps
+and given storage. It is a [deployment](#g-deployment) materialized at one scalar type. It holds
+the deployment, its [executor](#g-executor), its stepper, its `consistent` flag and its
+[diagnostic cell](#g-diagnostic-cell) ([§12.6][s12-6]). The flag is true while its [stores](#g-store) hold a settled
+[boundary](#g-boundary) ([D-527][d-527]). A `Simulation` runs only a `Model{Float64}`, and claims it at
+construction ([§9.2][s9-2], [D-317][d-317], [D-318][d-318]). A service's [scratch](#g-scratch) is a `Model` with no
+stepper ([§14.8][s14-8]). Its entry points are listed under "Deployment and the model"
+([Appendix B][sB]).
 
 <a id="g-nominal"></a>**nominal** — the `Float64` [activation](#g-activation), and of a
 declaration its `Float64` face (for a continuous producer's output declaration,
@@ -19499,11 +19375,12 @@ feed chain terminates in a [root input](#g-root-input) inside the front end's ow
 run's frozen surface partition. It is baked once at run start, with no
 per-port "GUI-controlled" marking anywhere ([§11.7][s11-7]).
 
-<a id="g-device"></a>**device** — any attached participant in the [periphery](#g-periphery): a subtype of
-`AbstractDevice` under one authoring contract (a mandatory `loop`, and
-optional `init!`, `shutdown!` and `unblock!` hooks) and one handle. Input-only and
-output-only are degenerate uses, and an interactive front end is an ordinary
-device ([§11.6][s11-6]).
+<a id="g-device"></a>**device** — anything attached to a running simulation that reads its values or
+writes its inputs, such as a joystick or a display. It is a participant in the
+[periphery](#g-periphery), a subtype of `AbstractDevice` under one authoring contract (a
+mandatory `loop`, and optional `init!`, `shutdown!` and `unblock!` hooks) and
+one handle. Input-only and output-only are degenerate uses, and an interactive
+front end is an ordinary device ([§11.6][s11-6]).
 
 <a id="g-diagnostic-cell"></a>**diagnostic cell** — the per-writer cell each
 rostered [device](#g-device), the [harness writer](#g-harness-writer), the loop itself and the `Model` own for
@@ -19548,11 +19425,11 @@ recomputed at every [stopped-sim](#g-stopped-sim) [roster](#g-roster) change. A 
 `ClaimedFaceEntry` ([§11.3][s11-3]). A write that no run of the build could apply is refused at
 the caller ([§11.4][s11-4]).
 
-<a id="g-heartbeat"></a>**heartbeat** — the atomic timestamp field of a [device's](#g-device)
-[diagnostic cell](#g-diagnostic-cell), stored on every loop pass from inside the
-handle primitives. The loop acquire-loads it at publication. A live device is
-one whose heartbeat is recent, read against the 2 s staleness threshold
-([§11.8][s11-8], [§12.2][s12-2]). It is a field, not a diagnostic [kind](#g-kind).
+<a id="g-heartbeat"></a>**heartbeat** — the sign of life that a [device's](#g-device) loop gives. It is the atomic
+timestamp field of the device's [diagnostic cell](#g-diagnostic-cell), stored on every loop pass from
+inside the handle primitives. The loop acquire-loads it at publication. A live
+device is one whose heartbeat is recent, read against the 2 s staleness
+threshold ([§11.8][s11-8], [§12.2][s12-2]). It is a field, not a diagnostic [kind](#g-kind).
 
 <a id="g-inspection-read"></a>**inspection read / integration read** — the two
 reads a [binding](#g-binding) chooses between. A deep path is an inspection read, with zero
@@ -19664,13 +19541,12 @@ unclaimed complement. It is static per run and enforced entirely at staging
 
 ### D.7 Recording and replay
 
-<a id="g-checkpoint"></a>**checkpoint** — the `Model`'s state at a [boundary](#g-boundary) where a run rests, as
-one value, a `ModelState`, beside the run's boundary ordinal, its `land_at` instants and
-the time of its last [drain](#g-drain).
+<a id="g-checkpoint"></a>**checkpoint** — a saved state from which a run can go on. It is the `Model`'s
+state at a [boundary](#g-boundary) where a run rests, as one value, a `ModelState`, beside the
+run's boundary ordinal, its `land_at` instants and the time of its last [drain](#g-drain).
 `checkpoint(model)` reads the state alone and `checkpoint(sim)` the whole
 `Checkpoint`. `restore!` puts either back with no [boundary zero](#g-boundary-zero). A checkpoint is
-not a [condition](#g-condition) and has no algebra ([§11.5][s11-5], [§12.6][s12-6], [§14][s14],
-[D-274][d-274], [D-317][d-317], [D-319][d-319]).
+not a [condition](#g-condition) and has no algebra ([§11.5][s11-5], [§12.6][s12-6], [§14][s14], [D-274][d-274], [D-317][d-317], [D-319][d-319]).
 
 <a id="g-decimation"></a>**decimation** — the [log's](#g-log) keep-every-kth retention
 policy, `log_every`. It is admissible on the log alone because the log is
@@ -19704,24 +19580,24 @@ recomputable from the [trace](#g-trace) by [replay](#g-replay) ([§11.2][s11-2],
 [doors](#g-door) and a trim commit build them anew together, so they restart
 with the run they record ([§12.6][s12-6], [§14.8][s14-8]).
 
-<a id="g-replay"></a>**replay** — the ordinary loop with one substitution: the [drain](#g-drain) reads the
-[trace](#g-trace) by the time of each recorded drain. `replay!` opens a run on the trace's [checkpoint](#g-checkpoint), or on
-another one given as `from`, and `run!` and `step!` advance it. A replay
-re-records, and it ends `initialized` at the recording's end. `replay!` compares the
+<a id="g-replay"></a>**replay** — running a recorded session again, step for step. It is the ordinary
+loop with one substitution: the [drain](#g-drain) reads the [trace](#g-trace) by the time of each
+recorded drain. `replay!` opens a run on the trace's [checkpoint](#g-checkpoint), or on another
+one given as `from`, and `run!` and `step!` advance it. A replay re-records, and
+it ends `initialized` at the recording's end. `replay!` compares the
 checkpoint's `Deployment` and its build's [fingerprint](#g-fingerprint) (the structural layout) up
-front, and it restores the clock with the rest of the state
-([§12.7][s12-7]).
+front, and it restores the clock with the rest of the state ([§12.7][s12-7]).
 
 <a id="g-run-metadata"></a>**run metadata** — the [trace header's](#g-trace-header) `Deployment` and `t₀`, hence
 `h_max`, `Δt_base`, `h_min`, `h_max_start`, the algorithm, the localization tolerance,
 `localization_budget`, `firing_budget` and `attempt_budget`. It carries no stop policy; each
 advance declares its own ([§11.5][s11-5], [§13.5][s13-5]).
 
-<a id="g-trace"></a>**trace** — the primary record of a session: the sequence of drained,
-writer-tagged [batches](#g-batch), each with the time of its [drain](#g-drain), plus its header and the end times
-that its steps ran under. It is on by default,
-because the [log](#g-log) is recomputable from the trace and never the reverse
-([§11.5][s11-5]).
+<a id="g-trace"></a>**trace** — the recording of everything that entered a run, from which the run
+can be replayed. It is the primary record of a session: the sequence of drained,
+writer-tagged [batches](#g-batch), each with the time of its [drain](#g-drain), plus its header and the
+end times that its steps ran under. It is on by default, because the [log](#g-log) is
+recomputable from the trace and never the reverse ([§11.5][s11-5]).
 
 <a id="g-trace-header"></a>**trace header** — the [trace's](#g-trace) fixed preamble, a
 [checkpoint](#g-checkpoint) the [door](#g-door) that builds the run writes once, after its state settles.
@@ -19760,11 +19636,11 @@ aircraft-shipped function returns, layered under tweaks by `override`
 parked with every system off. Not to be confused with an event
 [prior](#g-prior).
 
-<a id="g-boundary-zero"></a>**boundary zero** — the initialization [boundary](#g-boundary): the ordinary
-[macro-sequence](#g-boundary-sequence) with an empty integrate, run at `t₀` once `apply!` has
-established the [stores](#g-store). The sequence is project → [[sweep](#g-sweep) → [guards](#g-guard) →
-handlers]\* → [due](#g-due) `s_update` calls → first [snapshot](#g-snapshot), after which `init!`
-takes the [trace header](#g-trace-header) ([§14.5][s14-5]).
+<a id="g-boundary-zero"></a>**boundary zero** — the first [boundary](#g-boundary), at the start time `t₀`, where `init!`
+settles the model before any step. It is the ordinary [macro-sequence](#g-boundary-sequence) with an
+empty integrate, run once `apply!` has established the [stores](#g-store). The sequence is
+project → [[sweep](#g-sweep) → [guards](#g-guard) → handlers]\* → [due](#g-due) `s_update` calls → first [snapshot](#g-snapshot),
+after which `init!` takes the [trace header](#g-trace-header) ([§14.5][s14-5]).
 
 <a id="g-combine"></a>**combine** — the symmetric, collision-intolerant combinator over [condition](#g-condition)
 nodes. A duplicate leaf is an error naming both origins, and
@@ -19916,13 +19792,14 @@ layer buys. A mistake fails at the site of the mistake, not later and inside
 correct code. The five walkthroughs ([§8.4][s8-4]) are its grounding cases, and
 they run as acceptance tests ([§13.2][s13-2]).
 
-<a id="g-execution-cursor"></a>**execution cursor** — the [executor's](#g-executor) plain mutable field recording where
-execution stands in the compiled order. It holds three facts, the [component](#g-component) by
-its index in the [structure's](#g-structure) component list, the function running, and the
-[boundary](#g-boundary) phase. Inside integration it also records the [attempt](#g-attempt)
-by its ordinal in the [substep](#g-step) ([D-452][d-452]), and so inside an implicit method's
-Jacobian. It costs one cheap store per dispatch, so a runtime failure gets its
-cursor frame without exception handlers in the hot path ([§13.4][s13-4]).
+<a id="g-execution-cursor"></a>**execution cursor** — a small record of which function of which component is
+running, kept so that an error can name them. It is a plain mutable field of the
+[executor](#g-executor). It holds three facts, the [component](#g-component) by its index in the [structure's](#g-structure)
+component list, the function running, and the [boundary](#g-boundary) phase. Inside integration
+it also records the [attempt](#g-attempt) by its ordinal in the [substep](#g-step) ([D-452][d-452]), and so inside
+an implicit method's Jacobian. It costs one cheap store per dispatch, so a
+runtime failure gets its cursor frame without exception handlers in the hot path
+([§13.4][s13-4]).
 
 <a id="g-kind"></a>**kind** — a diagnostic's identity in a closed, normatively
 enumerated set, with [payload](#g-payload) fields, owning section, severity, where it is
@@ -19945,10 +19822,9 @@ expected/observed [port](#g-port) types, the list-in-hand ([§13.2][s13-2],
 requests](#g-stop-request), one `Requester(path, port, reason)` per `StopFlag` output [port](#g-port), in
 build order ([§13.5][s13-5]).
 
-<a id="g-species"></a>**species** — a `StepError` whose `cause` is a diagnostic,
-`StepError{Kind}` by type. It is what the catch site makes of a
-single-diagnostic `DiagnosticError` thrown inside the guarded sequence, under
-the species rule ([§13.4][s13-4], [D-225][d-225]).
+<a id="g-species"></a>**species** — a `StepError` whose `cause` is a diagnostic of the framework, and
+not an exception of model code. Its type is `StepError{Kind}`. The catch makes
+one of a `DiagnosticError` that holds a single diagnostic ([§13.4][s13-4], [D-225][d-225]).
 
 <a id="g-stop-request"></a>**stop request / termination is a state** — graceful
 termination is model state, never an exception. A model publishes a stop request

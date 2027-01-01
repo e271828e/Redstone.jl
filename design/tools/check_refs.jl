@@ -2,7 +2,7 @@
 #
 # Cross-reference checker for the design document and its companion files.
 #
-# Two checks, both over design.md and every file in `ROSTER` below, and the first
+# Four checks, all over design.md and every file in `ROSTER` below, and the first
 # also over every `.jl` file of the source (`sourcefiles` in slugs.jl):
 #
 #   1. Citations — every `§N` / `§N.M` / `§X.N` / `Appendix X` names a heading
@@ -21,6 +21,8 @@
 #      linkify.jl). Labels are `s`- or `d`-prefixed by construction, and fenced
 #      code is skipped, so array indexing in sketches never reads as a reference
 #      link.
+#   4. Source links — every link to a `.jl` file, `[`name`](../src/file.jl)`, names a
+#      file that exists and a definition that it holds, and carries no line number.
 #
 # Plus one advisory, not an error: in the walkthroughs — the companions that cite
 # their own numbered sections — a link labelled `§N` that points at the design
@@ -98,6 +100,7 @@ const SELF_CITING = ["companions/event_visibility_walkthrough.md",
 const CITATION = r"§([A-D]|\d+)(?:\.(\d+))?|Appendix ([A-D])(?![\w–—-])"
 const ANCHOR = r"\]\(([^)#]*)#([^)]+)\)"
 const LABELLED = r"\[§(\d+)\](?:\(([^)#]*)#|\[)"
+const SOURCELINK = r"\[([^\]]*)\]\(([^)#\s]*\.jl)(#[^)]*)?\)"
 const REFUSE = r"\]\[(s[A-D0-9][A-Za-z0-9-]*|d-\d+)\]"
 const REFDEF = r"^\[(s[A-D0-9][A-Za-z0-9-]*|d-\d+)\]:\s*(\S*)#(\S+)\s*$"
 
@@ -105,6 +108,21 @@ const REFDEF = r"^\[(s[A-D0-9][A-Za-z0-9-]*|d-\d+)\]:\s*(\S*)#(\S+)\s*$"
 which are link targets exactly like heading slugs."
 htmlids(path) = Set(m[1] for line in eachline(path)
                     for m in eachmatch(r"<a id=\"([^\"]+)\">", line))
+
+"What is wrong with a link to a source file found in `file`, or `nothing`."
+function sourcelink_fault(text, dest, line, file)
+    line === nothing || return "a source link carries no line number"
+    path = normpath(joinpath(DESIGN, dirname(file), dest))
+    isfile(path) || return "no such source file"
+    name = match(r"^`([^`]+)`$", text)
+    name === nothing && return "a source link's text is a name in code font"
+    source = read(path, String)
+    escaped = "\\Q" * name[1] * "\\E(?![\\w!])"
+    occursin(Regex("\\b(?:struct|type|function|macro|const)\\s+(?:\\w+\\.)*" * escaped), source) ||
+        occursin(Regex("^(?:@\\w+\\s+)*(?:\\w+\\.)*" * escaped * "(?:\\{[^}\\n]*\\})?\\(", "m"), source) ||
+        return "the file does not define the name"
+    return nothing
+end
 
 function main()
     hs = headings(joinpath(DESIGN, DOCUMENT))
@@ -179,6 +197,10 @@ function main()
                 elseif !(slug in pool)
                     push!(bad, (file, lineno, m.match, "unknown anchor"))
                 end
+            end
+            for m in eachmatch(SOURCELINK, infence ? "" : line)
+                fault = sourcelink_fault(m[1], m[2], m[3], file)
+                fault === nothing || push!(bad, (file, lineno, m.match, fault))
             end
             for m in eachmatch(LABELLED, line)
                 (m[2] === nothing || resolve(m[2], file) == DOCUMENT) && m[1] in ownnums &&

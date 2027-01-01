@@ -30,9 +30,8 @@ framework does. The design document explains both.
   mechanism that spans several places, the reason for a shape, or a worked
   example.
 - **What goes.** Signatures, lists of fields, every condition of a refusal,
-  message texts and implementation costs go to docstrings and comments. Where
-  the explanation needs the thing, a short summary stays. Where nothing depends
-  on it, it goes without a stub. An inventory becomes an introduction and one
+  message texts and implementation costs go to docstrings and comments. Where the explanation needs the thing, a short summary stays, with a link to its
+  source file. Where nothing depends on it, it goes without a stub. An inventory becomes an introduction and one
   link.
 - **A new decision** goes to the log, the docstring and a test. It changes the
   document only where an explanation would otherwise be wrong or incomplete. It
@@ -115,6 +114,10 @@ to them one at a time.
   about declaring, wiring, building or checking what the user wrote says the
   component tree or the root, since `build` takes the tree and a `Model` is
   downstream of it (D-317).
+- **A source link names a definition and points to its file**, as in
+  ``[`StepError`](../src/diagnostics.jl)``. The link text is the name in code font,
+  and the target is the file, never a line. `check_refs.jl` verifies that the
+  file still defines the name.
 - Coinages are governed by `tools/coinage_inventory.md`: a term used in three or
   more places, or far from its definition, gets a glossary entry; a local one-
   or two-use coinage is explained where it is used. New coinages join the

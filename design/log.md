@@ -24447,6 +24447,12 @@ Annotation (2026-12-16): amended by [D-533][d-533]. A path does reach publicatio
 outside a boundary. An interrupt can land in the one a restore makes, and a
 restore now has a phase of its own.
 
+Annotation (2027-01-01): one write stands outside every dispatch. The check for a
+nonfinite state ([D-157][d-157]) writes the component whose state diverged into the cursor
+before it throws, with no function, so that the error names it. [§13.4][s13-4] states the
+exception. It no longer carries the reading of a forced interrupt, which stands in the
+annotation of 2026-12-03 above.
+
 ### D-503 — Consult the unparameterized name's zero-argument constructor in `probe_value`'s chain
 
 **Status.** superseded → [D-507][d-507]
